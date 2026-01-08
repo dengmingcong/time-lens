@@ -31,7 +31,20 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+### Principle Verification
+
+- [ ] **User-First Design**: Feature prioritizes simplicity, beauty, and intuitiveness
+- [ ] **MVP-First Development**: User stories are independently testable and prioritized (P1/P2/P3)
+- [ ] **Chrome Extension Best Practices**: Follows Manifest V3, security policies, performance requirements
+
+### Standards Verification
+
+- [ ] Bundle size within 5MB limit
+- [ ] Required permissions documented and minimized
+- [ ] Load time target under 100ms
+- [ ] Cross-browser compatibility planned (Chrome + Edge minimum)
+
+**Constitution Compliance**: [PASS / VIOLATIONS - if violations, must justify in Complexity Tracking section]
 
 ## Project Structure
 
@@ -100,5 +113,5 @@ directories captured above]
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
-| [e.g., 4th project] | [current need] | [why 3 projects insufficient] |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient] |
+| [e.g., Bundle size over 5MB] | [specific technical reason] | [why optimization insufficient] |
+| [e.g., Requires background API] | [specific use case] | [why service worker insufficient] |

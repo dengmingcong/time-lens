@@ -1,50 +1,120 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+同步影响报告：
+- 版本：0.0.0 → 1.0.0（Chrome 扩展项目初始宪章）
+- 修改的原则：无（初次创建）
+- 新增章节：核心原则（3条原则）、Chrome 扩展标准、开发工作流、治理规则
+- 删除章节：无
+- 需要更新的模板：
+  ✅ plan-template.md（Constitution Check 部分与原则对齐）
+  ✅ spec-template.md（用户故事优先级划分与 MVP 优先原则对齐）
+  ✅ tasks-template.md（用户故事组织与 MVP 优先原则对齐）
+- 后续待办：无
+-->
 
-## Core Principles
+# TimeLens 项目宪章
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+## 核心原则
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### 一、用户优先设计（不可妥协）
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+每个功能都必须将用户体验置于技术复杂性之上。扩展必须做到：
+- **简单**：用户无需文档即可在几秒内理解界面
+- **美观**：视觉设计遵循现代 Chrome 扩展设计模式，采用简洁、极简的美学风格
+- **直觉化**：常见用户操作只需最少点击次数，遵循预期的交互模式
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+**理由**：Chrome 扩展在有限的屏幕空间和用户注意力中竞争。复杂或丑陋的界面会导致立即卸载。此原则确保 TimeLens 保持易用性和愉悦的使用体验。
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### 二、MVP 优先开发
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+功能必须作为独立可测试、有价值的增量交付。每个用户故事必须：
+- 可独立实现，无需依赖其他故事
+- 提供用户可立即体验的独立价值
+- 包含明确的验收标准来定义"完成"
+- 按优先级划分（P1、P2、P3），P1 故事构成最小可行产品
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+**理由**：Chrome 扩展用户期待频繁的增量改进更新。MVP 优先开发实现快速迭代、更快的用户反馈周期，并最小化过度工程的风险。
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+### 三、Chrome 扩展最佳实践
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+所有代码必须遵守 Chrome Extension Manifest V3 要求和平台约定：
+- **安全性**：遵循内容安全策略（CSP）限制，最小化权限，禁止远程代码执行
+- **性能**：保持后台进程轻量化，高效使用 service workers，最小化内存占用
+- **隐私**：仅请求必要权限，清楚解释权限用途，未经明确同意不得传输用户数据
+- **兼容性**：在 Chrome、Edge 和其他基于 Chromium 的浏览器上测试
+- **分发**：遵循 Chrome Web Store 政策，包含适当的元数据，保持版本规范
 
-## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
+**理由**：Chrome 的安全模型和审核流程不可妥协。违反平台指南的扩展将面临拒绝或删除。遵循最佳实践确保顺利审批和用户信任。
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+## Chrome 扩展标准
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+### 技术要求
+
+- **Manifest 版本**：仅限 V3（V2 已废弃）
+- **最低 Chrome 版本**：最新稳定版向后兼容 2 个版本
+- **包大小**：总大小保持在 5MB 以内（更快安装，降低审核摩擦）
+- **加载时间**：扩展弹出窗口/UI 必须在 100ms 内渲染
+- **内存使用**：后台 service worker 必须保持在 50MB 以内
+- **浏览器 API**：使用标准 Chrome API；避免实验性或已废弃的 API
+
+### 代码质量
+
+- **代码检查**：使用 ESLint 配合推荐的 Chrome 扩展规则
+- **格式化**：使用 Prettier，2 空格缩进，100 字符行长度
+- **文档**：每个模块包含公共 API 的 JSDoc 注释
+- **错误处理**：所有异步操作包含 try-catch，面向用户的错误消息友好
+- **TypeScript**：强类型代码，启用严格模式（如使用 TypeScript）
+
+### 测试要求
+
+- **单元测试**：核心业务逻辑必须有单元测试覆盖
+- **手动测试**：所有用户故事在标记完成前必须在 Chrome 中手动验证
+- **跨浏览器**：发布前至少在 Chrome 和 Edge 中测试
+- **权限测试**：验证扩展在最小请求权限下正常工作
+
+## 开发工作流
+
+### 功能开发
+
+1. **规格说明**：创建带优先级用户故事（P1、P2、P3）的 `spec.md`
+2. **规划**：生成包含技术方案和结构的 `plan.md`
+3. **任务分解**：生成按用户故事组织的 `tasks.md`
+4. **实现**：首先构建 P1 故事，独立测试，然后 P2/P3
+5. **审查**：标记完成前对照宪章原则验证
+
+### 质量门禁
+
+- **规格批准前**：用户故事独立可测试且已划分优先级
+- **实现前**：宪章检查通过（plan.md 验证原则）
+- **发布前**：所有 P1 故事完成，手动测试完成，包大小验证
+
+### 发布流程
+
+- **版本控制**：遵循语义化版本（MAJOR.MINOR.PATCH）
+- **变更日志**：在每个发布中记录用户可见的变更
+- **测试**：在 Chrome 和 Edge 上完整手动测试
+- **提交**：遵循 Chrome Web Store 提交清单
+
+## 治理规则
+
+本宪章是 TimeLens 所有开发决策的**最高权威**。所有代码审查、功能规格和实现计划都必须验证是否符合这些原则。
+
+### 修订流程
+
+1. 提出修订建议，附带清晰的理由和影响分析
+2. 按语义化版本更新宪章版本：
+   - **MAJOR**：删除原则或向后不兼容的治理变更
+   - **MINOR**：新增原则或对现有原则的实质性扩展
+   - **PATCH**：澄清、措辞改进、非语义优化
+3. 更新所有依赖的模板和文档
+4. 在同步影响报告中记录变更（文件顶部 HTML 注释）
+
+### 合规验证
+
+- 所有功能规格（`spec.md`）必须引用相关原则
+- 所有实现计划（`plan.md`）必须包含 Constitution Check 章节
+- 所有任务列表（`tasks.md`）必须按优先级用户故事组织工作
+- 代码审查必须验证是否遵守 Chrome 扩展标准章节
+
+### 版本信息
+
+**版本**：1.0.0 | **批准日期**：2026-01-08 | **最后修订**：2026-01-08
