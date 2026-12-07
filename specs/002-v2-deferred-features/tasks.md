@@ -47,12 +47,12 @@ spec 中 US1 为 P1，US2 / US3 为 P2，US4 为 P3。本清单严格按 spec �
 
 **Purpose**: 引入本轮唯一的新依赖、递增版本号、创建批量转换页的构建骨架，使 `pnpm build` 从第一天起可用且产物路径稳定。
 
-- [ ] T001 运行 `pnpm add --save-exact @jmespath-community/jmespath@1.6.0`，把该库写入 `package.json` 的 `dependencies`（**非** devDependencies——它会被打包进 `dist/src/batch/` 的运行时产物；项目既有约定为精确锁版本、无 `^`）
-- [ ] T002 [P] 把 `package.json` 与 `public/manifest.json` 的 `version` 同步递增为 `0.2.0`（两处 MUST 一致；**MUST NOT** 改动 `permissions` / `optional_host_permissions`——权限画像 MUST 与 v0.1.0 完全一致，见 FR-027）
-- [ ] T003 [P] 创建 `src/batch/index.html`，镜像 `src/options/index.html` 的结构（`<html lang="zh-CN">`、`<div id="root">`、`<script type="module" src="./main.tsx">`），`<title>` 为「TimeLens 批量转换」
-- [ ] T004 [P] 创建 `src/batch/main.tsx`（`createRoot` + `StrictMode` 挂载 `#root`，镜像 `src/options/main.tsx`）、`src/batch/App.tsx`（**占位**：仅一段中文说明文案）、`src/batch/batch.css`（**占位**：仅基础 reset）——占位使 `pnpm build` 在 US1 实现前保持可用（沿用 v0.1.0 T011 的骨架模式）
-- [ ] T005 在 `vite.config.ts` 的 `pages` 模式 `rollupOptions.input` 中新增 `batch: 'src/batch/index.html'` 入口（依赖 T003、T004；**MUST NOT** 改动 `sw` 与 `content` 两个模式的配置）
-- [ ] T006 验证工具链：`pnpm typecheck`（0 errors）→ `pnpm lint`（0 warnings）→ `pnpm test`（全绿）→ `pnpm build`；断言 `dist/src/batch/index.html` 存在、`du -sk dist/` ≤ 1024 KB（SC-007）、`grep -c 'jmespath-community' dist/content.js` 为 0、`grep -c 'jmespath-community' dist/src/background/service-worker.js` 为 0（JMESPath MUST NOT 进入内容脚本与 service worker，见 contracts/manifest-v2.md §3）
+- [x] T001 运行 `pnpm add --save-exact @jmespath-community/jmespath@1.6.0`，把该库写入 `package.json` 的 `dependencies`（**非** devDependencies——它会被打包进 `dist/src/batch/` 的运行时产物；项目既有约定为精确锁版本、无 `^`）
+- [x] T002 [P] 把 `package.json` 与 `public/manifest.json` 的 `version` 同步递增为 `0.2.0`（两处 MUST 一致；**MUST NOT** 改动 `permissions` / `optional_host_permissions`——权限画像 MUST 与 v0.1.0 完全一致，见 FR-027）
+- [x] T003 [P] 创建 `src/batch/index.html`，镜像 `src/options/index.html` 的结构（`<html lang="zh-CN">`、`<div id="root">`、`<script type="module" src="./main.tsx">`），`<title>` 为「TimeLens 批量转换」
+- [x] T004 [P] 创建 `src/batch/main.tsx`（`createRoot` + `StrictMode` 挂载 `#root`，镜像 `src/options/main.tsx`）、`src/batch/App.tsx`（**占位**：仅一段中文说明文案）、`src/batch/batch.css`（**占位**：仅基础 reset）——占位使 `pnpm build` 在 US1 实现前保持可用（沿用 v0.1.0 T011 的骨架模式）
+- [x] T005 在 `vite.config.ts` 的 `pages` 模式 `rollupOptions.input` 中新增 `batch: 'src/batch/index.html'` 入口（依赖 T003、T004；**MUST NOT** 改动 `sw` 与 `content` 两个模式的配置）
+- [x] T006 验证工具链：`pnpm typecheck`（0 errors）→ `pnpm lint`（0 warnings）→ `pnpm test`（全绿）→ `pnpm build`；断言 `dist/src/batch/index.html` 存在、`du -sk dist/` ≤ 1024 KB（SC-007）、`grep -c 'jmespath-community' dist/content.js` 为 0、`grep -c 'jmespath-community' dist/src/background/service-worker.js` 为 0（JMESPath MUST NOT 进入内容脚本与 service worker，见 contracts/manifest-v2.md §3）
 
 **Checkpoint**: 工具链与批量页骨架就绪，后续故事可并行开工
 

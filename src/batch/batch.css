@@ -1,0 +1,78 @@
+/**
+ * 批量转换页样式 —— **占位实现**（Phase 1 骨架）。
+ *
+ * 仅含基础 reset 与 CSS 变量；完整布局（结果表格 / 粘贴区 / 错误提示）与
+ * 深浅色两套配色将在 US1 的 T017 中整体替换。
+ *
+ * CSS 变量约定沿用 `src/options/options.css`。
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --tl-bg: #f9fafb;
+  --tl-surface: #ffffff;
+  --tl-border: #e5e7eb;
+  --tl-text: #1f2937;
+  --tl-text-muted: #6b7280;
+  --tl-text-faint: #9ca3af;
+  --tl-accent: #2563eb;
+  --tl-accent-hover: #1d4ed8;
+  --tl-danger: #b91c1c;
+  --tl-danger-surface: #fef2f2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tl-bg: #111827;
+    --tl-surface: #1f2937;
+    --tl-border: #374151;
+    --tl-text: #f3f4f6;
+    --tl-text-muted: #9ca3af;
+    --tl-text-faint: #9ca3af;
+    --tl-accent: #60a5fa;
+    --tl-accent-hover: #93c5fd;
+    --tl-danger: #fca5a5;
+    --tl-danger-surface: #450a0a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--tl-bg);
+  color: var(--tl-text);
+  font:
+    14px/1.6 system-ui,
+    -apple-system,
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+}
+
+.tl-page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+
+.tl-header {
+  margin-bottom: 28px;
+}
+
+.tl-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.tl-subtitle {
+  margin: 0;
+  color: var(--tl-text-muted);
+  font-size: 13px;
+}
