@@ -95,9 +95,13 @@ if (!parsed) return; // 不创建 DOM、不发消息、不显示任何提示
 
 1. `selection === null` 或 `selection.rangeCount === 0` → 返回 `null`。
 2. `selection.isCollapsed` → 返回 `null`（单击只放光标，无选区）。
-3. `selection.toString()` 的 `trim()` 结果中若包含**多于一个**数字序列（用 `/\d/g` 计数连续数字段）→ 返回 `null`。
+3. `selection.toString()` 的 `trim()` 结果中若包含**多于一个**数字序列 → 返回 `null`。
+   - **数字序列**的定义：以数字与小数点构成的连续段（用 `/[\d.]+/g` 切分）——
+     小数形式的一个数字算**一个**序列，因为 §3 矩阵中的 `1704700800.123` 属合法输入。
    - 例：`"123 456"` 含 2 段数字 → 非法。
+   - 例：`"2024-01-08"` 含 3 段数字 → 非法（日期串不得被当作时间戳）。
    - 例：`"1704700800"` 含 1 段 → 继续。
+   - 例：`"1704700800.123"` 含 1 段 → 继续。
 4. 若选区跨越多个节点（`range.startContainer !== range.endContainer`），以 `selection.toString()` 为准（浏览器已把多节点内容拼好）。
 5. 返回 `selection.toString().trim()`。
 

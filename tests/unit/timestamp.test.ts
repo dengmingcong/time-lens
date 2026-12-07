@@ -110,9 +110,28 @@ describe('extractCandidateText', () => {
     expect(extractCandidateText(createSelection('  1704700800  '))).toBe('1704700800');
   });
 
+  it('含小数的时间戳算一个数字序列，不得被误判为多个序列', () => {
+    expect(extractCandidateText(createSelection('1704700800.123'))).toBe('1704700800.123');
+    expect(extractCandidateText(createSelection('1704700800.12'))).toBe('1704700800.12');
+    expect(extractCandidateText(createSelection('1704700800.1'))).toBe('1704700800.1');
+  });
+
+  it('含小数的时间戳：提取 → 解析 端到端', () => {
+    const candidate = extractCandidateText(createSelection('1704700800.123'));
+    expect(candidate).not.toBeNull();
+
+    const parsed = parseTimestamp(candidate ?? '');
+    expect(parsed?.unit).toBe('seconds');
+    expect(parsed?.epochMs).toBe(1704700800123);
+  });
+
   it('含多于一个数字序列 → null', () => {
     expect(extractCandidateText(createSelection('123 456'))).toBeNull();
     expect(extractCandidateText(createSelection('1704700800 1704700900'))).toBeNull();
+  });
+
+  it('日期串仍不被当作时间戳', () => {
+    expect(extractCandidateText(createSelection('2024-01-08'))).toBeNull();
   });
 
   it('无数字序列时交由 parseTimestamp 判定（严格模式）', () => {

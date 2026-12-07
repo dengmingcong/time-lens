@@ -86,10 +86,13 @@ export function extractCandidateText(selection: SelectionLike | null): string | 
   }
 
   const text = selection.toString().trim();
-  const digitRuns = text.match(/\d+/g);
+
+  // 数字序列 = 数字与小数点构成的连续段 —— 小数形式的一个数字算**一个**序列
+  // （否则 "1704700800.123" 会被切成两段而被误判为「多个数字序列」）
+  const numberRuns = text.match(/[\d.]+/g);
 
   // 多于一个数字序列即视为非法（如 "123 456"）
-  if (digitRuns && digitRuns.length > 1) {
+  if (numberRuns && numberRuns.length > 1) {
     return null;
   }
 
