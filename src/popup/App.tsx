@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { TL_MESSAGES } from '../shared/messages';
+import { openBatchPage } from '../shared/batch-page';
 import QuickPreview from './components/QuickPreview';
 import SiteToggle from './components/SiteToggle';
 
@@ -54,6 +55,18 @@ const styles = {
     margin: '12px 0 10px',
     border: 'none',
     borderTop: '1px solid #e5e7eb',
+  },
+  batchButton: {
+    display: 'block',
+    width: '100%',
+    marginTop: '10px',
+    padding: '7px 10px',
+    border: '1px solid #e5e7eb',
+    borderRadius: '6px',
+    background: 'none',
+    color: '#1f2937',
+    font: '12.5px system-ui, -apple-system, "Segoe UI", sans-serif',
+    cursor: 'pointer',
   },
 };
 
@@ -141,6 +154,10 @@ export default function App() {
       <hr style={styles.divider} />
 
       <QuickPreview />
+
+      <button type="button" style={styles.batchButton} onClick={openBatchPage}>
+        批量转换
+      </button>
     </div>
   );
 }

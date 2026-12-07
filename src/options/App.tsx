@@ -12,6 +12,7 @@ import {
   setDateTimeFormat as saveDateTimeFormat,
 } from '../shared/storage';
 import { MAX_TIMEZONES } from '../shared/constants';
+import { openBatchPage } from '../shared/batch-page';
 import type {
   DateTimeFormatId,
   EnabledSite,
@@ -240,6 +241,14 @@ export default function App() {
         <p className="tl-subtitle">
           双击或选中网页中的时间戳，即刻转换为下列时区的本地时间。所有配置仅保存在本机浏览器。
         </p>
+        <button
+          type="button"
+          className="tl-button"
+          style={{ marginTop: 12 }}
+          onClick={openBatchPage}
+        >
+          批量转换
+        </button>
       </header>
 
       {error ? <p className="tl-error">{error}</p> : null}

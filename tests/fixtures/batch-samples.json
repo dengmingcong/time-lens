@@ -1,0 +1,160 @@
+{
+  "_comment": "TimeLens 批量转换测试样例集（contracts/batch-conversion.md §4–§5）。outcome 描述表达式求值结果的形态：matched=含至少一个元素 / empty=空数组 / not-found=null。expectedValues 为预期保留的数字（仅 number 类型），skippedCount 为预期跳过的非数字条目数。normalized 为归一化后的 Unix 毫秒数组。断言全部基于绝对毫秒值，不依赖运行环境时区。",
+  "validJson": {
+    "note": "合法 JSON 文本样例",
+    "samples": [
+      {
+        "id": "events-array",
+        "json": "{\"events\":[{\"time\":1704700800},{\"time\":1704704400}]}",
+        "note": "US1 独立测试的主样例：两个 10 位秒级时间戳"
+      },
+      {
+        "id": "scalar-root",
+        "json": "{\"time\":1704700800}",
+        "note": "标量根对象"
+      },
+      {
+        "id": "array-root",
+        "json": "[1704700800,1704704400]",
+        "note": "数组根"
+      },
+      {
+        "id": "mixed-types",
+        "json": "{\"items\":[1704700800,\"text\",true,null,{\"nested\":1},[1,2]]}",
+        "note": "混合类型：数字 + 字符串 + 布尔 + null + 嵌套对象 + 数组"
+      },
+      {
+        "id": "milliseconds",
+        "json": "{\"events\":[{\"time\":1704700800000}]}",
+        "note": "13 位毫秒级"
+      },
+      {
+        "id": "non-timestamp-numbers",
+        "json": "{\"values\":[123,1704700800,9999999999,4102444800000,4102444800001]}",
+        "note": "混合了非时间戳数值、区间内数值与区间外数值"
+      },
+      {
+        "id": "empty-projection",
+        "json": "{\"events\":[{\"time\":1704700800}]}",
+        "note": "投影后得到空数组的样例（表达式 events[*].time.x）"
+      },
+      {
+        "id": "missing-path",
+        "json": "{\"events\":[]}",
+        "note": "路径不存在的样例（表达式 missing[*].x）"
+      }
+    ]
+  },
+  "invalidJson": {
+    "note": "非法 JSON 文本样例；position 为 V8 SyntaxError 消息中的字符位置（预期存在）",
+    "samples": [
+      {
+        "id": "trailing-comma",
+        "json": "{\"a\":1,}",
+        "position": 7,
+        "note": "对象内多余逗号 —— quickstart §5.1 场景 9"
+      },
+      {
+        "id": "unclosed-array",
+        "json": "{\"events\":[{\"time\":1}]",
+        "position": 22,
+        "note": "数组未闭合"
+      },
+      {
+        "id": "not-json",
+        "json": "not json",
+        "position": null,
+        "note": "完全不是 JSON —— V8 的消息不带 position 字段"
+      }
+    ]
+  },
+  "extractions": {
+    "note": "表达式求值结果的归一化样例（contracts/batch-conversion.md §4 结果归一化规则）",
+    "samples": [
+      {
+        "id": "array-result",
+        "json": "{\"events\":[{\"time\":1704700800},{\"time\":1704704400}]}",
+        "expression": "events[*].time",
+        "outcome": "matched",
+        "expectedValues": [1704700800, 1704704400],
+        "skippedCount": 0,
+        "note": "数组结果 → 逐项处理"
+      },
+      {
+        "id": "scalar-result",
+        "json": "{\"events\":[{\"time\":1704700800},{\"time\":1704704400}]}",
+        "expression": "events[0].time",
+        "outcome": "matched",
+        "expectedValues": [1704700800],
+        "skippedCount": 0,
+        "note": "标量结果 → 包成单元素数组（FR-010）"
+      },
+      {
+        "id": "empty-result",
+        "json": "{\"events\":[{\"time\":1704700800}]}",
+        "expression": "events[*].time.x",
+        "outcome": "empty",
+        "expectedValues": [],
+        "skippedCount": 0,
+        "note": "空数组 → 与「未匹配」必须可区分（FR-006）"
+      },
+      {
+        "id": "not-found-result",
+        "json": "{\"events\":[{\"time\":1704700800}]}",
+        "expression": "missing[*].x",
+        "outcome": "not-found",
+        "expectedValues": [],
+        "skippedCount": 0,
+        "note": "路径不存在 → null → 与「空数组」必须可区分（FR-006）"
+      },
+      {
+        "id": "mixed-result",
+        "json": "{\"items\":[1704700800,\"text\",true,{\"nested\":1}]}",
+        "expression": "items[*]",
+        "outcome": "matched",
+        "expectedValues": [1704700800],
+        "skippedCount": 3,
+        "note": "混合类型 → 非数字跳过并计数（FR-011）"
+      },
+      {
+        "id": "object-result",
+        "json": "{\"events\":[{\"time\":1704700800}]}",
+        "expression": "events[0]",
+        "outcome": "matched",
+        "expectedValues": [],
+        "skippedCount": 1,
+        "note": "对象结果 → 非数字跳过"
+      }
+    ]
+  },
+  "normalization": {
+    "note": "数值归一化样例（contracts/batch-conversion.md §5）。输入是 JSON 数值（已丢失原始字面量形态），按数值区间判定，而非字符串长度。",
+    "seconds": [
+      { "value": 1000000000, "epochMs": 1000000000000, "note": "10 位秒级下界" },
+      { "value": 1704700800, "epochMs": 1704700800000, "note": "10 位秒级典型值" },
+      { "value": 4102444800, "epochMs": 4102444800000, "note": "10 位秒级、恰好等于区间上界" }
+    ],
+    "milliseconds": [
+      { "value": 1000000000000, "epochMs": 1000000000000, "note": "13 位毫秒级下界" },
+      { "value": 1704700800000, "epochMs": 1704700800000, "note": "13 位毫秒级典型值" },
+      { "value": 4102444800000, "epochMs": 4102444800000, "note": "13 位毫秒级、恰好等于区间上界" }
+    ],
+    "skipped": [
+      { "value": 0, "note": "0 不是时间戳" },
+      { "value": -1, "note": "负数" },
+      { "value": 1704700800.5, "note": "非整数" },
+      { "value": 123, "note": "位数不足" },
+      { "value": 9999999999, "note": "10 位但归一化后超出区间上界" },
+      { "value": 9999999999999, "note": "13 位但归一化后超出区间上界" },
+      { "value": 4102444800001, "note": "超出区间上界 1 毫秒" },
+      { "value": 10000000000, "note": "[1e10, 1e12) 区间的下界 —— 既非 10 位也非 13 位" },
+      { "value": 999999999999, "note": "[1e10, 1e12) 区间的上界 —— 既非 10 位也非 13 位" }
+    ]
+  },
+  "large": {
+    "note": "大样例：100 个时间戳（SC-002 要求 100 个时间戳 ≤ 1s）",
+    "count": 100,
+    "firstValue": 1704700800,
+    "stepSeconds": 3600
+  }
+}

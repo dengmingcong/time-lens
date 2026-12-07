@@ -1,0 +1,316 @@
+/**
+ * JSON 批量转换 —— **纯逻辑模块**（无 DOM 依赖、无 `chrome.*` 调用）。
+ *
+ * 契约：contracts/batch-conversion.md；决策依据：research.md D1–D7。
+ *
+ * 分层约束（plan.md「关键分层约束」）：
+ * - 本文件 MUST NOT 依赖 `chrome.*` 或 DOM —— 它落在 `src/lib/**` 纯逻辑层，
+ *   可在 Vitest 中独立单测。
+ * - JMESPath 库 MUST NOT 进入 `dist/content.js` —— 由「独立 HTML 入口」的构建
+ *   隔离天然保证（contracts/manifest-v2.md §3）。
+ *
+ * 五条关键约束：
+ *
+ * 1. **永不抛异常**：所有失败路径都以 `{ ok: false, error }` 返回 —— 库返回的是
+ *    英文错误消息，MUST NOT 直接暴露给用户，必须映射为中文提示。
+ * 2. **`null` 与 `[]` 必须可区分**（FR-006）：前者是「路径不存在」（not-found），
+ *    后者是「路径存在但无元素」（empty）。
+ * 3. **数值区间判定 ≠ 字符串长度判定**：批量转换拿到的是 JSON **数值**（已丢失
+ *    原始字面量形态），MUST 按数值区间判定位数，MUST NOT 复用 `parseTimestamp`。
+ * 4. **区间判定单点定义**：复用 `isWithinTimestampRange`，MUST NOT 复制比较逻辑。
+ * 5. **标量与数组走同一条管线**（FR-010）：标量包成单元素数组，不写两套分支。
+ */
+
+import { search, validate } from '@jmespath-community/jmespath';
+import { isWithinTimestampRange } from './timestamp';
+
+/** 表达式求值的结果形态。 */
+export type BatchOutcome = 'matched' | 'empty' | 'not-found';
+
+/** 批量提取结果。 */
+export interface BatchExtraction {
+  /** 提取出的数字（仅保留 number 类型）。 */
+  values: number[];
+  /** 被跳过的条目数量（非数字类型）。 */
+  skippedCount: number;
+  /** 结果形态。 */
+  outcome: BatchOutcome;
+}
+
+/** 批量转换的错误分类。 */
+export type BatchErrorKind =
+  'json-invalid' | 'expression-invalid' | 'expression-failed' | 'input-too-large';
+
+/** 批量转换的错误。 */
+export interface BatchError {
+  kind: BatchErrorKind;
+  /** 面向用户的中文提示。 */
+  message: string;
+  /** 出错位置（JSON 解析错误时为字符位置，其余为 undefined）。 */
+  position?: number;
+}
+
+/** 粘贴内容的体积上限（UTF-16 码元）。 */
+export const MAX_PASTE_LENGTH = 5 * 1024 * 1024;
+
+/**
+ * 表达式求值的资源限制（contracts/batch-conversion.md §6）。
+ *
+ * - `maxNodes`：限制**表达式 AST 节点数**，防复杂表达式。
+ * - `maxOutputSize`：限制**投影输出的元素个数**，防超大结果集。
+ * - `timeoutMs`：限制求值耗时。
+ * - `maxDepth`：非负整数即可（负值会让库抛 `RangeError`）。
+ */
+const SEARCH_LIMITS = {
+  maxDepth: 32,
+  maxNodes: 512,
+  maxOutputSize: 5000,
+  timeoutMs: 500,
+} as const;
+
+/** 10 位秒级数值的下界（`1e9`）。 */
+const SECONDS_LOWER = 1e9;
+/** 10 位秒级数值的上界（`1e10`，不含）。 */
+const SECONDS_UPPER = 1e10;
+/** 13 位毫秒级数值的下界（`1e12`）。 */
+const MILLIS_LOWER = 1e12;
+/** 13 位毫秒级数值的上界（`1e13`，不含）。 */
+const MILLIS_UPPER = 1e13;
+
+/* ------------------------------------------------------------------ *
+ * 错误文案映射
+ * ------------------------------------------------------------------ */
+
+/**
+ * 从 V8 的 `SyntaxError` 消息中取出字符位置。
+ *
+ * 实测 V8 的消息形如 `... in JSON at position 7 (line 1 column 8)`；
+ * 但 `Unexpected token 'o', "not json" is not valid JSON` 这类消息**不带**位置。
+ * 此时按「出错 token 在原文中的首次出现位置」兜底估算 —— 定位到的是解析失败
+ * 处的那个字符附近，足以定位问题；实在取不到则返回 `undefined`。
+ */
+function extractJsonErrorPosition(message: string, text: string): number | undefined {
+  const explicit = /position (\d+)/.exec(message);
+  if (explicit) {
+    return Number(explicit[1]);
+  }
+
+  const token = /Unexpected token '(.)'/.exec(message);
+  if (token) {
+    const index = text.indexOf(token[1] ?? '');
+    if (index >= 0) {
+      return index;
+    }
+  }
+
+  return undefined;
+}
+
+/** 把库的英文执行错误映射为中文原因（contracts/batch-conversion.md §6）。 */
+function describeSearchFailure(message: string): string {
+  if (/node count/i.test(message)) {
+    return '表达式过于复杂，请简化后重试';
+  }
+  if (/output size/i.test(message)) {
+    return '提取结果过多（上限 5000 条），请缩小匹配范围';
+  }
+  if (/timed out/i.test(message)) {
+    return '表达式执行超时，请简化后重试';
+  }
+  return '请检查表达式后重试';
+}
+
+/* ------------------------------------------------------------------ *
+ * 公开 API
+ * ------------------------------------------------------------------ */
+
+/**
+ * 解析粘贴的 JSON 文本。
+ *
+ * 失败时返回错误（**不抛异常**）。
+ */
+export function parseJsonInput(
+  text: string,
+): { ok: true; data: unknown } | { ok: false; error: BatchError } {
+  if (text.length > MAX_PASTE_LENGTH) {
+    return {
+      ok: false,
+      error: {
+        kind: 'input-too-large',
+        message: '粘贴内容过大（上限 5 MB），请精简后再试',
+      },
+    };
+  }
+
+  try {
+    return { ok: true, data: JSON.parse(text) as unknown };
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    const position = extractJsonErrorPosition(reason, text);
+    const positionText = position === undefined ? '' : `（位置 ${position}）`;
+
+    return {
+      ok: false,
+      error: {
+        kind: 'json-invalid',
+        message: `JSON 解析失败：${reason}${positionText}`,
+        ...(position === undefined ? {} : { position }),
+      },
+    };
+  }
+}
+
+/**
+ * 把表达式的求值结果归一化为「值数组 + 形态」。
+ *
+ * - `null` → not-found（路径不存在）
+ * - `[]` → empty（路径存在但无元素）
+ * - 标量 → matched（包成单元素数组）
+ * - 数组 → matched（逐项处理，非数字类型跳过并计数）
+ */
+function normalizeSearchResult(result: unknown): BatchExtraction {
+  if (result === null) {
+    return { values: [], skippedCount: 0, outcome: 'not-found' };
+  }
+
+  if (Array.isArray(result)) {
+    if (result.length === 0) {
+      return { values: [], skippedCount: 0, outcome: 'empty' };
+    }
+
+    const values: number[] = [];
+    let skippedCount = 0;
+    for (const item of result) {
+      if (typeof item === 'number') {
+        values.push(item);
+      } else {
+        skippedCount += 1;
+      }
+    }
+    return { values, skippedCount, outcome: 'matched' };
+  }
+
+  // 标量：数字保留，其余（对象 / 字符串 / 布尔）跳过并计数
+  if (typeof result === 'number') {
+    return { values: [result], skippedCount: 0, outcome: 'matched' };
+  }
+  return { values: [], skippedCount: 1, outcome: 'matched' };
+}
+
+/**
+ * 用 JMESPath 表达式从 JSON 数据中提取时间戳候选值。
+ *
+ * 失败时返回错误（**不抛异常**）。
+ */
+export function extractTimestamps(
+  data: unknown,
+  expression: string,
+): { ok: true; extraction: BatchExtraction } | { ok: false; error: BatchError } {
+  // 1) 语法预检（不抛异常）—— 语法错误 MUST NOT 与执行错误混淆
+  const validation = validate(expression);
+  if (!validation.valid) {
+    return {
+      ok: false,
+      error: {
+        kind: 'expression-invalid',
+        message: `JMESPath 表达式语法错误：${validation.error ?? '表达式无法解析'}`,
+      },
+    };
+  }
+
+  // 2) 求值（带资源限制）
+  let result: unknown;
+  try {
+    result = search(data, expression, { ...SEARCH_LIMITS });
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    return {
+      ok: false,
+      error: {
+        kind: 'expression-failed',
+        message: `表达式执行失败：${describeSearchFailure(reason)}`,
+      },
+    };
+  }
+
+  return { ok: true, extraction: normalizeSearchResult(result) };
+}
+
+/**
+ * 把提取出的数值归一化为 Unix 毫秒。
+ *
+ * 判定**按数值区间**（JSON 数值已丢失原始字面量形态）：
+ *
+ * | 数值范围 | 判定 |
+ * |---------|------|
+ * | `1e9 ≤ v < 1e10` | 秒级 → `epochMs = v * 1000` |
+ * | `1e12 ≤ v < 1e13` | 毫秒级 → `epochMs = v` |
+ * | 其余 | 非时间戳 → 跳过并计数 |
+ *
+ * 归一化后**还须**落在有效取值区间内（复用 `isWithinTimestampRange`）——
+ * 例如 10 位的 `9999999999`（2286 年）虽位数正确，但超出上界，同样被跳过。
+ *
+ * 非时间戳的数值被跳过并计入 `skipped`。
+ */
+export function normalizeTimestampValues(values: number[]): {
+  normalized: number[];
+  skipped: number;
+} {
+  const normalized: number[] = [];
+  let skipped = 0;
+
+  for (const value of values) {
+    // 非整数、负数、0、NaN / Infinity 一律跳过
+    if (!Number.isInteger(value) || value <= 0) {
+      skipped += 1;
+      continue;
+    }
+
+    let epochMs: number;
+    if (value >= SECONDS_LOWER && value < SECONDS_UPPER) {
+      epochMs = value * 1000;
+    } else if (value >= MILLIS_LOWER && value < MILLIS_UPPER) {
+      epochMs = value;
+    } else {
+      skipped += 1;
+      continue;
+    }
+
+    if (!isWithinTimestampRange(epochMs)) {
+      skipped += 1;
+      continue;
+    }
+
+    normalized.push(epochMs);
+  }
+
+  return { normalized, skipped };
+}
+
+/**
+ * 端到端：解析 → 提取 → 归一化。
+ *
+ * `skipped` 为**被跳过的条目总数**（非数字类型 + 非时间戳数值），
+ * 因此 `normalized.length + skipped` 等于提取到的条目总数。
+ */
+export function runBatchConversion(
+  jsonText: string,
+  expression: string,
+):
+  | { ok: true; normalized: number[]; skipped: number; outcome: BatchOutcome }
+  | { ok: false; error: BatchError } {
+  const parsed = parseJsonInput(jsonText);
+  if (!parsed.ok) {
+    return parsed;
+  }
+
+  const extracted = extractTimestamps(parsed.data, expression);
+  if (!extracted.ok) {
+    return extracted;
+  }
+
+  const { values, skippedCount, outcome } = extracted.extraction;
+  const { normalized, skipped } = normalizeTimestampValues(values);
+
+  return { ok: true, normalized, skipped: skippedCount + skipped, outcome };
+}

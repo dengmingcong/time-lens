@@ -64,8 +64,8 @@ spec 中 US1 为 P1，US2 / US3 为 P2，US4 为 P3。本清单严格按 spec �
 
 > 归属说明：`isWithinTimestampRange` 同时服务 US1 的批量数值归一化与 US3 的 `parseTimestamp` 接入——按「被多个故事使用的实体放入最早阶段」的规则放入本阶段，避免两个故事同时改 `src/lib/timestamp.ts`。
 
-- [ ] T007 [P] 在 `src/lib/timestamp.ts` 中新增 `export const MAX_TIMESTAMP_EPOCH_MS = 4102444800000`（2100-01-01T00:00:00Z，闭区间上界）与 `export function isWithinTimestampRange(epochMs: number): boolean`（`epochMs <= MAX_TIMESTAMP_EPOCH_MS` 且 `Number.isFinite(epochMs)`）。**本任务 MUST NOT 改变 `parseTimestamp` 的现有行为**——接入由 US3 的 T030 完成；MUST NOT 改动既有的位数判定、唯一数字序列、秒级小数截断规则（SC-008）
-- [ ] T008 在 `tests/unit/timestamp-range.test.ts` 中为 `isWithinTimestampRange` 建立测试并确认通过：上界 `4102444800000` → `true`（闭区间）、`4102444800001` → `false`、`0` → `true`、`-1` → `false`、`NaN` / `Infinity` → `false`。MUST NOT 依赖运行环境时区（断言基于绝对毫秒值）
+- [x] T007 [P] 在 `src/lib/timestamp.ts` 中新增 `export const MAX_TIMESTAMP_EPOCH_MS = 4102444800000`（2100-01-01T00:00:00Z，闭区间上界）与 `export function isWithinTimestampRange(epochMs: number): boolean`（`epochMs <= MAX_TIMESTAMP_EPOCH_MS` 且 `Number.isFinite(epochMs)`）。**本任务 MUST NOT 改变 `parseTimestamp` 的现有行为**——接入由 US3 的 T030 完成；MUST NOT 改动既有的位数判定、唯一数字序列、秒级小数截断规则（SC-008）
+- [x] T008 在 `tests/unit/timestamp-range.test.ts` 中为 `isWithinTimestampRange` 建立测试并确认通过：上界 `4102444800000` → `true`（闭区间）、`4102444800001` → `false`、`0` → `true`、`-1` → `false`、`NaN` / `Infinity` → `false`。MUST NOT 依赖运行环境时区（断言基于绝对毫秒值）
 
 **Checkpoint**: 共享原语就绪，US1 与 US3 可独立开工
 
@@ -79,18 +79,18 @@ spec 中 US1 为 P1，US2 / US3 为 P2，US4 为 P3。本清单严格按 spec �
 
 **契约依据**: contracts/batch-conversion.md · data-model.md §3.2–§3.4 · research.md D1–D7
 
-- [ ] T009 [US1] 创建 `tests/fixtures/batch-samples.json`：批量转换测试样例集——合法 JSON、非法 JSON（带 position）、标量结果、数组结果、空数组结果、`null` 结果、混合类型（数字 + 字符串 + 布尔 + 嵌套对象）、10 位秒级 / 13 位毫秒级 / 非时间戳数值、以及 100 项的大样例
-- [ ] T010 [P] [US1] 创建 `tests/unit/jmespath-batch.test.ts` 并确认其失败，覆盖 contracts/batch-conversion.md §10 的**全部 13 条**用例（JSON 解析成功/失败+position、超 5MB 上限、表达式合法/语法错误、`null` → `outcome:'not-found'`、`[]` → `outcome:'empty'`、标量 → `outcome:'matched'` 且长度为 1、混合类型跳过计数、10 位判定秒级 / 13 位判定毫秒级、非整数/负数/0/`[1e10,1e12)` 被跳过、端到端管线、100 项耗时 `< 1000ms`）
-- [ ] T011 [US1] 创建 `src/lib/jmespath-batch.ts` 实现 contracts/batch-conversion.md §2 的公开 API：`MAX_PASTE_LENGTH = 5 * 1024 * 1024`、`BatchOutcome`（`'matched' | 'empty' | 'not-found'`）、`BatchExtraction`、`BatchError`（`kind` 为 `'json-invalid' | 'expression-invalid' | 'expression-failed' | 'input-too-large'`）、`parseJsonInput`、`extractTimestamps`、`normalizeTimestampValues`、`runBatchConversion`。**MUST** 用 `validate(expression)` 预检语法（不抛异常）、**MUST** 用 `search(data, expr, { maxDepth: 32, maxNodes: 512, maxOutputSize: 5000, timeoutMs: 500 })` 并把库的英文错误映射为中文提示、**MUST** 复用 T007 的 `isWithinTimestampRange` 做区间判定、**MUST NOT** 依赖 `chrome.*` 或 DOM（保持 `src/lib/**` 的纯逻辑分层约束）
-- [ ] T012 [P] [US1] 创建 `src/batch/components/JsonInput.tsx`：JSON 粘贴区（`<textarea>`）+ 体积上限提示 + 「粘贴内容过大（上限 5 MB），请精简后再试」的文案（MUST NOT 用 `alert()`）
-- [ ] T013 [P] [US1] 创建 `src/batch/components/ExpressionInput.tsx`：JMESPath 表达式输入框 + 执行按钮
-- [ ] T014 [P] [US1] 创建 `src/batch/components/ResultList.tsx`：结果表格。**MUST** 复用 `src/lib/datetime-format.ts` 的 `formatZoneLine(epochMs, timezoneId, formatId)`（MUST NOT 另建格式化器——`Intl.DateTimeFormat` 实例按 `timezoneId` 缓存的策略才能生效）；用户未配置任何时区时**回退显示浏览器本地时区一行**（回退只发生在渲染层，MUST NOT 写入存储）；时区 ID MUST 以 12px 淡灰呈现、其余 14px 常规色；超过 200 条时分页（每页 200 条）并展示总条数
-- [ ] T015 [P] [US1] 创建 `src/batch/components/ErrorNotice.tsx`：中文错误提示区（按 `BatchError.kind` 映射文案，MUST 内联呈现，MUST NOT 用 `alert()`）
-- [ ] T016 [US1] 整体替换 `src/batch/App.tsx` 的占位实现：会话状态（`jsonText` / `expression` / 结果 / 错误）**仅存于 React 组件内存**（MUST NOT 写入 `chrome.storage` / `localStorage` / `sessionStorage`——FR-028），并挂载 T012–T015 的四个组件；界面 MUST 提示「会话仅保留在当前标签页，关闭后清空」
-- [ ] T017 [P] [US1] 整体替换 `src/batch/batch.css` 的占位样式：结果表格、粘贴区、错误提示的布局，**MUST** 支持 `@media (prefers-color-scheme: dark)` 深浅两套（沿用 `src/options/options.css` 的 CSS 变量约定）
-- [ ] T018 [P] [US1] 创建 `src/shared/batch-page.ts`：导出 `BATCH_PAGE_PATH = 'src/batch/index.html'` 与 `openBatchPage()`（内部 `chrome.tabs.create({ url: chrome.runtime.getURL(BATCH_PAGE_PATH) })`）。**MUST** 用 `chrome.tabs.create`（MUST NOT 用 `window.open`）；**MUST NOT** 引入 `sidePanel` 权限
-- [ ] T019 [US1] 在 `src/popup/App.tsx` 中加入「批量转换」入口按钮，调用 T018 的 `openBatchPage()`（FR-003 的两个入口之一）
-- [ ] T020 [US1] 在 `src/options/App.tsx` 中加入「批量转换」入口按钮，调用 T018 的 `openBatchPage()`（FR-003 的两个入口之二）
+- [x] T009 [US1] 创建 `tests/fixtures/batch-samples.json`：批量转换测试样例集——合法 JSON、非法 JSON（带 position）、标量结果、数组结果、空数组结果、`null` 结果、混合类型（数字 + 字符串 + 布尔 + 嵌套对象）、10 位秒级 / 13 位毫秒级 / 非时间戳数值、以及 100 项的大样例
+- [x] T010 [P] [US1] 创建 `tests/unit/jmespath-batch.test.ts` 并确认其失败，覆盖 contracts/batch-conversion.md §10 的**全部 13 条**用例（JSON 解析成功/失败+position、超 5MB 上限、表达式合法/语法错误、`null` → `outcome:'not-found'`、`[]` → `outcome:'empty'`、标量 → `outcome:'matched'` 且长度为 1、混合类型跳过计数、10 位判定秒级 / 13 位判定毫秒级、非整数/负数/0/`[1e10,1e12)` 被跳过、端到端管线、100 项耗时 `< 1000ms`）
+- [x] T011 [US1] 创建 `src/lib/jmespath-batch.ts` 实现 contracts/batch-conversion.md §2 的公开 API：`MAX_PASTE_LENGTH = 5 * 1024 * 1024`、`BatchOutcome`（`'matched' | 'empty' | 'not-found'`）、`BatchExtraction`、`BatchError`（`kind` 为 `'json-invalid' | 'expression-invalid' | 'expression-failed' | 'input-too-large'`）、`parseJsonInput`、`extractTimestamps`、`normalizeTimestampValues`、`runBatchConversion`。**MUST** 用 `validate(expression)` 预检语法（不抛异常）、**MUST** 用 `search(data, expr, { maxDepth: 32, maxNodes: 512, maxOutputSize: 5000, timeoutMs: 500 })` 并把库的英文错误映射为中文提示、**MUST** 复用 T007 的 `isWithinTimestampRange` 做区间判定、**MUST NOT** 依赖 `chrome.*` 或 DOM（保持 `src/lib/**` 的纯逻辑分层约束）
+- [x] T012 [P] [US1] 创建 `src/batch/components/JsonInput.tsx`：JSON 粘贴区（`<textarea>`）+ 体积上限提示 + 「粘贴内容过大（上限 5 MB），请精简后再试」的文案（MUST NOT 用 `alert()`）
+- [x] T013 [P] [US1] 创建 `src/batch/components/ExpressionInput.tsx`：JMESPath 表达式输入框 + 执行按钮
+- [x] T014 [P] [US1] 创建 `src/batch/components/ResultList.tsx`：结果表格。**MUST** 复用 `src/lib/datetime-format.ts` 的 `formatZoneLine(epochMs, timezoneId, formatId)`（MUST NOT 另建格式化器——`Intl.DateTimeFormat` 实例按 `timezoneId` 缓存的策略才能生效）；用户未配置任何时区时**回退显示浏览器本地时区一行**（回退只发生在渲染层，MUST NOT 写入存储）；时区 ID MUST 以 12px 淡灰呈现、其余 14px 常规色；超过 200 条时分页（每页 200 条）并展示总条数
+- [x] T015 [P] [US1] 创建 `src/batch/components/ErrorNotice.tsx`：中文错误提示区（按 `BatchError.kind` 映射文案，MUST 内联呈现，MUST NOT 用 `alert()`）
+- [x] T016 [US1] 整体替换 `src/batch/App.tsx` 的占位实现：会话状态（`jsonText` / `expression` / 结果 / 错误）**仅存于 React 组件内存**（MUST NOT 写入 `chrome.storage` / `localStorage` / `sessionStorage`——FR-028），并挂载 T012–T015 的四个组件；界面 MUST 提示「会话仅保留在当前标签页，关闭后清空」
+- [x] T017 [P] [US1] 整体替换 `src/batch/batch.css` 的占位样式：结果表格、粘贴区、错误提示的布局，**MUST** 支持 `@media (prefers-color-scheme: dark)` 深浅两套（沿用 `src/options/options.css` 的 CSS 变量约定）
+- [x] T018 [P] [US1] 创建 `src/shared/batch-page.ts`：导出 `BATCH_PAGE_PATH = 'src/batch/index.html'` 与 `openBatchPage()`（内部 `chrome.tabs.create({ url: chrome.runtime.getURL(BATCH_PAGE_PATH) })`）。**MUST** 用 `chrome.tabs.create`（MUST NOT 用 `window.open`）；**MUST NOT** 引入 `sidePanel` 权限
+- [x] T019 [US1] 在 `src/popup/App.tsx` 中加入「批量转换」入口按钮，调用 T018 的 `openBatchPage()`（FR-003 的两个入口之一）
+- [x] T020 [US1] 在 `src/options/App.tsx` 中加入「批量转换」入口按钮，调用 T018 的 `openBatchPage()`（FR-003 的两个入口之二）
 
 **Checkpoint**: US1 可独立演示与验收 —— **MVP 达成**
 

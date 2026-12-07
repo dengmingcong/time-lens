@@ -11,6 +11,9 @@
  *    （与 `Date` 构造器语义一致），而非四舍五入。
  * 3. **静默失败**：非法输入一律返回 `null`，调用方直接结束 —— 不创建 DOM、
  *    不发消息、不显示任何提示（FR-012）。
+ * 4. **取值区间判定单点定义**：`isWithinTimestampRange` 是唯一的区间判定实现
+ *    （契约：contracts/timestamp-range.md §2）—— 批量转换（US1）与
+ *    `parseTimestamp`（US3）MUST 共用它，MUST NOT 各写一份比较逻辑。
  */
 
 import type { ParsedTimestamp } from '../shared/types';
@@ -36,6 +39,36 @@ const MILLIS_PATTERN = /^\d{13}$/;
 const SECONDS_PATTERN = /^\d{10}$/;
 /** 10 位 + 小数 → 秒级（秒级带毫秒小数）。 */
 const SECONDS_WITH_FRACTION_PATTERN = /^(\d{10})\.(\d+)$/;
+
+/**
+ * 取值区间上界（Unix 毫秒）：2100-01-01T00:00:00Z。
+ *
+ * 闭区间 —— 恰好等于该时刻的值（`4102444800000` ms / `4102444800` 秒）MUST 被接受。
+ *
+ * 下界由位数规则自然确定（10 位秒级最小 `1000000000`、13 位毫秒级最小
+ * `1000000000000`，均对应 2001-09-09T01:46:40Z）——因此**不存在**可达的下界，
+ * 实现 MUST NOT 引入一个永不生效的下界常量（research.md D11）。
+ */
+export const MAX_TIMESTAMP_EPOCH_MS = 4102444800000;
+
+/**
+ * 判断某个 Unix 毫秒是否落在有效取值区间内。
+ *
+ * 规则：`Number.isFinite(epochMs)` 且 `0 <= epochMs <= MAX_TIMESTAMP_EPOCH_MS`。
+ *
+ * 下界的性质：`0` 不是**语义**下界，而是「非负」这一物理约束 —— 位数规则只接受
+ * 纯数字串，`parseTimestamp` 产出的 `epochMs` 永远 ≥ 0，因此该下界对既有行为
+ * **零影响**，同时让「负数不是合法时间戳」这条契约（contracts/timestamp-range.md
+ * §1.2、§6 用例 16）有唯一实现。语义下界（2000-01-01）不可达，MUST NOT 引入
+ * （research.md D11）。
+ *
+ * ⚠️ 本函数**仅供批量转换等不经过字符串识别的场景**使用（JSON 数值已丢失原始
+ * 字面量形态，无法走 `parseTimestamp` 的字符串路径）。它同时是区间判定的
+ * **唯一实现**——`parseTimestamp` MUST 复用它，MUST NOT 复制比较逻辑。
+ */
+export function isWithinTimestampRange(epochMs: number): boolean {
+  return Number.isFinite(epochMs) && epochMs >= 0 && epochMs <= MAX_TIMESTAMP_EPOCH_MS;
+}
 
 /**
  * 识别文本是否为合法 Unix 时间戳。
