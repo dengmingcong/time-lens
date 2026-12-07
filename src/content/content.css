@@ -61,6 +61,47 @@
   color: #9ca3af;
 }
 
+/*
+ * 操作按钮行（v0.2.0 · 复制 / 固定 / 关闭）。
+ *
+ * 约束：
+ * - MUST 位于各时区行之后。
+ * - 按钮字号 MUST 为 12px —— MUST NOT 与 `.tl-time`（14px）竞争视觉层级。
+ * - MUST NOT 给 `.tl-actions` 加 `transform` —— 那会创建 stacking context。
+ * - 深浅色下边框与背景都要清晰可读。
+ */
+
+.tl-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.tl-action {
+  padding: 3px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #374151;
+  font:
+    12px/1.4 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  cursor: pointer;
+}
+
+.tl-action:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+
+.tl-action[data-active='true'] {
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
 @media (prefers-color-scheme: dark) {
   .tl-panel {
     background: #1f2937;
@@ -74,5 +115,24 @@
 
   .tl-zone {
     color: #9ca3af;
+  }
+
+  .tl-actions {
+    border-top-color: #374151;
+  }
+
+  .tl-action {
+    border-color: #4b5563;
+    background: #1f2937;
+    color: #e5e7eb;
+  }
+
+  .tl-action:hover:not(:disabled) {
+    background: #374151;
+  }
+
+  .tl-action[data-active='true'] {
+    border-color: #60a5fa;
+    color: #93c5fd;
   }
 }

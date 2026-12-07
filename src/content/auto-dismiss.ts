@@ -1,7 +1,7 @@
 /**
  * 弹窗自动消失：定时器 + 页面 DOM 变更检测。
  *
- * 决策依据：research.md D11。
+ * 决策依据：research.md D11；契约：contracts/popup-actions.md §3。
  *
  * 要点：
  * 1. 计时器在**内容脚本**里（`setTimeout`），不受 service worker 30s 空闲回收影响。
@@ -13,6 +13,8 @@
  *    `attributes` / `characterData`（会成倍放大 record 量且无必要）。
  * 5. 弹窗内部的 DOM 变动位于 shadow root 内 → 对外不可见 → 天然不会自触发关闭。
  * 6. rAF 循环**只在弹窗存在期间运行**（由 `stop()` 取消），页面空闲时不占用渲染管线。
+ * 7. **固定状态**（v0.2.0）：固定后计时器停摆、锚点相关的关闭判定跳过，但
+ *    「宿主被页面摘除」仍照常关闭 —— 宿主已不在屏幕上，继续保留是资源泄漏。
  */
 
 /** 锚点位移超过该值即视为「位置已失效」（仅当用户未拖动过弹窗时判定）。 */
@@ -34,18 +36,38 @@ export interface AutoDismissOptions {
   onDismiss: () => void;
 }
 
+/** 自动消失机制的控制器。 */
+export interface AutoDismissController {
+  /** 停止自动消失机制并释放资源（清计时器、断开 observer、取消 rAF）。 */
+  stop(): void;
+  /** 设置固定状态。 */
+  setPinned(pinned: boolean): void;
+  /** 当前固定状态。 */
+  readonly pinned: boolean;
+}
+
 /**
  * 启动自动消失机制。
  *
- * @returns 停止函数（清理计时器、断开观察者、取消 rAF）
+ * @returns 控制器（停止、固定状态读写）
  */
-export function startAutoDismiss(options: AutoDismissOptions): () => void {
+export function startAutoDismiss(options: AutoDismissOptions): AutoDismissController {
   const { host, anchor, initialRect, autoDismissMs, hasDragged, onDismiss } = options;
 
+  /** 固定状态 —— 运行时内存态，MUST NOT 持久化（固定的是「这一次查看」）。 */
+  let pinned = false;
+
   // 1) 定时器：到期即关闭
-  const timerId = window.setTimeout(() => {
-    onDismiss();
-  }, autoDismissMs);
+  let timerId = 0;
+
+  const startTimer = (): void => {
+    window.clearTimeout(timerId);
+    timerId = window.setTimeout(() => {
+      onDismiss();
+    }, autoDismissMs);
+  };
+
+  startTimer();
 
   // 2) DOM 变更观察：回调只置标志
   let dirty = false;
@@ -73,9 +95,14 @@ export function startAutoDismiss(options: AutoDismissOptions): () => void {
     }
     dirty = false;
 
-    // 宿主被页面摘除
+    // 宿主被页面摘除 —— **固定状态下仍需关闭**（弹窗已不在屏幕上）
     if (!host.isConnected) {
       onDismiss();
+      return;
+    }
+
+    // 已固定：跳过锚点相关的全部关闭判定（锚点移除 / 矩形塌缩 / 位移）
+    if (pinned) {
       return;
     }
 
@@ -113,12 +140,30 @@ export function startAutoDismiss(options: AutoDismissOptions): () => void {
   };
   rafId = window.requestAnimationFrame(loop);
 
-  return () => {
-    window.clearTimeout(timerId);
-    bodyObserver.disconnect();
-    rootObserver.disconnect();
-    if (rafId) {
-      window.cancelAnimationFrame(rafId);
-    }
+  return {
+    get pinned(): boolean {
+      return pinned;
+    },
+    setPinned(next: boolean): void {
+      pinned = next;
+
+      if (next) {
+        // 固定：停掉自动消失计时
+        window.clearTimeout(timerId);
+        return;
+      }
+
+      // 取消固定：从此刻起重新计满一个完整的 autoDismissMs
+      // （MUST NOT 恢复「剩余时间」—— 用户心智是「我重新开始看」）
+      startTimer();
+    },
+    stop(): void {
+      window.clearTimeout(timerId);
+      bodyObserver.disconnect();
+      rootObserver.disconnect();
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+    },
   };
 }

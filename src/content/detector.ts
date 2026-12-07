@@ -1,7 +1,8 @@
 /**
  * 时间戳检测：把「用户选中了什么」转成「识别出的时间戳」。
  *
- * 决策依据：research.md D9（Chrome 158 + CDP 真实鼠标序列实测）。
+ * 决策依据：research.md D9（Chrome 158 + CDP 真实鼠标序列实测）；
+ * 契约：contracts/popup-actions.md §2.3 与 §4.2。
  *
  * 触发策略：
  * - **主触发器**：`mouseup`（**捕获阶段**，挂在 `document` 上）—— 单个处理器同时
@@ -13,6 +14,14 @@
  *
  * ⚠️ 不移动 caret、不清空选区 —— 双击后浏览器已把选区放在被点击的词上，
  * 扩展不应再动它。
+ *
+ * 两条 v0.2.0 新增的排除规则：
+ *
+ * 1. **排除来自弹窗宿主的事件** —— 点击弹窗内的「复制」按钮会在宿主页上产生
+ *    `mouseup` → 触发一次新的识别 → 旧弹窗被销毁 → 复制行为丢失。
+ *    MUST 用 `event.composedPath()` 判断（MUST NOT 用 `event.target` ——
+ *    `mode: 'closed'` 的 Shadow DOM 会把 target 重定向到宿主元素）。
+ * 2. **抑制窗口** —— 剪贴板回退路径会创建临时选区，MUST 在该窗口内忽略事件。
  */
 
 import { extractCandidateText, parseTimestamp } from '../lib/timestamp';
@@ -35,42 +44,68 @@ export interface DetectionResult {
  */
 const DUPLICATE_WINDOW_MS = 500;
 
-/**
- * 取出选区起点的 Text 节点。
- *
- * ⚠️ 必须在**识别的那一刻**读取并强引用：之后浏览器的实时 Range 可能把
- * `startContainer` 重定向到祖先节点（实测删除后由 `#text` 变为 `BODY`），
- * 判定存活只能靠这份捕获下来的引用（`isConnected` 实测可靠）。
- */
-function resolveAnchorText(selection: Selection): Text | null {
-  const node = selection.anchorNode;
-  if (!node) {
-    return null;
-  }
-  if (node.nodeType === Node.TEXT_NODE) {
-    return node as Text;
-  }
-  if (node.nodeType === Node.ELEMENT_NODE) {
-    const first = (node as Element).firstChild;
-    if (first && first.nodeType === Node.TEXT_NODE) {
-      return first as Text;
-    }
-  }
-  return null;
+/** 检测器的配置。 */
+export interface DetectorOptions {
+  /**
+   * 当前弹窗宿主的引用（无弹窗时 MUST 返回 `null`）。
+   *
+   * MUST 持有引用而非每次按 ID 查询 —— 检测器需要据此排除来自弹窗的事件。
+   */
+  getPopupHost: () => HTMLElement | null;
+}
+
+/** 检测器的控制器。 */
+export interface DetectorController {
+  /** 停止检测（解绑监听器）。 */
+  stop(): void;
+  /**
+   * 开启抑制窗口（毫秒）—— 窗口内的 `mouseup` / `selectionchange` 一律忽略。
+   *
+   * 用于剪贴板回退路径创建临时选区的瞬间，避免误识别。
+   */
+  suppress(durationMs: number): void;
 }
 
 /**
  * 启动检测。
  *
  * @param onDetect 识别成功时的回调
- * @returns 停止检测的函数
+ * @param options  检测器的配置
+ * @returns 控制器
  */
-export function startDetector(onDetect: (result: DetectionResult) => void): () => void {
+export function startDetector(
+  onDetect: (result: DetectionResult) => void,
+  options: DetectorOptions = { getPopupHost: () => null },
+): DetectorController {
   let lastText: string | null = null;
   let lastAnchor: Text | null = null;
   let lastAt = 0;
 
-  const tryDetect = (): void => {
+  /** 抑制窗口的截止时刻（Unix 毫秒）。 */
+  let suppressedUntil = 0;
+
+  const isSuppressed = (): boolean => Date.now() < suppressedUntil;
+
+  /** 事件是否来自弹窗宿主（MUST 用 `composedPath()`）。 */
+  const isFromPopup = (event: Event): boolean => {
+    const host = options.getPopupHost();
+    if (!host) {
+      // 无弹窗 → 视为「非来自弹窗」
+      return false;
+    }
+    return event.composedPath().includes(host);
+  };
+
+  const tryDetect = (event: Event): void => {
+    if (isSuppressed()) {
+      return;
+    }
+
+    if (isFromPopup(event)) {
+      // 来自弹窗内部的事件（按钮点击等）MUST NOT 触发新的识别
+      return;
+    }
+
     const selection = window.getSelection();
     const text = extractCandidateText(selection);
     if (!text) {
@@ -104,19 +139,48 @@ export function startDetector(onDetect: (result: DetectionResult) => void): () =
     });
   };
 
-  const onMouseUp = (): void => {
-    tryDetect();
+  const onMouseUp = (event: Event): void => {
+    tryDetect(event);
   };
 
-  const onSelectionChange = (): void => {
-    tryDetect();
+  const onSelectionChange = (event: Event): void => {
+    tryDetect(event);
   };
 
   document.addEventListener('mouseup', onMouseUp, true);
   document.addEventListener('selectionchange', onSelectionChange);
 
-  return () => {
-    document.removeEventListener('mouseup', onMouseUp, true);
-    document.removeEventListener('selectionchange', onSelectionChange);
+  return {
+    stop(): void {
+      document.removeEventListener('mouseup', onMouseUp, true);
+      document.removeEventListener('selectionchange', onSelectionChange);
+    },
+    suppress(durationMs: number): void {
+      suppressedUntil = Math.max(suppressedUntil, Date.now() + durationMs);
+    },
   };
+}
+
+/**
+ * 取出选区起点的 Text 节点。
+ *
+ * ⚠️ 必须在**识别的那一刻**读取并强引用：之后浏览器的实时 Range 可能把
+ * `startContainer` 重定向到祖先节点（实测删除后由 `#text` 变为 `BODY`），
+ * 判定存活只能靠这份捕获下来的引用（`isConnected` 实测可靠）。
+ */
+function resolveAnchorText(selection: Selection): Text | null {
+  const node = selection.anchorNode;
+  if (!node) {
+    return null;
+  }
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node as Text;
+  }
+  if (node.nodeType === Node.ELEMENT_NODE) {
+    const first = (node as Element).firstChild;
+    if (first && first.nodeType === Node.TEXT_NODE) {
+      return first as Text;
+    }
+  }
+  return null;
 }
