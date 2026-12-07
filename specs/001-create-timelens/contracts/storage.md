@@ -90,7 +90,9 @@ const unsubscribe = onStorageChanged((changes) => {
 
 - 使用 `chrome.storage.onChanged.addListener`，过滤 `areaName === 'local'`。
 - 返回 `unsubscribe` 函数，调用方负责释放（content script 停用时解绑）。
-- 变更监听仅用于**已打开弹窗**的即时刷新；新弹窗一律读取最新值。
+- 变更监听仅用于**时区列表变化时**对已打开弹窗的即时刷新；新弹窗一律读取最新值。
+- **显示格式与自动消失时长在弹窗创建时定格** —— 它们的变更不影响已打开的弹窗
+  （spec.md US5 场景 4「已有弹窗不受影响」）。
 
 ---
 

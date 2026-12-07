@@ -153,22 +153,78 @@ body {
   word-break: break-all;
 }
 
-.tl-plain-list {
+/* 日期时间格式预设 */
+
+.tl-format-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.tl-plain-list > li {
+.tl-format-list > li + li {
+  margin-top: 8px;
+}
+
+.tl-format-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--tl-border);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.tl-format-option:hover {
+  border-color: var(--tl-accent);
+}
+
+/* 选中态：加粗边框 + 淡背景，与「已添加」等弱标记区分开 */
+.tl-format-on {
+  border-color: var(--tl-accent);
+  background: var(--tl-bg);
+  font-weight: 600;
+}
+
+.tl-format-option input {
+  margin: 3px 0 0;
+  accent-color: var(--tl-accent);
+}
+
+.tl-format-body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 0;
-  border-top: 1px solid var(--tl-border);
+  min-width: 0;
 }
 
-.tl-plain-list > li:first-child {
-  border-top: none;
+.tl-format-label {
+  font-size: 13.5px;
+}
+
+.tl-format-sample {
+  color: var(--tl-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+/* 自动消失时长 */
+
+.tl-duration {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tl-input-number {
+  width: 92px;
+}
+
+.tl-unit {
+  color: var(--tl-text-muted);
+  font-size: 13px;
 }
 
 /* 搜索选择器 */

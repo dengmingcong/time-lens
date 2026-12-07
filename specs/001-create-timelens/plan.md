@@ -201,6 +201,7 @@ src/
 │   ├── detector.ts               # 双击/选区检测 → 候选时间戳
 │   ├── popup-host.ts             # Shadow DOM 宿主与样式隔离
 │   ├── popup-render.ts           # 弹窗内容渲染（原生 DOM，无 React）
+│   ├── popup-content.ts          # 弹窗行生成 + 刷新条件（纯逻辑，可单测）
 │   ├── popup-drag.ts             # 指针事件拖拽
 │   ├── auto-dismiss.ts           # 自动消失计时 + DOM 变更监听
 │   └── content.css               # 弹窗样式（构建为 dist/content.css，随动态注册注入）

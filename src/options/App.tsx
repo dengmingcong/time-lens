@@ -8,8 +8,9 @@ import {
   getEnabledSites,
   getSearchHistory,
   getTimezones,
+  setAutoDismissMs as saveAutoDismissMs,
+  setDateTimeFormat as saveDateTimeFormat,
 } from '../shared/storage';
-import { getFormatPreset } from '../lib/format-catalog';
 import { MAX_TIMEZONES } from '../shared/constants';
 import type {
   DateTimeFormatId,
@@ -17,6 +18,8 @@ import type {
   SearchHistoryEntry,
   TimezoneConfig,
 } from '../shared/types';
+import AutoDismissPicker from './components/AutoDismissPicker';
+import FormatPicker from './components/FormatPicker';
 import SearchHistory from './components/SearchHistory';
 import SitePermissions from './components/SitePermissions';
 import TimezoneList from './components/TimezoneList';
@@ -158,6 +161,47 @@ export default function App() {
   };
 
   /**
+   * 切换日期时间格式预设。
+   *
+   * 写入后由 `chrome.storage.onChanged` 通知内容脚本 —— 但**已打开的弹窗不受影响**
+   * （格式在弹窗创建时定格，spec.md US5 场景 4），新弹窗一律使用新格式。
+   */
+  const handleFormatChange = async (value: DateTimeFormatId): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await saveDateTimeFormat(value);
+      setFormatId(value);
+    } catch (cause) {
+      console.error('[TimeLens] 保存显示格式失败', cause);
+      setError('保存显示格式失败：无法保存配置，请重试');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * 修改弹窗自动消失时长。
+   *
+   * 越界值由存储层夹取到 `[3000, 10000]`（并对齐 500ms 步长），因此这里
+   * **回读**存储中的实际值再更新界面 —— 用户输入 `0` 或 `99999` 也会立刻看到
+   * 夹取后的结果。
+   */
+  const handleAutoDismissChange = async (value: number): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await saveAutoDismissMs(value);
+      setAutoDismissMs(await getAutoDismissMs());
+    } catch (cause) {
+      console.error('[TimeLens] 保存自动消失时长失败', cause);
+      setError('保存自动消失时长失败：无法保存配置，请重试');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
    * 撤销某个站点的主机权限。
    *
    * 走既有的 `TL_DISABLE_SITE` 消息 → service worker 的 `disableSite()`，
@@ -186,7 +230,6 @@ export default function App() {
     }
   };
 
-  const preset = getFormatPreset(formatId);
   /** 列表达 3 项时 MUST NOT 渲染「添加时区」入口（spec.md US2 场景 3 / FR-004）。 */
   const full = timezones.length >= MAX_TIMEZONES;
 
@@ -234,22 +277,17 @@ export default function App() {
             disabled={busy}
           />
 
-          <section className="tl-section">
-            <h2 className="tl-section-title">显示格式与自动消失时长</h2>
-            <p className="tl-section-hint">当前生效的设置（可在后续版本中调整）。</p>
-            <ul className="tl-plain-list">
-              <li>
-                <span className="tl-list-label">显示格式</span>
-                <span className="tl-list-sub">
-                  {preset.label} · {preset.pattern} · 示例 {preset.sample}
-                </span>
-              </li>
-              <li>
-                <span className="tl-list-label">自动消失时长</span>
-                <span className="tl-list-sub">{autoDismissMs / 1000} 秒</span>
-              </li>
-            </ul>
-          </section>
+          <FormatPicker
+            value={formatId}
+            onChange={(value) => void handleFormatChange(value)}
+            disabled={busy}
+          />
+
+          <AutoDismissPicker
+            value={autoDismissMs}
+            onChange={(value) => void handleAutoDismissChange(value)}
+            disabled={busy}
+          />
 
           <SitePermissions
             sites={sites}

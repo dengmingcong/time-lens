@@ -158,7 +158,7 @@ spec 中 US1 与 US4 同为 P1。本清单把 **US4 排在 US1 之前**，理由
 - [X] T054 [P] [US3] 创建 `src/options/components/SearchHistory.tsx`（按 `searchedAt` **倒序**展示最近 10 条；点击条目 → 快速加入 `settings.timezones`（已满 3 个时不添加并给出中文提示）；提供「清空历史」入口）
 - [X] T055 [US3] 在 `src/options/App.tsx` 挂载 `TimezonePicker` 与 `SearchHistory`（**与 US2 的 `App.tsx` 为同一文件 → 本任务 MUST 串行执行，不标 [P]**）
 - [X] T056 [US3] 接入搜索历史写入语义（`src/shared/storage.ts` 的 `addSearchHistory`：移除同 `timezoneId` 旧条目 → 新条目 `{ timezoneId, searchedAt: Date.now() }` 置于数组头部 → 长度 > 10 截断尾部 → 写回，保证 10 条上限不被同一时区占满）
-- [ ] T057 [US3] 验证 US3 独立可测：按本阶段 Independent Test 逐条核对 `src/options/components/TimezonePicker.tsx`、`src/options/components/SearchHistory.tsx` 的行为（名称检索、城市名检索、canonical 名检索、历史倒序出现、点击历史快速添加、超 10 条丢弃最早、同 id 去重）
+- [X] T057 [US3] 验证 US3 独立可测：按本阶段 Independent Test 逐条核对 `src/options/components/TimezonePicker.tsx`、`src/options/components/SearchHistory.tsx` 的行为（名称检索、城市名检索、canonical 名检索、历史倒序出现、点击历史快速添加、超 10 条丢弃最早、同 id 去重）
 - [X] T058 [US3] 验证 SC-005：在 `src/lib/timezone.ts` 的 418 条全量目录上，搜索 `new york` 的响应 < 100ms；确认检索为纯内存线性扫描，MUST NOT 引入索引结构或本地缓存（章程原则四）
 
 **Checkpoint**: User Stories 1、2、3、4 均已可独立演示
@@ -171,10 +171,10 @@ spec 中 US1 与 US4 同为 P1。本清单把 **US4 排在 US1 之前**，理由
 
 **Independent Test**: 设置页显示 4 个预设，每项含格式串与完整显示示例；未配置过的用户直接使用默认 `YYYY-MM-DD HH:mm:ss`；选择「美式格式」→ 弹窗显示 `01/08/2024 12:00 PM +0800 Asia/Shanghai`；选择「欧式格式」→ `08/01/2024 12:00:00 +0800 Asia/Shanghai`；修改格式后**新开**的弹窗用新格式，**已打开**的弹窗保持旧格式。
 
-- [ ] T059 [P] [US5] 创建 `src/options/components/FormatPicker.tsx`（渲染 `FORMAT_PRESETS` 的 4 个预设，每项显示 `pattern` 与完整 `sample`（如 `YYYY-MM-DD HH:mm:ss +0800 Asia/Shanghai`）；选中写入 `settings.dateTimeFormat`；MUST NOT 提供自定义格式串输入框）
-- [ ] T060 [P] [US5] 创建 `src/options/components/AutoDismissPicker.tsx`（自动消失时长选择，范围 3–10 秒、步长 500ms、默认 5 秒；越界值夹取到 `[3000,10000]`；写入 `settings.autoDismissMs`）
-- [ ] T061 [US5] 在 `src/options/App.tsx` 挂载 `FormatPicker` 与 `AutoDismissPicker`（**与 US3 的 `App.tsx` 为同一文件 → 本任务 MUST 串行执行，不标 [P]**）
-- [ ] T062 [US5] 接入格式与时长的生效链路（`src/content/index.ts` 读取 `settings.dateTimeFormat`（默认 `'iso'`）与 `settings.autoDismissMs`；`chrome.storage.onChanged` 仅刷新**已打开**的弹窗，新弹窗一律使用最新值——US5 场景 4）
+- [X] T059 [P] [US5] 创建 `src/options/components/FormatPicker.tsx`（渲染 `FORMAT_PRESETS` 的 4 个预设，每项显示 `pattern` 与完整 `sample`（如 `YYYY-MM-DD HH:mm:ss +0800 Asia/Shanghai`）；选中写入 `settings.dateTimeFormat`；MUST NOT 提供自定义格式串输入框）
+- [X] T060 [P] [US5] 创建 `src/options/components/AutoDismissPicker.tsx`（自动消失时长选择，范围 3–10 秒、步长 500ms、默认 5 秒；越界值夹取到 `[3000,10000]`；写入 `settings.autoDismissMs`）
+- [X] T061 [US5] 在 `src/options/App.tsx` 挂载 `FormatPicker` 与 `AutoDismissPicker`（**与 US3 的 `App.tsx` 为同一文件 → 本任务 MUST 串行执行，不标 [P]**）
+- [X] T062 [US5] 接入格式与时长的生效链路（`src/content/index.ts` 读取 `settings.dateTimeFormat`（默认 `'iso'`）与 `settings.autoDismissMs`；`chrome.storage.onChanged` **仅在时区列表变化时**刷新已打开的弹窗；显示格式与自动消失时长在**弹窗创建时定格**，已打开的弹窗不受其变更影响（US5 场景 4「已有弹窗不受影响」），新弹窗一律使用最新值）
 - [ ] T063 [US5] 验证 US5 独立可测：按本阶段 Independent Test 逐条核对 `src/options/components/FormatPicker.tsx`、`src/lib/format-catalog.ts` 与 `src/content/popup-render.ts` 的行为（4 个预设与示例、默认 `iso`、美式与欧式的实际输出串、已打开弹窗保持旧格式）
 - [ ] T064 [US5] 验证 FR-014：把 `src/options/components/AutoDismissPicker.tsx` 的自动消失改为 3 秒 → 弹窗 3 秒消失；改为 10 秒 → 10 秒消失；输入 0 或 99999 → 被 `src/shared/storage.ts` 夹取到 3–10 秒范围内
 

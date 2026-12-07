@@ -20,13 +20,13 @@ import {
   getTimezones,
   onStorageChanged,
 } from '../shared/storage';
-import { formatZoneLine } from '../lib/datetime-format';
 import { isTlMessage, TL_MESSAGES } from '../shared/messages';
 import type { DateTimeFormatId } from '../shared/types';
 import { startAutoDismiss } from './auto-dismiss';
 import { startDetector } from './detector';
 import { enableDrag } from './popup-drag';
 import type { DragController } from './popup-drag';
+import { buildZoneRows, shouldRefreshOnChange } from './popup-content';
 import { createPopupHost, removePopupHost } from './popup-host';
 import type { PopupHost } from './popup-host';
 import { positionPopup, renderZoneRows } from './popup-render';
@@ -67,21 +67,11 @@ async function loadSettings(): Promise<void> {
 /**
  * 生成弹窗各行。
  *
- * 配置为空时**回退显示浏览器本地时区一行** —— 回退只发生在渲染层，
- * MUST NOT 写入存储（用户一旦添加时区即恢复正常）。
+ * @param formatId 显示格式 —— 由调用方在**弹窗创建时**定格传入
+ *   （spec.md US5 场景 4：已有弹窗不受格式变更影响）。
  */
-function buildRows(): ZoneRow[] {
-  const now = Date.now();
-  const ids =
-    settings.timezones.length > 0
-      ? settings.timezones.map((timezone) => timezone.id)
-      : [Intl.DateTimeFormat().resolvedOptions().timeZone];
-
-  return ids.map((timezoneId, index) => ({
-    timezoneId,
-    ...formatZoneLine(now, timezoneId, settings.formatId),
-    isPrimary: index === 0,
-  }));
+function buildRows(formatId: DateTimeFormatId): ZoneRow[] {
+  return buildZoneRows(settings.timezones, formatId, Date.now());
 }
 
 /** 关闭并销毁当前弹窗（所有关闭路径都走这里）。 */
@@ -107,8 +97,12 @@ function showPopup(anchor: Text | null, rect: DOMRect): void {
   style.textContent = cssText;
   host.shadow.appendChild(style);
 
+  // 显示格式在**弹窗创建时定格**（spec.md US5 场景 4：已有弹窗不受格式变更影响）。
+  // 时区列表则是活的 —— 增删时区会即时反映到已打开的弹窗上。
+  const formatId = settings.formatId;
+
   const render = (): void => {
-    renderZoneRows(host.panel, buildRows());
+    renderZoneRows(host.panel, buildRows(formatId));
   };
   render();
 
@@ -146,16 +140,22 @@ void (async () => {
     showPopup(result.anchor, result.rect);
   });
 
-  // 配置变化 → 就地刷新已打开的弹窗（新弹窗一律读取最新值）
+  /**
+   * 配置变化 → 就地刷新已打开的弹窗。
+   *
+   * 只有**时区列表**变化才刷新：
+   * - 时区列表：增删时区应即时反映到已打开的弹窗上（US2）。
+   * - 显示格式：在弹窗创建时已定格，已打开的弹窗**不受**格式变更影响
+   *   （spec.md US5 场景 4）；新弹窗一律使用最新值。
+   * - 自动消失时长：计时器在弹窗创建时启动，已打开的弹窗**不受**影响。
+   */
   onStorageChanged((changes) => {
     void (async () => {
       await loadSettings();
       if (!active) {
         return;
       }
-      const keys = ['settings.timezones', 'settings.dateTimeFormat'];
-      const touched = keys.some((key) => key in changes);
-      if (!touched) {
+      if (!shouldRefreshOnChange(changes)) {
         return;
       }
       active.render();

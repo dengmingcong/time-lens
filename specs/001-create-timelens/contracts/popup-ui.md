@@ -189,7 +189,7 @@ function destroy() {
 | 时区列表 | `chrome.storage.local` → `settings.timezones` | content script **直接读取**（storage 默认对 content script 可见），不经 service worker 转发 → 零消息往返，利于 100ms 预算 |
 | 日期时间格式 | `settings.dateTimeFormat` | 同上 |
 | 自动消失时长 | `settings.autoDismissMs` | 同上 |
-| 配置变更 | `chrome.storage.onChanged` | 已打开的弹窗在配置变化时更新；新弹窗一律读最新值 |
+| 配置变更 | `chrome.storage.onChanged` | **仅时区列表变化**会就地刷新已打开的弹窗；显示格式与自动消失时长在弹窗创建时定格，已打开的弹窗不受其变更影响（spec.md US5 场景 4）；新弹窗一律读最新值 |
 
 **空时区列表**：MUST 回退显示浏览器本地时区（`Intl.DateTimeFormat().resolvedOptions().timeZone`），而不是显示空白弹窗。
 
