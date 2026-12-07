@@ -1,10 +1,78 @@
 /*
- * 占位样式 —— US1 将整体替换为弹窗正式样式（Shadow DOM 内部样式）。
+ * TimeLens 页面内弹窗样式。
  *
- * 此处保留一条真实规则，保证 content.css 被 bundler 提取为**独立文件**：
- * US4 的动态 content script 注册（`css: ['content.css']`）与首次启用时的
- * `insertCSS` 补投都依赖 `dist/content.css` 存在。
+ * 同一份样式有两个去处：
+ * 1. 影子根内的 <style> 元素 —— 弹窗内容位于 closed 模式的 Shadow DOM 中，
+ *    宿主页的 CSS 进不来，Shadow DOM 里的样式也出不去，因此样式必须**注入影子根内**
+ *    （由 `import cssText from './content.css?inline'` 在构建期内联为字符串）。
+ * 2. 宿主页 —— 动态注册与 `insertCSS` 会把本文件投放到页面
+ *    （contracts/manifest.md §5 要求的独立产物 `dist/content.css`）。
+ *
+ * 约束：
+ * - MUST NOT 依赖宿主页已存在的 <style>，所有样式自成一体。
+ * - 深浅色下均需清晰可读。
+ * - `.tl-time` 14px 常规色、`.tl-zone` 12px 淡灰（FR-003-2）。
  */
-.timelens-placeholder {
-  display: none;
+
+.tl-panel {
+  position: fixed;
+  left: 0;
+  top: 0;
+  min-width: 190px;
+  max-width: 340px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  font:
+    14px/1.4 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  text-align: left;
+  white-space: nowrap;
+  cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.tl-row {
+  margin: 0 0 4px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.tl-row:last-child {
+  margin-bottom: 0;
+}
+
+.tl-time {
+  font-size: 14px;
+  font-weight: 400;
+  color: #111827;
+}
+
+.tl-zone {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #9ca3af;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tl-panel {
+    background: #1f2937;
+    color: #f3f4f6;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  }
+
+  .tl-time {
+    color: #f3f4f6;
+  }
+
+  .tl-zone {
+    color: #9ca3af;
+  }
 }
