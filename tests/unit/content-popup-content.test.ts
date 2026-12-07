@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildZoneRows, shouldRefreshOnChange } from '../../src/content/popup-content';
+import { renderZoneRows } from '../../src/content/popup-render';
+import { parseTimestamp } from '../../src/lib/timestamp';
 import {
   STORAGE_KEY_AUTO_DISMISS,
   STORAGE_KEY_FORMAT,
@@ -106,5 +108,32 @@ describe('shouldRefreshOnChange', () => {
         [STORAGE_KEY_FORMAT]: change(),
       }),
     ).toBe(true);
+  });
+});
+
+describe('SC-001 弹窗呈现延迟 —— 扩展自身的贡献部分', () => {
+  it('解析 + 生成 3 行 + 渲染 DOM，单次耗时应远低于 100ms', () => {
+    const timezones = [
+      { id: 'Asia/Shanghai' },
+      { id: 'America/New_York' },
+      { id: 'Europe/London' },
+    ];
+
+    // 先热身一次（首次调用会构建时区目录缓存，属于一次性成本）
+    renderZoneRows(document.createElement('div'), buildZoneRows(timezones, 'iso', BASE_EPOCH_MS));
+
+    const runs = 20;
+    const start = performance.now();
+    for (let index = 0; index < runs; index += 1) {
+      const parsed = parseTimestamp('1704700800');
+      expect(parsed?.epochMs).toBe(1704700800000);
+      const rows = buildZoneRows(timezones, 'iso', BASE_EPOCH_MS);
+      renderZoneRows(document.createElement('div'), rows);
+    }
+    const perRun = (performance.now() - start) / runs;
+
+    // 100ms 是「弹窗呈现」的**总**预算（含浏览器事件分发与绘制）；
+    // 扩展自身这部分必须只占极小比例
+    expect(perRun).toBeLessThan(20);
   });
 });

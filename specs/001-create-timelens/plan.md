@@ -240,10 +240,15 @@ src/
 
 tests/
 ├── unit/
-│   ├── timestamp.test.ts         # 时间戳识别矩阵
-│   ├── timezone.test.ts          # 时区目录、搜索、偏移量
-│   ├── datetime-format.test.ts   # 4 个格式预设与边界
-│   └── storage.test.ts           # 默认值、夹取、上限、去重
+│   ├── timestamp.test.ts             # 时间戳识别矩阵
+│   ├── timezone.test.ts              # 时区目录、搜索、偏移量、纯内存检索
+│   ├── datetime-format.test.ts       # 4 个格式预设与边界
+│   ├── storage.test.ts               # 默认值、夹取、上限、去重
+│   ├── site-permissions.test.ts      # 权限原语与双向同步
+│   ├── actions.test.ts               # 启用/停用编排与回滚
+│   ├── content-popup.test.ts         # 弹窗渲染、定位、拖拽、自动消失
+│   ├── content-popup-content.test.ts # 弹窗行生成与刷新条件
+│   └── options-timezone-actions.test.ts # 设置页时区写入链路
 └── fixtures/
     └── timestamps.json
 
