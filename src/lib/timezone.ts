@@ -156,19 +156,24 @@ export function getTimezoneDisplayName(timezoneId: string): string {
 }
 
 /* ------------------------------------------------------------------ *
- * 检索索引（懒构建）
+ * 目录缓存（懒构建）
  * ------------------------------------------------------------------ */
 
 /**
- * 检索索引。
+ * 目录条目缓存。
  *
  * 懒构建的原因：419 个时区的 `displayName` 需要各构造一个 `Intl.DateTimeFormat`
  * （实测约 60ms），这是一次性成本，不应拖慢只需要「校验 ID 合法性」的路径
  * （content script / service worker 的存储读取）。
+ *
+ * ⚠️ 这**不是检索索引结构**（tasks.md T058 / 章程原则四）：它只是把 419 条目录
+ * 条目（含预拼的检索串）缓存在内存里，避免每次按键都重建 419 个 formatter。
+ * 匹配本身是**逐条线性扫描**（`String.includes`），没有倒排索引 / 字典树，
+ * 也没有任何持久化缓存（不写 `chrome.storage`、不写 IndexedDB）。
  */
-let searchIndex: readonly TimezoneCatalogItem[] | null = null;
+let catalogItems: readonly TimezoneCatalogItem[] | null = null;
 
-function buildSearchIndex(): readonly TimezoneCatalogItem[] {
+function buildCatalogItems(): readonly TimezoneCatalogItem[] {
   const items = CANONICAL_IDS.map((id) => {
     const city = deriveCity(id);
     const legacyIds = LEGACY_IDS_BY_CANONICAL.get(id) ?? [];
@@ -176,12 +181,12 @@ function buildSearchIndex(): readonly TimezoneCatalogItem[] {
     const searchText = [id, city, displayName, ...legacyIds].join(' ').toLowerCase();
     return { id, legacyIds, displayName, city, searchText };
   });
-  searchIndex = items;
+  catalogItems = items;
   return items;
 }
 
-function getSearchIndex(): readonly TimezoneCatalogItem[] {
-  return searchIndex ?? buildSearchIndex();
+function getCatalogItems(): readonly TimezoneCatalogItem[] {
+  return catalogItems ?? buildCatalogItems();
 }
 
 /* ------------------------------------------------------------------ *
@@ -221,7 +226,7 @@ export function getTimezoneCatalogItem(timezoneId: string): TimezoneCatalogItem 
  * 命中项且上限 50 条。
  */
 export function getTimezoneCatalog(): readonly TimezoneCatalogItem[] {
-  return getSearchIndex();
+  return getCatalogItems();
 }
 
 /**
@@ -230,6 +235,9 @@ export function getTimezoneCatalog(): readonly TimezoneCatalogItem[] {
  * - 空格分隔的多个词按「全部命中」过滤（AND 语义）。
  * - 排序：ID 精确 → ID 前缀 → 城市名 → 显示名 → 其余（保持目录顺序）。
  * - 结果上限 50 条。
+ *
+ * ⚠️ 匹配是**逐条线性扫描**（419 条 × 每条一次 `String.includes`），
+ * 没有倒排索引等加速结构，也不写入任何持久化缓存（tasks.md T058 / 章程原则四）。
  */
 export function searchTimezones(query: string): TimezoneCatalogItem[] {
   const normalized = query.trim().toLowerCase();
@@ -238,7 +246,7 @@ export function searchTimezones(query: string): TimezoneCatalogItem[] {
   }
 
   const terms = normalized.split(/\s+/).filter(Boolean);
-  const matched = getSearchIndex().filter((item) =>
+  const matched = getCatalogItems().filter((item) =>
     terms.every((term) => item.searchText.includes(term)),
   );
 

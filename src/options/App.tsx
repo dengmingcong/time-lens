@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { TL_MESSAGES } from '../shared/messages';
 import {
+  addSearchHistory,
+  clearSearchHistory,
   getAutoDismissMs,
   getDateTimeFormat,
   getEnabledSites,
@@ -8,35 +10,42 @@ import {
   getTimezones,
 } from '../shared/storage';
 import { getFormatPreset } from '../lib/format-catalog';
-import type { DateTimeFormatId, EnabledSite, TimezoneConfig } from '../shared/types';
+import { MAX_TIMEZONES } from '../shared/constants';
+import type {
+  DateTimeFormatId,
+  EnabledSite,
+  SearchHistoryEntry,
+  TimezoneConfig,
+} from '../shared/types';
+import SearchHistory from './components/SearchHistory';
 import SitePermissions from './components/SitePermissions';
 import TimezoneList from './components/TimezoneList';
+import TimezonePicker from './components/TimezonePicker';
 import { addTimezone, removeTimezone } from './timezone-actions';
 
 /**
- * 设置页骨架。
+ * 设置页。
  *
  * 数据来源：`settings.timezones` / `settings.dateTimeFormat` /
  * `settings.autoDismissMs` / `settings.searchHistory` / `enabledSites`
  * 五个键（contracts/storage.md §1），全部只存本地。
  *
- * 本阶段（US2）已实现：**时区配置**区与**站点权限**区。
- * 「显示格式与自动消失时长」为 US5 的挂载点、「搜索历史」为 US3 的挂载点，
- * 当前以只读文本呈现现值（配置本身已生效，只是还不能改）。
+ * 已实现区块：**时区配置**（US2 + US3）、**搜索历史**（US3）、**站点权限**（US2）。
+ * 「显示格式与自动消失时长」为 US5 的挂载点，当前以只读文本呈现现值。
  */
 export default function App() {
   const [timezones, setTimezones] = useState<TimezoneConfig[]>([]);
   const [sites, setSites] = useState<EnabledSite[]>([]);
+  const [history, setHistory] = useState<SearchHistoryEntry[]>([]);
   const [formatId, setFormatId] = useState<DateTimeFormatId>('iso');
   const [autoDismissMs, setAutoDismissMs] = useState(5000);
-  const [historyCount, setHistoryCount] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   /** 读取全部配置。 */
   const load = useCallback(async () => {
-    const [timezoneList, format, dismissMs, history, enabledSites] = await Promise.all([
+    const [timezoneList, format, dismissMs, searchHistory, enabledSites] = await Promise.all([
       getTimezones(),
       getDateTimeFormat(),
       getAutoDismissMs(),
@@ -47,7 +56,7 @@ export default function App() {
     setTimezones(timezoneList);
     setFormatId(format);
     setAutoDismissMs(dismissMs);
-    setHistoryCount(history.length);
+    setHistory(searchHistory);
     setSites(enabledSites);
     setLoaded(true);
   }, []);
@@ -56,23 +65,20 @@ export default function App() {
     void load();
   }, [load]);
 
-  /** 添加时区。 */
-  const handleAdd = async (timezoneId: string): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await addTimezone(timezoneId);
-      setTimezones(result.timezones);
-      if (!result.ok) {
-        setError(result.error ?? '添加时区失败，请重试');
-      }
-    } catch (cause) {
-      console.error('[TimeLens] 添加时区失败', cause);
-      setError('添加时区失败：无法保存配置，请重试');
-    } finally {
-      setBusy(false);
+  /**
+   * 把一个时区加入配置列表，并处理失败的中文提示。
+   *
+   * @returns 是否加入成功
+   */
+  const applyAdd = useCallback(async (timezoneId: string): Promise<boolean> => {
+    const result = await addTimezone(timezoneId);
+    setTimezones(result.timezones);
+    if (!result.ok) {
+      setError(result.error ?? '添加时区失败，请重试');
+      return false;
     }
-  };
+    return true;
+  }, []);
 
   /** 删除时区。 */
   const handleRemove = async (timezoneId: string): Promise<void> => {
@@ -87,6 +93,65 @@ export default function App() {
     } catch (cause) {
       console.error('[TimeLens] 删除时区失败', cause);
       setError('删除时区失败：无法保存配置，请重试');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * 从搜索结果中选中一个时区：写入搜索历史 + 加入配置列表。
+   *
+   * 写入历史在**加入配置之前**——用户确实搜索并选中了它（US3 场景 2），
+   * 即便后续加入失败，这条搜索记录也应保留。
+   */
+  const handlePick = async (timezoneId: string): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await addSearchHistory(timezoneId);
+      setHistory(await getSearchHistory());
+
+      const added = await applyAdd(timezoneId);
+      if (!added) {
+        return;
+      }
+    } catch (cause) {
+      console.error('[TimeLens] 选择时区失败', cause);
+      setError('添加时区失败：无法保存配置，请重试');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * 点击搜索历史条目：快速加入配置列表。
+   *
+   * **不重写**历史条目（不改 `searchedAt`）——历史记录的是「搜索」行为，
+   * 重写会让列表在用户点击时跳位。
+   */
+  const handleHistoryPick = async (timezoneId: string): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await applyAdd(timezoneId);
+    } catch (cause) {
+      console.error('[TimeLens] 从历史添加时区失败', cause);
+      setError('添加时区失败：无法保存配置，请重试');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** 清空搜索历史。 */
+  const handleClearHistory = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await clearSearchHistory();
+      setHistory([]);
+    } catch (cause) {
+      console.error('[TimeLens] 清空搜索历史失败', cause);
+      setError('清空搜索历史失败：无法保存配置，请重试');
     } finally {
       setBusy(false);
     }
@@ -122,6 +187,8 @@ export default function App() {
   };
 
   const preset = getFormatPreset(formatId);
+  /** 列表达 3 项时 MUST NOT 渲染「添加时区」入口（spec.md US2 场景 3 / FR-004）。 */
+  const full = timezones.length >= MAX_TIMEZONES;
 
   return (
     <div className="tl-page">
@@ -138,11 +205,33 @@ export default function App() {
         <p className="tl-empty">正在读取配置…</p>
       ) : (
         <>
-          <TimezoneList
-            timezones={timezones}
-            onAdd={(timezoneId) => void handleAdd(timezoneId)}
-            onRemove={(timezoneId) => void handleRemove(timezoneId)}
-            busy={busy}
+          <section className="tl-section">
+            <h2 className="tl-section-title">时区配置</h2>
+            <p className="tl-section-hint">
+              最多可配置 {MAX_TIMEZONES}{' '}
+              个时区。选中时间戳后，弹窗会同时显示所有已配置时区的本地时间。
+            </p>
+
+            <TimezoneList
+              timezones={timezones}
+              onRemove={(timezoneId) => void handleRemove(timezoneId)}
+              busy={busy}
+            />
+
+            {full ? null : (
+              <TimezonePicker
+                configured={timezones.map((timezone) => timezone.id)}
+                onSelect={(timezoneId) => void handlePick(timezoneId)}
+                disabled={busy}
+              />
+            )}
+          </section>
+
+          <SearchHistory
+            entries={history}
+            onSelect={(timezoneId) => void handleHistoryPick(timezoneId)}
+            onClear={() => void handleClearHistory()}
+            disabled={busy}
           />
 
           <section className="tl-section">
@@ -160,11 +249,6 @@ export default function App() {
                 <span className="tl-list-sub">{autoDismissMs / 1000} 秒</span>
               </li>
             </ul>
-          </section>
-
-          <section className="tl-section">
-            <h2 className="tl-section-title">搜索历史</h2>
-            <p className="tl-section-hint">当前已记录 {historyCount} 条时区搜索历史。</p>
           </section>
 
           <SitePermissions

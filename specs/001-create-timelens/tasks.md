@@ -154,12 +154,12 @@ spec 中 US1 与 US4 同为 P1。本清单把 **US4 排在 US1 之前**，理由
 
 **Independent Test**: 设置页搜索框输入 `New York` → 结果含 `America/New_York`；输入 `Tokyo` → 含 `Asia/Tokyo`；输入 `Kolkata` → 含 `Asia/Kolkata`（canonical 名可检索）；搜索并选中 `Asia/Tokyo` 后关闭再打开设置页 → 「Tokyo」出现在搜索历史；点击历史条目 → 该时区被快速加入配置列表；连续搜索 11 个不同时区 → 历史只保留最近 10 条；同一时区重复搜索 5 次 → 历史中只占 1 条。
 
-- [ ] T053 [P] [US3] 创建 `src/options/components/TimezonePicker.tsx`（搜索输入框 + 结果列表（最多 50 条）+ 选中回调；调用 `src/lib/timezone.ts` 的 `searchTimezones`；选中后触发添加并写入搜索历史）
-- [ ] T054 [P] [US3] 创建 `src/options/components/SearchHistory.tsx`（按 `searchedAt` **倒序**展示最近 10 条；点击条目 → 快速加入 `settings.timezones`（已满 3 个时不添加并给出中文提示）；提供「清空历史」入口）
-- [ ] T055 [US3] 在 `src/options/App.tsx` 挂载 `TimezonePicker` 与 `SearchHistory`（**与 US2 的 `App.tsx` 为同一文件 → 本任务 MUST 串行执行，不标 [P]**）
-- [ ] T056 [US3] 接入搜索历史写入语义（`src/shared/storage.ts` 的 `addSearchHistory`：移除同 `timezoneId` 旧条目 → 新条目 `{ timezoneId, searchedAt: Date.now() }` 置于数组头部 → 长度 > 10 截断尾部 → 写回，保证 10 条上限不被同一时区占满）
+- [X] T053 [P] [US3] 创建 `src/options/components/TimezonePicker.tsx`（搜索输入框 + 结果列表（最多 50 条）+ 选中回调；调用 `src/lib/timezone.ts` 的 `searchTimezones`；选中后触发添加并写入搜索历史）
+- [X] T054 [P] [US3] 创建 `src/options/components/SearchHistory.tsx`（按 `searchedAt` **倒序**展示最近 10 条；点击条目 → 快速加入 `settings.timezones`（已满 3 个时不添加并给出中文提示）；提供「清空历史」入口）
+- [X] T055 [US3] 在 `src/options/App.tsx` 挂载 `TimezonePicker` 与 `SearchHistory`（**与 US2 的 `App.tsx` 为同一文件 → 本任务 MUST 串行执行，不标 [P]**）
+- [X] T056 [US3] 接入搜索历史写入语义（`src/shared/storage.ts` 的 `addSearchHistory`：移除同 `timezoneId` 旧条目 → 新条目 `{ timezoneId, searchedAt: Date.now() }` 置于数组头部 → 长度 > 10 截断尾部 → 写回，保证 10 条上限不被同一时区占满）
 - [ ] T057 [US3] 验证 US3 独立可测：按本阶段 Independent Test 逐条核对 `src/options/components/TimezonePicker.tsx`、`src/options/components/SearchHistory.tsx` 的行为（名称检索、城市名检索、canonical 名检索、历史倒序出现、点击历史快速添加、超 10 条丢弃最早、同 id 去重）
-- [ ] T058 [US3] 验证 SC-005：在 `src/lib/timezone.ts` 的 418 条全量目录上，搜索 `new york` 的响应 < 100ms；确认检索为纯内存线性扫描，MUST NOT 引入索引结构或本地缓存（章程原则四）
+- [X] T058 [US3] 验证 SC-005：在 `src/lib/timezone.ts` 的 418 条全量目录上，搜索 `new york` 的响应 < 100ms；确认检索为纯内存线性扫描，MUST NOT 引入索引结构或本地缓存（章程原则四）
 
 **Checkpoint**: User Stories 1、2、3、4 均已可独立演示
 

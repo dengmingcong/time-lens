@@ -392,6 +392,21 @@ describe('写入', () => {
     expect(history[0]?.timezoneId).toBe('Africa/Cairo');
   });
 
+  it('addSearchHistory 同一时区重复 5 次仍只占 1 条（US3 独立测试）', async () => {
+    const { store } = setupChrome();
+
+    for (let index = 0; index < 5; index += 1) {
+      await addSearchHistory('Asia/Tokyo');
+    }
+
+    const history = store.get(STORAGE_KEY_SEARCH_HISTORY) as Array<{
+      timezoneId: string;
+      searchedAt: number;
+    }>;
+    expect(history).toHaveLength(1);
+    expect(history[0]?.timezoneId).toBe('Asia/Tokyo');
+  });
+
   it('clearSearchHistory 清空历史', async () => {
     const { store } = setupChrome({
       [STORAGE_KEY_SEARCH_HISTORY]: [{ timezoneId: 'Asia/Tokyo', searchedAt: 1000 }],

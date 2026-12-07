@@ -121,7 +121,7 @@ describe('getTimezoneCatalog', () => {
     }
   });
 
-  it('返回的是缓存的同一份索引（不重复构建）', () => {
+  it('返回的是缓存的同一份目录条目（不重复构建）', () => {
     expect(getTimezoneCatalog()).toBe(getTimezoneCatalog());
   });
 });
@@ -133,7 +133,7 @@ describe('searchTimezones', () => {
   });
 
   it('响应耗时 < 100ms（SC-005）', () => {
-    // 检索索引是一次性构建成本（419 个 Intl formatter），先预热再测量检索本身
+    // 目录缓存是一次性构建成本（419 个 Intl formatter），先预热再测量检索本身
     searchTimezones('warmup');
 
     const start = performance.now();
@@ -144,7 +144,7 @@ describe('searchTimezones', () => {
     expect(elapsed).toBeLessThan(100);
   });
 
-  it('首次检索（含一次性索引构建）仍在可接受范围内', async () => {
+  it('首次检索（含一次性目录构建）仍在可接受范围内', async () => {
     vi.resetModules();
     const fresh = await import('../../src/lib/timezone');
 
@@ -153,6 +153,35 @@ describe('searchTimezones', () => {
     const elapsed = performance.now() - start;
 
     expect(elapsed).toBeLessThan(500);
+  });
+
+  it('检索是纯内存的：不触碰 chrome.* / localStorage / sessionStorage（T058）', () => {
+    // 置空 chrome 全局：若检索链路依赖扩展 API，这里会直接抛错
+    vi.stubGlobal('chrome', undefined);
+
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+
+    expect(searchTimezones('new york').length).toBeGreaterThan(0);
+    expect(searchTimezones('tokyo').length).toBeGreaterThan(0);
+
+    // 没有任何本地持久化读写
+    expect(getItem).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+
+    vi.unstubAllGlobals();
+  });
+
+  it('匹配是逐条线性扫描：命中判定只看每条自身的检索串（T058）', () => {
+    const results = searchTimezones('india standard time');
+
+    // 命中项的检索串必须**自身**包含全部关键词（不是靠某种索引拼接出来的）
+    for (const item of results) {
+      expect(item.searchText).toContain('india');
+      expect(item.searchText).toContain('standard');
+      expect(item.searchText).toContain('time');
+    }
+    expect(results.map((item) => item.id)).toContain('Asia/Kolkata');
   });
 
   it('按 canonical 名检索', () => {
