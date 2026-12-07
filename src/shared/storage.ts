@@ -104,15 +104,37 @@ function normalizeAutoDismissMs(value: unknown): number {
   return Math.max(aligned, MIN_AUTO_DISMISS_MS);
 }
 
-/** 规范化搜索历史：丢弃非法条目、同 ID 保留最新一条、按时间倒序、截断到 10 条。 */
+/**
+ * 规范化 `useCount`：缺失或非法时一律视为 `1`。
+ *
+ * 向后兼容的关键（FR-026）：v0.1.0 写入的条目**没有**该字段。缺失 MUST 视为 1
+ * —— MUST NOT 因此丢弃条目，否则升级后用户的历史会被清空。
+ *
+ * 非法值（非数字 / 非有限 / < 1）夹取到 1；小数向下取整（次数应是整数）。
+ */
+function normalizeUseCount(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 1) {
+    return 1;
+  }
+  return Math.floor(value);
+}
+
+/**
+ * 规范化搜索历史：丢弃非法条目、同 ID 合并、按 `useCount` 降序 → `searchedAt`
+ * 降序 → 原序排序、截断到 10 条。
+ *
+ * 契约：contracts/search-history-sorting.md §2。
+ */
 function normalizeSearchHistory(value: unknown): SearchHistoryEntry[] {
   if (!Array.isArray(value)) {
     return [];
   }
 
-  const byTimezoneId = new Map<string, SearchHistoryEntry>();
+  // 每条记录附带其**首次出现**的下标，作为排序的最终 tiebreaker ——
+  // MUST NOT 依赖 `Array.prototype.sort` 的稳定性作为契约（§2.1）。
+  const byTimezoneId = new Map<string, { entry: SearchHistoryEntry; index: number }>();
 
-  for (const item of value) {
+  for (const [index, item] of value.entries()) {
     if (!isRecord(item)) {
       continue;
     }
@@ -124,15 +146,36 @@ function normalizeSearchHistory(value: unknown): SearchHistoryEntry[] {
     if (typeof searchedAt !== 'number' || !Number.isFinite(searchedAt)) {
       continue;
     }
+
+    const useCount = normalizeUseCount(item.useCount);
     const existing = byTimezoneId.get(timezoneId);
-    if (!existing || searchedAt > existing.searchedAt) {
-      byTimezoneId.set(timezoneId, { timezoneId, searchedAt });
+
+    if (!existing) {
+      byTimezoneId.set(timezoneId, { entry: { timezoneId, searchedAt, useCount }, index });
+      continue;
+    }
+
+    // 同 ID 多条：保留 `useCount` 较大者；相同时保留 `searchedAt` 较新者
+    if (
+      useCount > existing.entry.useCount ||
+      (useCount === existing.entry.useCount && searchedAt > existing.entry.searchedAt)
+    ) {
+      byTimezoneId.set(timezoneId, {
+        entry: { timezoneId, searchedAt, useCount },
+        index: existing.index,
+      });
     }
   }
 
   return [...byTimezoneId.values()]
-    .sort((a, b) => b.searchedAt - a.searchedAt)
-    .slice(0, MAX_SEARCH_HISTORY);
+    .sort(
+      (a, b) =>
+        b.entry.useCount - a.entry.useCount ||
+        b.entry.searchedAt - a.entry.searchedAt ||
+        a.index - b.index,
+    )
+    .slice(0, MAX_SEARCH_HISTORY)
+    .map((record) => record.entry);
 }
 
 /** 规范化已启用站点：丢弃非法 origin、去重。 */
@@ -203,7 +246,7 @@ export async function getAutoDismissMs(): Promise<number> {
   return normalizeAutoDismissMs(raw);
 }
 
-/** 读取搜索历史（≤ 10 条，按 `searchedAt` 倒序）。 */
+/** 读取搜索历史（≤ 10 条，按 `useCount` 降序 → `searchedAt` 降序）。 */
 export async function getSearchHistory(): Promise<SearchHistoryEntry[]> {
   const raw = await readRaw(STORAGE_KEY_SEARCH_HISTORY);
   if (raw === undefined) {
@@ -262,14 +305,18 @@ export async function setAutoDismissMs(value: number): Promise<void> {
 /**
  * 写入一条搜索历史：移除同 `timezoneId` 的旧条目 → 新条目置于数组头部 →
  * 长度 > 10 截断尾部 → 写回（保证 10 条上限不被同一时区占满）。
+ *
+ * 新条目继承同 ID 旧条目的 `useCount` 并 +1（无旧条目则从 1 起）——
+ * 这是「使用次数」累计的**唯一**来源（contracts/search-history-sorting.md §3）。
  */
 export async function addSearchHistory(timezoneId: string): Promise<void> {
   if (!isValidTimezoneId(timezoneId)) {
     throw new Error('无效的时区');
   }
   const current = await getSearchHistory();
+  const previous = current.find((entry) => entry.timezoneId === timezoneId);
   const next: SearchHistoryEntry[] = [
-    { timezoneId, searchedAt: Date.now() },
+    { timezoneId, searchedAt: Date.now(), useCount: (previous?.useCount ?? 0) + 1 },
     ...current.filter((entry) => entry.timezoneId !== timezoneId),
   ];
   await chrome.storage.local.set({

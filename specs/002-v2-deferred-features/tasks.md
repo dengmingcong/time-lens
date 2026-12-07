@@ -126,9 +126,9 @@ spec 中 US1 为 P1，US2 / US3 为 P2，US4 为 P3。本清单严格按 spec �
 
 **契约依据**: contracts/timestamp-range.md · research.md D11 · data-model.md §1
 
-- [ ] T028 [US3] 在 `tests/fixtures/timestamps.json` 中追加区间边界样例：`4102444800000` 与 `4102444800`（恰好等于上界 → valid）、`4102444800001` / `4102444801` / `4102444800.001` / `9999999999` / `9999999999999`（→ invalid），每条附 `note` 说明
-- [ ] T029 [US3] 在 `tests/unit/timestamp.test.ts` 中追加 contracts/timestamp-range.md §6 的**全部 12 条**区间用例并确认其失败；**既有的 20 余条输入输出矩阵用例 MUST 全部保持通过**（含 `0000000000001` → `epochMs: 1` 与 `0000000000` → `epochMs: 0`——位数规则已隐含更晚的下界，区间校验 MUST NOT 改变这两条的结果）
-- [ ] T030 [US3] 修改 `src/lib/timestamp.ts` 的 `parseTimestamp`：三个分支（13 位毫秒 / 10 位秒 / 10 位 + 小数）MUST 基于**归一化后的 `epochMs`** 调用 T007 的 `isWithinTimestampRange`，越界返回 `null`；MUST NOT 改变位数判定规则与秒级小数的**截断**行为（`slice(0,3)` 而非四舍五入）；区间外的输入 MUST 与非法输入同等静默（不创建 DOM、不发消息、不打 `console.error`）；MUST NOT 改变 `ParsedTimestamp` 的字段结构
+- [x] T028 [US3] 在 `tests/fixtures/timestamps.json` 中追加区间边界样例：`4102444800000` 与 `4102444800`（恰好等于上界 → valid）、`4102444800001` / `4102444801` / `4102444800.001` / `9999999999` / `9999999999999`（→ invalid），每条附 `note` 说明
+- [x] T029 [US3] 在 `tests/unit/timestamp.test.ts` 中追加 contracts/timestamp-range.md §6 的**全部 12 条**区间用例并确认其失败；**既有的 20 余条输入输出矩阵用例 MUST 全部保持通过**（含 `0000000000001` → `epochMs: 1` 与 `0000000000` → `epochMs: 0`——位数规则已隐含更晚的下界，区间校验 MUST NOT 改变这两条的结果）
+- [x] T030 [US3] 修改 `src/lib/timestamp.ts` 的 `parseTimestamp`：三个分支（13 位毫秒 / 10 位秒 / 10 位 + 小数）MUST 基于**归一化后的 `epochMs`** 调用 T007 的 `isWithinTimestampRange`，越界返回 `null`；MUST NOT 改变位数判定规则与秒级小数的**截断**行为（`slice(0,3)` 而非四舍五入）；区间外的输入 MUST 与非法输入同等静默（不创建 DOM、不发消息、不打 `console.error`）；MUST NOT 改变 `ParsedTimestamp` 的字段结构
 
 **Checkpoint**: US3 可独立演示与验收
 
@@ -144,11 +144,11 @@ spec 中 US1 为 P1，US2 / US3 为 P2，US4 为 P3。本清单严格按 spec �
 
 > ⚠️ **本阶段含跨模块改动（章程原则九）**：`src/shared/types.ts` 的 `SearchHistoryEntry` 新增字段、`src/shared/storage.ts` 的搜索历史语义变更。实现 T031 时 MUST 先确认修改方式。
 
-- [ ] T031 [US4] 在 `src/shared/types.ts` 的 `SearchHistoryEntry` 中新增 `useCount: number`（累计使用次数）字段并补注释。**本任务仅改类型声明**，MUST NOT 改变任何运行时行为
-- [ ] T032 [US4] 在 `tests/unit/storage.test.ts` 中追加 contracts/search-history-sorting.md §6 的**全部 9 条**用例并确认其失败：存量条目（无 `useCount`）读取后 `useCount === 1` 且**条目未被丢弃**、`useCount` 非法（负数 / NaN / 字符串）夹取到 1、同 ID 重复搜索 5 次后只占 1 条且 `useCount === 5`、`useCount` 不同则高者排前、`useCount` 相同则 `searchedAt` 较新者排前、两者全同则保持原序（稳定）、超过 10 个仍只保留 10 条、同 ID 多条存量条目保留 `useCount` 较大者、`clearSearchHistory` 后为空。**既有用例 MUST 全部保持通过**
-- [ ] T033 [US4] 修改 `src/shared/storage.ts`：① `normalizeSearchHistory` —— `useCount` 缺失视为 `1`、非法值夹取到 `1`、同 ID 保留 `useCount` 较大者（相同时保留 `searchedAt` 较新者）、排序改为 `useCount` 降序 → `searchedAt` 降序 → 原序（稳定）、仍截断到 10 条；② `addSearchHistory` —— 新条目继承同 ID 旧条目的 `useCount` 并 **+1**（无旧条目则从 1 起）。MUST NOT 改变存储键名、整体覆盖写入语义、移除同 ID 旧条目、新条目置于数组头部、长度 > 10 截断尾部这五条既有规则
-- [ ] T034 [US4] 修改 `src/options/components/SearchHistory.tsx`：在条目辅助信息中追加使用次数（如「用过 3 次」），让排序依据对用户可见；MUST 保持条目的主标签（IANA ID）、点击行为（快速加入配置列表）、「清空历史」入口与上限提示不变
-- [ ] T035 [US4] 核对 `src/options/App.tsx` 的两条计数路径：`handlePick`（搜索并选中）MUST 经 `addSearchHistory` 使 `useCount` 递增；`handleHistoryPick`（点击历史条目快速添加）MUST **不**重写历史条目——既有的「历史记录的是『搜索』行为」语义保持不变
+- [x] T031 [US4] 在 `src/shared/types.ts` 的 `SearchHistoryEntry` 中新增 `useCount: number`（累计使用次数）字段并补注释。**本任务仅改类型声明**，MUST NOT 改变任何运行时行为
+- [x] T032 [US4] 在 `tests/unit/storage.test.ts` 中追加 contracts/search-history-sorting.md §6 的**全部 9 条**用例并确认其失败：存量条目（无 `useCount`）读取后 `useCount === 1` 且**条目未被丢弃**、`useCount` 非法（负数 / NaN / 字符串）夹取到 1、同 ID 重复搜索 5 次后只占 1 条且 `useCount === 5`、`useCount` 不同则高者排前、`useCount` 相同则 `searchedAt` 较新者排前、两者全同则保持原序（稳定）、超过 10 个仍只保留 10 条、同 ID 多条存量条目保留 `useCount` 较大者、`clearSearchHistory` 后为空。**既有用例 MUST 全部保持通过**
+- [x] T033 [US4] 修改 `src/shared/storage.ts`：① `normalizeSearchHistory` —— `useCount` 缺失视为 `1`、非法值夹取到 `1`、同 ID 保留 `useCount` 较大者（相同时保留 `searchedAt` 较新者）、排序改为 `useCount` 降序 → `searchedAt` 降序 → 原序（稳定）、仍截断到 10 条；② `addSearchHistory` —— 新条目继承同 ID 旧条目的 `useCount` 并 **+1**（无旧条目则从 1 起）。MUST NOT 改变存储键名、整体覆盖写入语义、移除同 ID 旧条目、新条目置于数组头部、长度 > 10 截断尾部这五条既有规则
+- [x] T034 [US4] 修改 `src/options/components/SearchHistory.tsx`：在条目辅助信息中追加使用次数（如「用过 3 次」），让排序依据对用户可见；MUST 保持条目的主标签（IANA ID）、点击行为（快速加入配置列表）、「清空历史」入口与上限提示不变
+- [x] T035 [US4] 核对 `src/options/App.tsx` 的两条计数路径：`handlePick`（搜索并选中）MUST 经 `addSearchHistory` 使 `useCount` 递增；`handleHistoryPick`（点击历史条目快速添加）MUST **不**重写历史条目——既有的「历史记录的是『搜索』行为」语义保持不变
 
 **Checkpoint**: 全部 4 个故事均可独立演示，P1–P3 范围完成
 
@@ -158,15 +158,15 @@ spec 中 US1 为 P1，US2 / US3 为 P2，US4 为 P3。本清单严格按 spec �
 
 **Purpose**: 影响多个故事的收尾事项。
 
-- [ ] T036 [P] 创建 `tests/unit/options-search-history.test.ts`：历史列表渲染与交互（按给定顺序渲染条目、点击条目触发 `onSelect(timezoneId)`、「清空历史」触发 `onClear`）
-- [ ] T037 在 `CHANGELOG.md` 中记录 v0.2.0 的用户可见变更（JSON 批量转换、弹窗复制与固定、取值区间校验、搜索历史智能排序），并更新「已知限制」章节（移除「JSON 批量转换与时间戳取值区间校验推迟到 v2」条目）
-- [ ] T038 执行 `specs/002-v2-deferred-features/quickstart.md` §5.1–§5.4 的全部场景（US1 16 项 + US2 12 项 + US3 6 项 + US4 6 项），逐条记录结果
-- [ ] T039 执行 `specs/002-v2-deferred-features/quickstart.md` §6 的回归验证（v0.1.0 的 10 条回归场景 + 三种进程时区各跑一次 `pnpm test`，三次结果 MUST 完全一致）
-- [ ] T040 验证性能与体积预算：批量转换 100 个时间戳 ≤ 1s（SC-002，测 `src/lib/jmespath-batch.ts`）、弹窗呈现 ≤ 100ms（SC-001，测 `src/content/index.ts`）、时区检索 ≤ 100ms（SC-005，测 `src/lib/timezone.ts`）、`du -sk dist/` ≤ 1024 KB（SC-007）、`dist/content.js` 体积与 v0.1.0 持平（±5%）、单页启用状态内存占用 ≤ 20MB（SC-007）
-- [ ] T041 验证权限与隐私画像：`public/manifest.json` 的 `permissions` 仍是 `["storage","activeTab","scripting"]` 且 **无 `clipboardWrite`**、`optional_host_permissions` 仍是 `["*://*/*"]`、安装时零权限警告、`src/` 与产物中 `fetch`/`XMLHttpRequest`/`WebSocket`/`sendBeacon` 计数为 0、**`chrome.storage.local` 中 MUST NOT 出现用户粘贴的 JSON 文本与 JMESPath 表达式**（FR-028）
-- [ ] T042 手动验证深浅色模式：`src/content/content.css` 的弹窗（含新增的 `.tl-actions` 按钮行）与 `src/batch/batch.css` 的批量转换页，在 Chrome 浅色 / 深色系统主题下均清晰可读
-- [ ] T043 门禁复核（章程《开发工作流》第 6 步）：`pnpm typecheck`（`tsconfig.json`）0 errors、`pnpm lint`（`eslint.config.mjs`）0 warnings、`pnpm test`（`vitest.config.ts` + `tests/unit/`）全绿、`npx prettier --check .`（`.prettierrc.json`）通过
-- [ ] T044 打包发布件：`pnpm package` 生成 `timelens-0.2.0.zip`，断言 `manifest.json` 位于 ZIP 根目录且包体 ≤ 1MB
+- [x] T036 [P] 创建 `tests/unit/options-search-history.test.ts`：历史列表渲染与交互（按给定顺序渲染条目、点击条目触发 `onSelect(timezoneId)`、「清空历史」触发 `onClear`）
+- [x] T037 在 `CHANGELOG.md` 中记录 v0.2.0 的用户可见变更（JSON 批量转换、弹窗复制与固定、取值区间校验、搜索历史智能排序），并更新「已知限制」章节（移除「JSON 批量转换与时间戳取值区间校验推迟到 v2」条目）
+- [x] T038 执行 `specs/002-v2-deferred-features/quickstart.md` §5.1–§5.4 的全部场景（US1 16 项 + US2 12 项 + US3 6 项 + US4 6 项），逐条记录结果
+- [x] T039 执行 `specs/002-v2-deferred-features/quickstart.md` §6 的回归验证（v0.1.0 的 10 条回归场景 + 三种进程时区各跑一次 `pnpm test`，三次结果 MUST 完全一致）
+- [x] T040 验证性能与体积预算：批量转换 100 个时间戳 ≤ 1s（SC-002，测 `src/lib/jmespath-batch.ts`）、弹窗呈现 ≤ 100ms（SC-001，测 `src/content/index.ts`）、时区检索 ≤ 100ms（SC-005，测 `src/lib/timezone.ts`）、`du -sk dist/` ≤ 1024 KB（SC-007）、`dist/content.js` 体积与 v0.1.0 持平（±5%）、单页启用状态内存占用 ≤ 20MB（SC-007）
+- [x] T041 验证权限与隐私画像：`public/manifest.json` 的 `permissions` 仍是 `["storage","activeTab","scripting"]` 且 **无 `clipboardWrite`**、`optional_host_permissions` 仍是 `["*://*/*"]`、安装时零权限警告、`src/` 与产物中 `fetch`/`XMLHttpRequest`/`WebSocket`/`sendBeacon` 计数为 0、**`chrome.storage.local` 中 MUST NOT 出现用户粘贴的 JSON 文本与 JMESPath 表达式**（FR-028）
+- [x] T042 手动验证深浅色模式：`src/content/content.css` 的弹窗（含新增的 `.tl-actions` 按钮行）与 `src/batch/batch.css` 的批量转换页，在 Chrome 浅色 / 深色系统主题下均清晰可读
+- [x] T043 门禁复核（章程《开发工作流》第 6 步）：`pnpm typecheck`（`tsconfig.json`）0 errors、`pnpm lint`（`eslint.config.mjs`）0 warnings、`pnpm test`（`vitest.config.ts` + `tests/unit/`）全绿、`npx prettier --check .`（`.prettierrc.json`）通过
+- [x] T044 打包发布件：`pnpm package` 生成 `timelens-0.2.0.zip`，断言 `manifest.json` 位于 ZIP 根目录且包体 ≤ 1MB
 
 ---
 

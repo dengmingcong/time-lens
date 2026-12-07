@@ -73,25 +73,32 @@ export function isWithinTimestampRange(epochMs: number): boolean {
 /**
  * 识别文本是否为合法 Unix 时间戳。
  *
+ * 判定 = **位数规则成立** ∧ **落在有效取值区间内**（`isWithinTimestampRange`）。
+ * 区间判定 MUST 基于**归一化后的 `epochMs`** —— `4102444800.001` 的原始字符串
+ * 不含上界信息，其归一化结果才含（FR-024）。
+ *
  * @param raw 候选文本（内部会 `trim()`）
- * @returns 识别结果；非法时返回 `null`（静默失败）
+ * @returns 识别结果；非法或越界时返回 `null`（静默失败）
  */
 export function parseTimestamp(raw: string): ParsedTimestamp | null {
   const text = raw.trim();
 
   if (MILLIS_PATTERN.test(text)) {
-    return { raw: text, unit: 'milliseconds', epochMs: Number(text) };
+    const epochMs = Number(text);
+    return isWithinTimestampRange(epochMs) ? { raw: text, unit: 'milliseconds', epochMs } : null;
   }
 
   if (SECONDS_PATTERN.test(text)) {
-    return { raw: text, unit: 'seconds', epochMs: Number(text) * 1000 };
+    const epochMs = Number(text) * 1000;
+    return isWithinTimestampRange(epochMs) ? { raw: text, unit: 'seconds', epochMs } : null;
   }
 
   const matched = SECONDS_WITH_FRACTION_PATTERN.exec(text);
   if (matched) {
     // 小数部分截断到毫秒（slice 而非四舍五入），不足 3 位补零
     const milliseconds = Number(matched[2].slice(0, 3).padEnd(3, '0'));
-    return { raw: text, unit: 'seconds', epochMs: Number(matched[1]) * 1000 + milliseconds };
+    const epochMs = Number(matched[1]) * 1000 + milliseconds;
+    return isWithinTimestampRange(epochMs) ? { raw: text, unit: 'seconds', epochMs } : null;
   }
 
   return null;

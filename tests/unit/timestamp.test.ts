@@ -155,3 +155,69 @@ describe('extractCandidateText', () => {
     expect(extractCandidateText(selection)).toBe('1704067200000');
   });
 });
+
+/* ------------------------------------------------------------------ *
+ * 取值区间校验（contracts/timestamp-range.md §6 用例 1–12）
+ * ------------------------------------------------------------------ */
+
+describe('parseTimestamp —— 取值区间校验', () => {
+  it('用例 1：4102444800000 → 毫秒级、恰好等于上界（闭区间）', () => {
+    expect(parseTimestamp('4102444800000')).toEqual({
+      raw: '4102444800000',
+      unit: 'milliseconds',
+      epochMs: 4102444800000,
+    });
+  });
+
+  it('用例 2：4102444800 → 秒级、恰好等于上界', () => {
+    expect(parseTimestamp('4102444800')).toEqual({
+      raw: '4102444800',
+      unit: 'seconds',
+      epochMs: 4102444800000,
+    });
+  });
+
+  it('用例 3：4102444800001 → null（超过上界 1 毫秒）', () => {
+    expect(parseTimestamp('4102444800001')).toBeNull();
+  });
+
+  it('用例 4：4102444801 → null（归一化后超过上界）', () => {
+    expect(parseTimestamp('4102444801')).toBeNull();
+  });
+
+  it('用例 5：4102444800.000 → 秒级、小数截断后恰好等于上界', () => {
+    expect(parseTimestamp('4102444800.000')).toEqual({
+      raw: '4102444800.000',
+      unit: 'seconds',
+      epochMs: 4102444800000,
+    });
+  });
+
+  it('用例 6：4102444800.001 → null（归一化后超过上界，FR-024）', () => {
+    expect(parseTimestamp('4102444800.001')).toBeNull();
+  });
+
+  it('用例 7：9999999999 → null（2286 年，超过上界）', () => {
+    expect(parseTimestamp('9999999999')).toBeNull();
+  });
+
+  it('用例 8：9999999999999 → null（2286 年，超过上界）', () => {
+    expect(parseTimestamp('9999999999999')).toBeNull();
+  });
+
+  it('用例 9：1704700800 → 保持通过（区间内）', () => {
+    expect(parseTimestamp('1704700800')?.epochMs).toBe(1704700800000);
+  });
+
+  it('用例 10：1704700800000 → 保持通过（区间内）', () => {
+    expect(parseTimestamp('1704700800000')?.epochMs).toBe(1704700800000);
+  });
+
+  it('用例 11：0000000000001 → 保持通过（epochMs 1，下界由位数规则隐含）', () => {
+    expect(parseTimestamp('0000000000001')?.epochMs).toBe(1);
+  });
+
+  it('用例 12：0000000000 → 保持通过（epochMs 0）', () => {
+    expect(parseTimestamp('0000000000')?.epochMs).toBe(0);
+  });
+});

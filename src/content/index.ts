@@ -80,9 +80,13 @@ async function loadSettings(): Promise<void> {
  *
  * @param formatId 显示格式 —— 由调用方在**弹窗创建时**定格传入
  *   （spec.md US5 场景 4：已有弹窗不受格式变更影响）。
+ * @param epochMs  被识别出的时间戳时刻（Unix 毫秒）。
+ *
+ * ⚠️ MUST 传入**被识别的时间戳**的时刻，MUST NOT 用 `Date.now()` ——
+ * 弹窗显示的必须是用户选中的那个时间戳的本地时间，而不是「当前时间」。
  */
-function buildRows(formatId: DateTimeFormatId): ZoneRow[] {
-  return buildZoneRows(settings.timezones, formatId, Date.now());
+function buildRows(formatId: DateTimeFormatId, epochMs: number): ZoneRow[] {
+  return buildZoneRows(settings.timezones, formatId, epochMs);
 }
 
 /** 关闭并销毁当前弹窗（所有关闭路径都走这里）。 */
@@ -98,8 +102,13 @@ function destroyPopup(): void {
   removePopupHost(current.host.host);
 }
 
-/** 显示弹窗。 */
-function showPopup(anchor: Text | null, rect: DOMRect): void {
+/**
+ * 显示弹窗。
+ *
+ * @param epochMs 被识别出的时间戳时刻（Unix 毫秒）—— 弹窗 MUST 显示**它**的
+ *   本地时间，MUST NOT 显示「当前时间」。
+ */
+function showPopup(epochMs: number, anchor: Text | null, rect: DOMRect): void {
   destroyPopup();
 
   const host = createPopupHost();
@@ -119,7 +128,7 @@ function showPopup(anchor: Text | null, rect: DOMRect): void {
   let actions: PopupActionsController | null = null;
 
   const render = (): void => {
-    rows = buildRows(formatId);
+    rows = buildRows(formatId, epochMs);
     renderZoneRows(host.panel, rows);
     // 渲染会清空面板 —— 按钮行 MUST 重新保持在各时区行之后
     if (actions) {
@@ -180,7 +189,9 @@ void (async () => {
       if (disabled) {
         return;
       }
-      showPopup(result.anchor, result.rect);
+      // MUST 把**识别出的时间戳时刻**传给弹窗 —— 弹窗显示的是被选中的那个
+      // 时间戳的本地时间，不是「当前时间」。
+      showPopup(result.parsed.epochMs, result.anchor, result.rect);
     },
     {
       // 检测器 MUST 持有当前弹窗宿主的引用 —— 用于排除来自弹窗的事件

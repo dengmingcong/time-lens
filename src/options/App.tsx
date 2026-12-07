@@ -107,6 +107,9 @@ export default function App() {
    *
    * 写入历史在**加入配置之前**——用户确实搜索并选中了它（US3 场景 2），
    * 即便后续加入失败，这条搜索记录也应保留。
+   *
+   * ⚠️ 这是 `useCount`（累计使用次数）递增的**唯一**入口 ——
+   * 「搜索并选中」才是「使用」的语义来源（contracts/search-history-sorting.md §3.1）。
    */
   const handlePick = async (timezoneId: string): Promise<void> => {
     setBusy(true);
@@ -130,8 +133,10 @@ export default function App() {
   /**
    * 点击搜索历史条目：快速加入配置列表。
    *
-   * **不重写**历史条目（不改 `searchedAt`）——历史记录的是「搜索」行为，
-   * 重写会让列表在用户点击时跳位。
+   * **不重写**历史条目（不改 `searchedAt`，**也不递增 `useCount`**）——
+   * 历史记录的是「搜索」行为，重写会让列表在用户点击时跳位；
+   * 递增计数会改变排序依据，同样会让列表跳位。
+   * （contracts/search-history-sorting.md §3.1：计数递增只发生在 `handlePick`）
    */
   const handleHistoryPick = async (timezoneId: string): Promise<void> => {
     setBusy(true);
