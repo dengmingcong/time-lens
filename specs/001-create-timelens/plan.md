@@ -227,8 +227,11 @@ src/
     ├── index.html
     ├── main.tsx
     ├── App.tsx
+    ├── options.css               # 设置页样式（含 prefers-color-scheme 深浅色）
+    ├── timezone-actions.ts       # 时区写入链路（上限/幂等/压紧，可单测）
     └── components/
         ├── TimezoneList.tsx      # 已配置时区列表（≤3）
+        ├── SitePermissions.tsx   # 已启用站点列表 + 撤销入口
         ├── TimezonePicker.tsx    # 搜索 + 历史 + 选择
         ├── SearchHistory.tsx
         ├── FormatPicker.tsx      # 日期时间格式预设

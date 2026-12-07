@@ -136,13 +136,13 @@ spec 中 US1 与 US4 同为 P1。本清单把 **US4 排在 US1 之前**，理由
 
 **Independent Test**: 打开设置页 → 添加 `Asia/Shanghai`、`America/New_York`、`Europe/London` → 列表显示 3 项 → 「添加时区」入口消失 → 删除 `Europe/London` → 入口重新出现且该项从列表移除 → 回到已启用页面双击时间戳 → 弹窗显示 2 行，每行含日期时间、偏移量与时区 ID → 删除后的时区不再出现在弹窗中。
 
-- [ ] T046 [US2] 整体替换占位 `src/options/main.tsx`（`createRoot` + `StrictMode` 挂载 `#root`）
-- [ ] T047 [US2] 创建 `src/options/App.tsx`（设置页骨架：读取 `settings.timezones` / `settings.dateTimeFormat` / `settings.autoDismissMs` / `settings.searchHistory` / `enabledSites`；本阶段先渲染「时区配置」区，其余区块占位留给 US3 / US5 挂载）
-- [ ] T048 [P] [US2] 创建 `src/options/components/TimezoneList.tsx`（展示已配置时区（IANA ID 为主标签、`displayName` 为辅助说明）；删除按钮；**列表达 3 项时 MUST NOT 渲染「添加时区」入口**（US2 场景 3）；删除后剩余项 `order` 重新压紧为 `0..n-1` 且入口重新出现（US2 场景 4））
-- [ ] T049 [US2] 实现时区写入链路（写入 `settings.timezones`，整体覆盖单个键；`id` 已存在时**幂等**——不新增、不改顺序；最多 3 项；`id` 非法时由存储层读取校验丢弃）并接入 `TimezoneList` 的添加/删除操作
-- [ ] T050 [US2] 在设置页新增「站点权限」区（列出 `enabledSites` 中的 origin 与启用时间，并提供撤销入口，复用 `src/background/site-permissions.ts` 的撤销能力；撤销后该 origin 的主机权限被移除、动态脚本注销、记录删除——保证「站点访问权限可撤销」这一最小权限配套）
-- [ ] T051 [US2] 验证 US2 独立可测：按本阶段 Independent Test 逐条核对（3 项上限、入口隐藏/恢复、删除后弹窗不再出现该行、每行格式 = 日期时间 + 偏移量 + 时区 ID）
-- [ ] T052 [US2] 验证 SC-004 与持久化：从打开 `src/options/index.html` 到选中时区并保存 ≤ 5 秒；关闭并重开设置页后 `settings.timezones` 仍在；确认 `src/content/popup-render.ts` 在配置非空时按 N 行渲染（US1 的渲染层为通用 N 行实现，无需改动）
+- [X] T046 [US2] 整体替换占位 `src/options/main.tsx`（`createRoot` + `StrictMode` 挂载 `#root`）
+- [X] T047 [US2] 创建 `src/options/App.tsx`（设置页骨架：读取 `settings.timezones` / `settings.dateTimeFormat` / `settings.autoDismissMs` / `settings.searchHistory` / `enabledSites`；本阶段先渲染「时区配置」区，其余区块占位留给 US3 / US5 挂载）
+- [X] T048 [P] [US2] 创建 `src/options/components/TimezoneList.tsx`（展示已配置时区（IANA ID 为主标签、`displayName` 为辅助说明）；删除按钮；**列表达 3 项时 MUST NOT 渲染「添加时区」入口**（US2 场景 3）；删除后剩余项 `order` 重新压紧为 `0..n-1` 且入口重新出现（US2 场景 4））
+- [X] T049 [US2] 实现时区写入链路（写入 `settings.timezones`，整体覆盖单个键；`id` 已存在时**幂等**——不新增、不改顺序；最多 3 项；`id` 非法时由存储层读取校验丢弃）并接入 `TimezoneList` 的添加/删除操作
+- [X] T050 [US2] 在设置页新增「站点权限」区（列出 `enabledSites` 中的 origin 与启用时间，并提供撤销入口，复用 `src/background/site-permissions.ts` 的撤销能力；撤销后该 origin 的主机权限被移除、动态脚本注销、记录删除——保证「站点访问权限可撤销」这一最小权限配套）
+- [X] T051 [US2] 验证 US2 独立可测：按本阶段 Independent Test 逐条核对（3 项上限、入口隐藏/恢复、删除后弹窗不再出现该行、每行格式 = 日期时间 + 偏移量 + 时区 ID）
+- [X] T052 [US2] 验证 SC-004 与持久化：从打开 `src/options/index.html` 到选中时区并保存 ≤ 5 秒；关闭并重开设置页后 `settings.timezones` 仍在；确认 `src/content/popup-render.ts` 在配置非空时按 N 行渲染（US1 的渲染层为通用 N 行实现，无需改动）
 
 **Checkpoint**: User Stories 1、2、4 均已可独立演示
 

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  getTimezoneCatalog,
   getTimezoneCatalogItem,
   getTimezoneDisplayName,
   getUtcOffsetMinutes,
@@ -102,6 +103,26 @@ describe('时区目录', () => {
   it('显示名取 CLDR 英文长名', () => {
     expect(getTimezoneDisplayName('Asia/Shanghai')).toBe('China Standard Time');
     expect(getTimezoneDisplayName('Asia/Kolkata')).toBe('India Standard Time');
+  });
+});
+
+describe('getTimezoneCatalog', () => {
+  it('返回全量目录（419 条，含 UTC）', () => {
+    const catalog = getTimezoneCatalog();
+    expect(catalog).toHaveLength(419);
+    expect(catalog.some((item) => item.id === 'UTC')).toBe(true);
+  });
+
+  it('每条都有 id、displayName 与检索串', () => {
+    for (const item of getTimezoneCatalog()) {
+      expect(item.id).toBeTruthy();
+      expect(item.displayName).toBeTruthy();
+      expect(item.searchText).toBe(item.searchText.toLowerCase());
+    }
+  });
+
+  it('返回的是缓存的同一份索引（不重复构建）', () => {
+    expect(getTimezoneCatalog()).toBe(getTimezoneCatalog());
   });
 });
 

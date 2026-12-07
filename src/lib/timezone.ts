@@ -212,6 +212,19 @@ export function getTimezoneCatalogItem(timezoneId: string): TimezoneCatalogItem 
 }
 
 /**
+ * 取完整时区目录（419 条，按 `Intl` 返回顺序）。
+ *
+ * 返回的是**懒构建**的检索索引 —— 首次调用会为 419 个时区各构造一个
+ * `Intl.DateTimeFormat` 以取显示名（实测约 60ms），之后复用。
+ *
+ * 用途：设置页的时区下拉选单需要**全量**候选，而 `searchTimezones` 只返回
+ * 命中项且上限 50 条。
+ */
+export function getTimezoneCatalog(): readonly TimezoneCatalogItem[] {
+  return getSearchIndex();
+}
+
+/**
  * 按名称或城市名检索时区。
  *
  * - 空格分隔的多个词按「全部命中」过滤（AND 语义）。

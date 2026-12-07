@@ -1,15 +1,20 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import App from './App';
+import './options.css';
 
 /**
- * 占位入口 —— US2（多时区配置）将整体替换为设置页的真实实现。
+ * 设置页入口。
+ *
+ * 设置页是**独立标签页**（manifest 的 `options_ui.open_in_tab: true`），
+ * 因此可长期驻留，承载比工具栏弹窗更重的交互（搜索框、列表）。
  */
 const container = document.getElementById('root');
 
 if (container) {
   createRoot(container).render(
     <StrictMode>
-      <p style={{ font: '14px system-ui, sans-serif' }}>TimeLens 设置</p>
+      <App />
     </StrictMode>,
   );
 }
