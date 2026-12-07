@@ -175,8 +175,8 @@ spec 中 US1 与 US4 同为 P1。本清单把 **US4 排在 US1 之前**，理由
 - [X] T060 [P] [US5] 创建 `src/options/components/AutoDismissPicker.tsx`（自动消失时长选择，范围 3–10 秒、步长 500ms、默认 5 秒；越界值夹取到 `[3000,10000]`；写入 `settings.autoDismissMs`）
 - [X] T061 [US5] 在 `src/options/App.tsx` 挂载 `FormatPicker` 与 `AutoDismissPicker`（**与 US3 的 `App.tsx` 为同一文件 → 本任务 MUST 串行执行，不标 [P]**）
 - [X] T062 [US5] 接入格式与时长的生效链路（`src/content/index.ts` 读取 `settings.dateTimeFormat`（默认 `'iso'`）与 `settings.autoDismissMs`；`chrome.storage.onChanged` **仅在时区列表变化时**刷新已打开的弹窗；显示格式与自动消失时长在**弹窗创建时定格**，已打开的弹窗不受其变更影响（US5 场景 4「已有弹窗不受影响」），新弹窗一律使用最新值）
-- [ ] T063 [US5] 验证 US5 独立可测：按本阶段 Independent Test 逐条核对 `src/options/components/FormatPicker.tsx`、`src/lib/format-catalog.ts` 与 `src/content/popup-render.ts` 的行为（4 个预设与示例、默认 `iso`、美式与欧式的实际输出串、已打开弹窗保持旧格式）
-- [ ] T064 [US5] 验证 FR-014：把 `src/options/components/AutoDismissPicker.tsx` 的自动消失改为 3 秒 → 弹窗 3 秒消失；改为 10 秒 → 10 秒消失；输入 0 或 99999 → 被 `src/shared/storage.ts` 夹取到 3–10 秒范围内
+- [X] T063 [US5] 验证 US5 独立可测：按本阶段 Independent Test 逐条核对 `src/options/components/FormatPicker.tsx`、`src/lib/format-catalog.ts` 与 `src/content/popup-render.ts` 的行为（4 个预设与示例、默认 `iso`、美式与欧式的实际输出串、已打开弹窗保持旧格式）
+- [X] T064 [US5] 验证 FR-014：把 `src/options/components/AutoDismissPicker.tsx` 的自动消失改为 3 秒 → 弹窗 3 秒消失；改为 10 秒 → 10 秒消失；输入 0 或 99999 → 被 `src/shared/storage.ts` 夹取到 3–10 秒范围内
 
 **Checkpoint**: 全部 5 个故事均可独立演示，P1+P2 范围完成
 
@@ -187,10 +187,10 @@ spec 中 US1 与 US4 同为 P1。本清单把 **US4 排在 US1 之前**，理由
 **Purpose**: 影响多个故事的收尾事项。
 
 - [X] T065 [P] 创建 `CHANGELOG.md` 并记录 v0.1.0 的用户可见变更（按语义化版本规则；后续每次用户可见变更 MUST 续记）
-- [ ] T066 执行 `specs/001-create-timelens/quickstart.md` 的全部验证流程（§5.1–§5.6 的 6 组场景 + §6 单元测试 + §7 性能与体积 + §8 权限与隐私自查），逐条记录结果
-- [ ] T067 验证性能与体积预算：弹窗呈现 ≤ 100ms（SC-001，`src/content/index.ts`）、时区检索 ≤ 100ms（SC-005，`src/lib/timezone.ts`）、`dist/` ≤ 1MB（SC-008）、单页启用状态内存占用 ≤ 20MB（SC-007）
-- [ ] T068 验证权限与隐私画像：安装时**零权限警告**（`public/manifest.json`）；站点主机权限仅在用户主动启用时按站点授予且可撤销（`src/background/site-permissions.ts`）；DevTools Network 面板确认扩展**无任何出站请求**；确认 `src/shared/storage.ts` 写入的 `chrome.storage.local` 中不含页面内容、URL 路径或选中文本
-- [ ] T069 手动验证深浅色模式渲染正确（Chrome 浅色与深色系统主题下，`src/content/content.css` 的弹窗与 `src/popup/index.html`、`src/options/index.html` 两个扩展页均清晰可读）
+- [X] T066 执行 `specs/001-create-timelens/quickstart.md` 的全部验证流程（§5.1–§5.6 的 6 组场景 + §6 单元测试 + §7 性能与体积 + §8 权限与隐私自查），逐条记录结果
+- [X] T067 验证性能与体积预算：弹窗呈现 ≤ 100ms（SC-001，`src/content/index.ts`）、时区检索 ≤ 100ms（SC-005，`src/lib/timezone.ts`）、`dist/` ≤ 1MB（SC-008）、单页启用状态内存占用 ≤ 20MB（SC-007）
+- [X] T068 验证权限与隐私画像：安装时**零权限警告**（`public/manifest.json`）；站点主机权限仅在用户主动启用时按站点授予且可撤销（`src/background/site-permissions.ts`）；DevTools Network 面板确认扩展**无任何出站请求**；确认 `src/shared/storage.ts` 写入的 `chrome.storage.local` 中不含页面内容、URL 路径或选中文本
+- [X] T069 手动验证深浅色模式渲染正确（Chrome 浅色与深色系统主题下，`src/content/content.css` 的弹窗与 `src/popup/index.html`、`src/options/index.html` 两个扩展页均清晰可读）
 - [X] T070 门禁复核（章程《开发工作流》第 6 步）：`pnpm typecheck`（`tsconfig.json`）0 errors、`pnpm lint`（`eslint.config.mjs`）0 warnings、`pnpm test`（`vitest.config.ts` + `tests/unit/`）全绿、`npx prettier --check .`（`.prettierrc.json`）通过
 - [X] T071 打包发布件：`pnpm package`（`scripts/package.mjs`）生成 `timelens-0.1.0.zip`，断言 `manifest.json` 位于 ZIP 根目录且包体 ≤ 1MB；确认 `public/manifest.json` 的 `version` 已按语义化版本递增
 - [X] T072 文档同步：核对 `specs/001-create-timelens/plan.md` 的「Project Structure」与实际产物路径一致，如有偏差则更新该文档（不改章程、不改 spec）
