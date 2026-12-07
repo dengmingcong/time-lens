@@ -101,8 +101,8 @@ spec 中 US1 与 US4 同为 P1。本清单把 **US4 排在 US1 之前**，理由
 - [X] T030 [P] [US4] 创建 `src/popup/App.tsx`（通过 `chrome.tabs.query({active:true, currentWindow:true})` 取当前标签页 origin → `TL_GET_SITE_STATE` → 渲染状态区、`SiteToggle` 与 `QuickPreview`；service worker 不可达时回退为「未启用」并提示重试）
 - [X] T031 [P] [US4] 创建 `src/popup/components/SiteToggle.tsx`（「在本页启用」/「停用」按钮；**启用**时 MUST 在用户手势上下文内直接调用 `chrome.permissions.request({ origins: ['${origin}/*'] })`（service worker 无法代发起）；用户拒绝 → 终止，不注册脚本、不写存储；成功后发 `TL_ENABLE_SITE`）
 - [X] T032 [P] [US4] 创建 `src/popup/components/QuickPreview.tsx`（按当前 `settings.timezones` 预览各时区时间，空配置时预览浏览器本地时区；提供跳转设置页链接）
-- [ ] T033 [US4] 验证 US4 独立可测：按 `specs/001-create-timelens/quickstart.md` §5.1 与本阶段 Independent Test 逐条核对 `src/background/service-worker.ts`、`src/popup/App.tsx`、`src/popup/components/SiteToggle.tsx` 的行为（含徽标、权限询问、停用、按 origin 持久化、跨站点独立），并确认未启用站点**零注入**
-- [ ] T034 [US4] 验证注入样式链路：`pnpm build` 产物含 `dist/content.js` 与 `dist/content.css`；首次启用后当前标签页弹窗**有样式**（`src/background/site-permissions.ts` 的 `css:['content.css']` 与 `insertCSS` 双路径均生效），刷新后仍有效（动态注册路径生效）
+- [X] T033 [US4] 验证 US4 独立可测：按 `specs/001-create-timelens/quickstart.md` §5.1 与本阶段 Independent Test 逐条核对 `src/background/service-worker.ts`、`src/popup/App.tsx`、`src/popup/components/SiteToggle.tsx` 的行为（含徽标、权限询问、停用、按 origin 持久化、跨站点独立），并确认未启用站点**零注入**
+- [X] T034 [US4] 验证注入样式链路：`pnpm build` 产物含 `dist/content.js` 与 `dist/content.css`；首次启用后当前标签页弹窗**有样式**（`src/background/site-permissions.ts` 的 `css:['content.css']` 与 `insertCSS` 双路径均生效），刷新后仍有效（动态注册路径生效）
 
 **Checkpoint**: User Story 4 可独立演示与验收
 
@@ -123,8 +123,8 @@ spec 中 US1 与 US4 同为 P1。本清单把 **US4 排在 US1 之前**，理由
 - [X] T041 [US1] 创建 `src/content/popup-drag.ts`（Pointer Events `pointerdown`/`pointermove`/`pointerup`/`pointercancel`/`lostpointercapture`；`pointerdown` MUST `preventDefault()` 并 `setPointerCapture(e.pointerId)`；记录抓取偏移避免跳变；**4px 阈值**区分拖拽与点击；位置 MUST 走统一 `clamp()` 夹取到视口内；移动 shadow 内的 panel（`transform: translate()`），MUST NOT 移动或 transform 宿主）
 - [X] T042 [US1] 创建 `src/content/auto-dismiss.ts`（`setTimeout(autoDismissMs)` 计时（`autoDismissMs` 来自 `settings.autoDismissMs`，默认 5000、范围 3000–10000），倒计时从弹窗出现起算、**拖拽不重置**；`MutationObserver(document.body, { childList: true, subtree: true })` + `documentElement` 顶层 `childList` 双观察，回调**只置 dirty 标志**、MUST NOT 逐条遍历 records，MUST NOT 开启 `attributes`/`characterData`；`requestAnimationFrame` 节流后逐帧检查：锚点 `isConnected === false`、锚点矩形塌缩（宽或高为 0）、锚点位移 > 2px（仅当用户未拖动过弹窗）、宿主 `isConnected === false` → 关闭；所有关闭路径 MUST 走同一个 `destroy()`（清计时器、断开 observer、取消 rAF、移除宿主））
 - [X] T043 [US1] 整体替换占位 `src/content/index.ts`（入口：串联「检测 → 解析 → 渲染 → 计时 → 变更监听 → 拖拽」；读取 `settings.timezones` / `settings.dateTimeFormat` / `settings.autoDismissMs`（content script 直接读 `chrome.storage.local`，MUST NOT 经消息通道，保证 100ms 预算）；监听 `chrome.storage.onChanged` 刷新已打开弹窗；监听 `TL_SITE_DISABLED` → 移除弹窗并解绑监听器；MUST NOT 引入 React）
-- [ ] T044 [US1] 验证 US1 独立可测：按 `specs/001-create-timelens/quickstart.md` §5.2 的 11 项逐条核对 `src/content/detector.ts`、`src/content/popup-render.ts`、`src/content/content.css`、`src/content/popup-drag.ts`、`src/content/auto-dismiss.ts` 的行为（含 `hello` 与 `123 456` 的完全静默、拖选触发、字号层级、拖动、5 秒自动消失、DOM 变更立即关闭、高 `z-index` 遮挡下仍可见）
-- [ ] T045 [US1] 验证 SC-001 与性能约束：DevTools Performance 面板测 `src/content/index.ts` 中「`mouseup` → 弹窗可见」≤ 100ms；确认换算过程零网络请求、零消息往返；确认 `dist/content.js` 零第三方运行时依赖
+- [X] T044 [US1] 验证 US1 独立可测：按 `specs/001-create-timelens/quickstart.md` §5.2 的 11 项逐条核对 `src/content/detector.ts`、`src/content/popup-render.ts`、`src/content/content.css`、`src/content/popup-drag.ts`、`src/content/auto-dismiss.ts` 的行为（含 `hello` 与 `123 456` 的完全静默、拖选触发、字号层级、拖动、5 秒自动消失、DOM 变更立即关闭、高 `z-index` 遮挡下仍可见）
+- [X] T045 [US1] 验证 SC-001 与性能约束：DevTools Performance 面板测 `src/content/index.ts` 中「`mouseup` → 弹窗可见」≤ 100ms；确认换算过程零网络请求、零消息往返；确认 `dist/content.js` 零第三方运行时依赖
 
 **Checkpoint**: User Story 1 与 US4 均已可独立演示，**MVP 达成**
 
