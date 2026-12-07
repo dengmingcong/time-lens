@@ -20,11 +20,31 @@ export const TL_MESSAGES = {
 /** 全部受支持的消息类型。 */
 export type TlMessageType = (typeof TL_MESSAGES)[keyof typeof TL_MESSAGES];
 
-/** 一条 TimeLens 消息（载荷为纯数据，可结构化克隆）。 */
-export interface TlMessage<T extends TlMessageType = TlMessageType> {
-  type: T;
-  payload?: unknown;
+/** 只带 origin 的载荷。 */
+export interface SiteOriginPayload {
+  origin: string;
 }
+
+/** 启用站点的载荷。 */
+export interface EnableSitePayload extends SiteOriginPayload {
+  /** 当前活动标签页 ID，用于立即注入。 */
+  tabId: number;
+}
+
+/** 不携带数据的载荷。 */
+export type EmptyPayload = Record<string, never>;
+
+/**
+ * 一条 TimeLens 消息（载荷为纯数据，可结构化克隆）。
+ *
+ * 用**可判别联合**表达，使接收侧 `switch (message.type)` 能自动收窄 `payload`。
+ */
+export type TlMessage =
+  | { type: typeof TL_MESSAGES.GET_SITE_STATE; payload: SiteOriginPayload }
+  | { type: typeof TL_MESSAGES.ENABLE_SITE; payload: EnableSitePayload }
+  | { type: typeof TL_MESSAGES.DISABLE_SITE; payload: SiteOriginPayload }
+  | { type: typeof TL_MESSAGES.SITE_DISABLED; payload?: EmptyPayload }
+  | { type: typeof TL_MESSAGES.SETTINGS_UPDATED; payload?: EmptyPayload };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

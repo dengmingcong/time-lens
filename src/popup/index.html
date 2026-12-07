@@ -4,6 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TimeLens</title>
+    <style>
+      /* 扩展页的基础样式（MV3 默认 CSP 不限制 style-src，内联样式合法） */
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        background: #ffffff;
+        color: #1f2937;
+        font:
+          13px/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #1f2937;
+          color: #f3f4f6;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

@@ -95,12 +95,12 @@ spec 中 US1 与 US4 同为 P1。本清单把 **US4 排在 US1 之前**，理由
 
 - [X] T025 [US4] 先写 `tests/unit/site-permissions.test.ts` 并确认其失败（覆盖：origin → 注册 ID 派生 `tl-site-${host[:port]}`、origin → `matches` 模式 `${origin}/*`、`enabledSites` 记录 `{origin, enabledAt}` 形态、撤销时的对称行为）
 - [X] T026 [US4] 实现 `src/background/site-permissions.ts`（`chrome.permissions.request/remove`（`origins: ['${origin}/*']`）、`chrome.scripting.registerContentScripts({id, js:['content.js'], css:['content.css'], matches:['${origin}/*'], runAt:'document_idle', persistAcrossSessions:true})`、`unregisterContentScripts`、`executeScript` 立即注入当前标签页、`insertCSS` 补投 `content.css`（`executeScript` 无 CSS 通道）、与 `enabledSites` 双向同步（授权被用户撤销时移除对应记录）、同 origin 重复启用幂等）
-- [ ] T027 [US4] 实现 `src/background/actions.ts`（启用/停用两个动作的编排：写存储 → 注册/注销 → 注入/通知 → 更新徽标 → 失败时回滚存储写入并返回 `{ ok: false, error: '中文提示' }`）
-- [ ] T028 [US4] 实现 `src/background/service-worker.ts`（消息路由 `TL_GET_SITE_STATE` / `TL_ENABLE_SITE` / `TL_DISABLE_SITE`，一律用 `return true` + `sendResponse`，MUST NOT 返回 Promise；`enabled` 仅当 origin 在 `enabledSites` **且** `chrome.permissions.contains` 为真；徽标 `ON` / `#16a34a` / 未启用清空；在 `chrome.tabs.onActivated` 与 `chrome.tabs.onUpdated` 时按当前标签页 origin 重算徽标；向已注入标签页下发 `TL_SITE_DISABLED`；service worker MUST NOT 在事件监听器之外依赖任何内存状态）
-- [ ] T029 [P] [US4] 整体替换占位 `src/popup/main.tsx`（`createRoot` + `StrictMode` 挂载 `#root`）
-- [ ] T030 [P] [US4] 创建 `src/popup/App.tsx`（通过 `chrome.tabs.query({active:true, currentWindow:true})` 取当前标签页 origin → `TL_GET_SITE_STATE` → 渲染状态区、`SiteToggle` 与 `QuickPreview`；service worker 不可达时回退为「未启用」并提示重试）
-- [ ] T031 [P] [US4] 创建 `src/popup/components/SiteToggle.tsx`（「在本页启用」/「停用」按钮；**启用**时 MUST 在用户手势上下文内直接调用 `chrome.permissions.request({ origins: ['${origin}/*'] })`（service worker 无法代发起）；用户拒绝 → 终止，不注册脚本、不写存储；成功后发 `TL_ENABLE_SITE`）
-- [ ] T032 [P] [US4] 创建 `src/popup/components/QuickPreview.tsx`（按当前 `settings.timezones` 预览各时区时间，空配置时预览浏览器本地时区；提供跳转设置页链接）
+- [X] T027 [US4] 实现 `src/background/actions.ts`（启用/停用两个动作的编排：写存储 → 注册/注销 → 注入/通知 → 更新徽标 → 失败时回滚存储写入并返回 `{ ok: false, error: '中文提示' }`）
+- [X] T028 [US4] 实现 `src/background/service-worker.ts`（消息路由 `TL_GET_SITE_STATE` / `TL_ENABLE_SITE` / `TL_DISABLE_SITE`，一律用 `return true` + `sendResponse`，MUST NOT 返回 Promise；`enabled` 仅当 origin 在 `enabledSites` **且** `chrome.permissions.contains` 为真；徽标 `ON` / `#16a34a` / 未启用清空；在 `chrome.tabs.onActivated` 与 `chrome.tabs.onUpdated` 时按当前标签页 origin 重算徽标；向已注入标签页下发 `TL_SITE_DISABLED`；service worker MUST NOT 在事件监听器之外依赖任何内存状态）
+- [X] T029 [P] [US4] 整体替换占位 `src/popup/main.tsx`（`createRoot` + `StrictMode` 挂载 `#root`）
+- [X] T030 [P] [US4] 创建 `src/popup/App.tsx`（通过 `chrome.tabs.query({active:true, currentWindow:true})` 取当前标签页 origin → `TL_GET_SITE_STATE` → 渲染状态区、`SiteToggle` 与 `QuickPreview`；service worker 不可达时回退为「未启用」并提示重试）
+- [X] T031 [P] [US4] 创建 `src/popup/components/SiteToggle.tsx`（「在本页启用」/「停用」按钮；**启用**时 MUST 在用户手势上下文内直接调用 `chrome.permissions.request({ origins: ['${origin}/*'] })`（service worker 无法代发起）；用户拒绝 → 终止，不注册脚本、不写存储；成功后发 `TL_ENABLE_SITE`）
+- [X] T032 [P] [US4] 创建 `src/popup/components/QuickPreview.tsx`（按当前 `settings.timezones` 预览各时区时间，空配置时预览浏览器本地时区；提供跳转设置页链接）
 - [ ] T033 [US4] 验证 US4 独立可测：按 `specs/001-create-timelens/quickstart.md` §5.1 与本阶段 Independent Test 逐条核对 `src/background/service-worker.ts`、`src/popup/App.tsx`、`src/popup/components/SiteToggle.tsx` 的行为（含徽标、权限询问、停用、按 origin 持久化、跨站点独立），并确认未启用站点**零注入**
 - [ ] T034 [US4] 验证注入样式链路：`pnpm build` 产物含 `dist/content.js` 与 `dist/content.css`；首次启用后当前标签页弹窗**有样式**（`src/background/site-permissions.ts` 的 `css:['content.css']` 与 `insertCSS` 双路径均生效），刷新后仍有效（动态注册路径生效）
 
