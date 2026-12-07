@@ -1,0 +1,22 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+coverage/
+*.zip
+
+# 日志与临时文件
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# 环境变量（不提交任何本地密钥）
+.env
+.env.*
+!.env.example
+
+# 编辑器 / IDE
+.idea/
+*.swp

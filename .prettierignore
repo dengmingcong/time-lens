@@ -1,0 +1,14 @@
+dist/
+node_modules/
+coverage/
+*.zip
+pnpm-lock.yaml
+
+# 规格文档由人工维护，不纳入自动格式化
+specs/
+.specify/
+
+# Spec Kit 脚手架（非本项目代码）
+.github/
+.opencode/
+.vscode/

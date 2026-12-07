@@ -45,18 +45,18 @@ spec 中 US1 与 US4 同为 P1。本清单把 **US4 排在 US1 之前**，理由
 
 **Purpose**: 项目初始化——构建链路、类型、测试、清单、入口骨架一次到位，使 `pnpm build` 从第一天起可用。
 
-- [ ] T001 创建 `package.json`（包管理器 pnpm；固定版本依赖：vite 8.4.1、@vitejs/plugin-react 6.3.1、react 19.3.1、react-dom 19.3.1、@types/chrome 0.3.10、typescript 6.0.3、vitest 5.1.2、jsdom 31.0.1、eslint 10.16.0、typescript-eslint 8.74.0、prettier 3.10.2、archiver 8.0.0；`"type": "module"`；scripts：`dev` / `build` / `typecheck`（tsc --noEmit）/ `lint`（eslint .）/ `test`（vitest run）/ `package`（node scripts/package.mjs））
-- [ ] T002 [P] 创建 `tsconfig.json`（`strict: true`、`target: ES2022`、`module: ESNext`、`moduleResolution: "bundler"`、`noEmit: true`、`types: ["chrome"]`、`lib: ["ES2022", "DOM"]`）
-- [ ] T003 [P] 创建 `vite.config.ts`（三次独立 `build()`：① service worker → ESM → `dist/src/background/service-worker.js`；② content script → `format: 'iife'`、`inlineDynamicImports: true` → `dist/content.js` + 独立 `dist/content.css`；③ 扩展页 → HTML 多入口 → `dist/src/popup/index.html`、`dist/src/options/index.html`；`sourcemap: false`；清单直接引用的路径 MUST 不含 hash）
-- [ ] T004 [P] 创建 `vitest.config.ts`（**顶层**写 `process.env.TZ = process.env.VITEST_TZ ?? 'UTC'`、`environment: 'jsdom'`、`include: ['tests/unit/**/*.test.ts']`）
-- [ ] T005 [P] 创建 `eslint.config.mjs`（flat config + typescript-eslint 8.74.0）与 `.prettierrc.json`
-- [ ] T006 [P] 创建 `public/manifest.json`（`manifest_version: 3`、`name: "TimeLens"`、`version: "0.1.0"`、icons 16/32/48/128、`action.default_popup: "src/popup/index.html"`、`options_ui.page: "src/options/index.html"`、`background: { service_worker: "src/background/service-worker.js", type: "module" }`、`permissions: ["storage","activeTab","scripting"]`、`optional_host_permissions: ["*://*/*"]`；MUST NOT 声明 `default_locale` 与 `content_security_policy`）
-- [ ] T007 [P] 创建 `public/icons/icon-16.png`、`public/icons/icon-32.png`、`public/icons/icon-48.png`、`public/icons/icon-128.png`
-- [ ] T008 [P] 创建 `src/types/css.d.ts`（`declare module '*.css';` —— TS6 `noUncheckedSideEffectImports` 需要）
-- [ ] T009 [P] 创建 `scripts/package.mjs`（archiver 8.0.0，`cwd: 'dist'`，输出 `timelens-<version>.zip`，MUST 使 `manifest.json` 位于 ZIP 根目录）
-- [ ] T010 [P] 创建 `.gitignore`（忽略 `node_modules/`、`dist/`、`*.zip`、`coverage/`）
-- [ ] T011 [P] 创建目录骨架与占位入口：`src/background/`、`src/shared/`、`src/lib/`、`src/types/`、`src/popup/index.html`、`src/popup/main.tsx`（占位，US4 整体替换）、`src/options/index.html`、`src/options/main.tsx`（占位，US2 整体替换）、`src/content/index.ts`（占位，US1 整体替换）、`src/content/content.css`（占位，US1 整体替换）、`tests/unit/`、`tests/fixtures/`；占位文件使 `pnpm build` 与 Chrome 加载链路从第一天起可用
-- [ ] T012 验证工具链：`pnpm install` → `pnpm typecheck`（0 errors）→ `pnpm lint`（0 warnings）→ `pnpm test` → `pnpm build`；断言 `dist/` 布局与 contracts/manifest.md §5 一致（根含 `manifest.json`、`content.js`、`content.css`、`src/background/service-worker.js`、`src/popup/index.html`、`src/options/index.html`、`assets/`）、`du -sk dist/` ≤ 1MB（SC-008）；Chrome 加载 `dist/` 后扩展卡片显示 TimeLens 且**无任何权限警告**
+- [X] T001 创建 `package.json`（包管理器 pnpm；固定版本依赖：vite 8.4.1、@vitejs/plugin-react 6.3.1、react 19.3.1、react-dom 19.3.1、@types/chrome 0.3.10、typescript 6.0.3、vitest 5.1.2、jsdom 31.0.1、eslint 10.16.0、typescript-eslint 8.74.0、prettier 3.10.2、archiver 8.0.0；`"type": "module"`；scripts：`dev` / `build` / `typecheck`（tsc --noEmit）/ `lint`（eslint .）/ `test`（vitest run --passWithNoTests，Phase 2 加测试前无测试文件）/ `package`（node scripts/package.mjs））
+- [X] T002 [P] 创建 `tsconfig.json`（`strict: true`、`target: ES2022`、`module: ESNext`、`moduleResolution: "bundler"`、`noEmit: true`、`types: ["chrome", "node"]`（`node` 供 `vitest.config.ts` 的 `process.env.TZ` 使用）、`lib: ["ES2022", "DOM"]`）
+- [X] T003 [P] 创建 `vite.config.ts`（按 `mode` 分三次独立 `build()`：① `--mode sw` → ESM → `dist/src/background/service-worker.js`；② `--mode content` → `format: 'iife'` → `dist/content.js` + 独立 `dist/content.css`；③ `--mode pages` → HTML 多入口 → `dist/src/popup/index.html`、`dist/src/options/index.html`；`sourcemap: false`；清单直接引用的路径 MUST 不含 hash）
+- [X] T004 [P] 创建 `vitest.config.ts`（**顶层**写 `process.env.TZ = process.env.VITEST_TZ ?? 'UTC'`、`environment: 'jsdom'`、`include: ['tests/unit/**/*.test.ts']`）
+- [X] T005 [P] 创建 `eslint.config.mjs`（flat config + typescript-eslint 8.74.0）与 `.prettierrc.json`
+- [X] T006 [P] 创建 `public/manifest.json`（`manifest_version: 3`、`name: "TimeLens"`、`version: "0.1.0"`、icons 16/32/48/128、`action.default_popup: "src/popup/index.html"`、`options_ui.page: "src/options/index.html"`、`background: { service_worker: "src/background/service-worker.js", type: "module" }`、`permissions: ["storage","activeTab","scripting"]`、`optional_host_permissions: ["*://*/*"]`；MUST NOT 声明 `default_locale` 与 `content_security_policy`）
+- [X] T007 [P] 创建 `public/icons/icon-16.png`、`public/icons/icon-32.png`、`public/icons/icon-48.png`、`public/icons/icon-128.png`
+- [X] T008 [P] 创建 `src/types/css.d.ts`（`declare module '*.css';` —— TS6 `noUncheckedSideEffectImports` 需要）
+- [X] T009 [P] 创建 `scripts/package.mjs`（archiver 8.0.0 的**类式** API：`new ZipArchive({ zlib: { level: 9 } })`（8.x 无 default 导出，不是 7.x 的 `archiver('zip', ...)` 工厂）；`archive.directory(distDir, false)` 使 `manifest.json` 位于 ZIP 根目录；输出 `timelens-<version>.zip` 并打印体积）
+- [X] T010 [P] 创建 `.gitignore`（忽略 `node_modules/`、`dist/`、`coverage/`、`*.zip`、`*.log`、`.env*`、`.DS_Store`）
+- [X] T011 [P] 创建目录骨架与占位入口：`src/background/service-worker.ts`（占位，US4 整体替换）、`src/content/index.ts`（占位，US1 整体替换）、`src/content/content.css`（占位，US1 整体替换）、`src/popup/index.html` + `src/popup/main.tsx`（占位，US4 整体替换）、`src/options/index.html` + `src/options/main.tsx`（占位，US2 整体替换）、`src/shared/`、`src/lib/`、`src/types/`、`tests/unit/`、`tests/fixtures/`；占位文件使 `pnpm build` 与 Chrome 加载链路从第一天起可用
+- [X] T012 验证工具链：`pnpm install` → `pnpm typecheck`（0 errors）→ `pnpm lint`（0 warnings）→ `pnpm test` → `pnpm build`；断言 `dist/` 布局与 contracts/manifest.md §5 一致（根含 `manifest.json`、`content.js`、`content.css`、`src/background/service-worker.js`、`src/popup/index.html`、`src/options/index.html`、`assets/`）、`du -sk dist/` ≤ 1MB（SC-008）；Chrome 加载 `dist/` 后扩展卡片显示 TimeLens 且**无任何权限警告**
 
 **Checkpoint**: 工具链与骨架就绪，后续故事可并行开工
 

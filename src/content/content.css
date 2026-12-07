@@ -1,0 +1,10 @@
+/*
+ * 占位样式 —— US1 将整体替换为弹窗正式样式（Shadow DOM 内部样式）。
+ *
+ * 此处保留一条真实规则，保证 content.css 被 bundler 提取为**独立文件**：
+ * US4 的动态 content script 注册（`css: ['content.css']`）与首次启用时的
+ * `insertCSS` 补投都依赖 `dist/content.css` 存在。
+ */
+.timelens-placeholder {
+  display: none;
+}
