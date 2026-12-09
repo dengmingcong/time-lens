@@ -38,13 +38,10 @@ export default function SitePermissions({ sites, onRevoke, busy = false }: Props
   return (
     <section className="tl-section">
       <h2 className="tl-section-title">站点权限</h2>
-      <p className="tl-section-hint">
-        TimeLens 只在你主动启用的站点上运行。撤销后将移除该站点的主机访问权限，
-        扩展不再在该站点生效。
-      </p>
+      <p className="tl-section-hint">仅在你主动启用的站点运行；撤销后移除该站点的主机访问权限</p>
 
       {sites.length === 0 ? (
-        <p className="tl-empty">尚未在任何站点启用 TimeLens。</p>
+        <p className="tl-empty">尚未在任何站点启用</p>
       ) : (
         <ul className="tl-list">
           {sites.map((site) => (

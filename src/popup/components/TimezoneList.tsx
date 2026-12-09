@@ -23,7 +23,7 @@ interface Props {
  */
 export default function TimezoneList({ timezones, onRemove, busy = false }: Props) {
   if (timezones.length === 0) {
-    return <p className="tl-empty">尚未配置时区，弹窗将显示浏览器本地时区。</p>;
+    return <p className="tl-empty">尚未配置时区，将显示浏览器本地时区</p>;
   }
 
   return (

@@ -24,9 +24,7 @@ export default function FormatPicker({ value, onChange, disabled = false }: Prop
   return (
     <section className="tl-section">
       <h2 className="tl-section-title">日期时间格式</h2>
-      <p className="tl-section-hint">
-        所有格式都会在时间后面附带 UTC 偏移量与时区 ID。不可自定义格式串。
-      </p>
+      <p className="tl-section-hint">均附带 UTC 偏移量与时区 ID</p>
 
       <ul className="tl-format-list">
         {FORMAT_PRESETS.map((preset) => {

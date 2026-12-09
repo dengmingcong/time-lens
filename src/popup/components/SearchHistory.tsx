@@ -53,9 +53,7 @@ export default function SearchHistory({ entries, onSelect, onClear, disabled = f
           </button>
         ) : null}
       </div>
-      <p className="tl-section-hint">
-        最近搜索过的时区，点击可快速加入配置列表（最多保留 10 条，按使用次数排序）。
-      </p>
+      <p className="tl-section-hint">点击可快速加入，最多保留 10 条，按使用次数排序</p>
 
       {entries.length === 0 ? (
         <p className="tl-empty">暂无搜索历史。</p>

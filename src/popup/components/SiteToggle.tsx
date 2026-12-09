@@ -89,7 +89,7 @@ export default function SiteToggle({ origin, tabId, enabled, onChanged, onError 
         >
           {busy ? '处理中…' : '停用'}
         </button>
-        <p className="tl-site-toggle-hint">已在此站点启用 TimeLens，徽标显示 ON。</p>
+        <p className="tl-site-toggle-hint">已在此站点启用，徽标显示 ON</p>
       </div>
     );
   }
@@ -104,7 +104,7 @@ export default function SiteToggle({ origin, tabId, enabled, onChanged, onError 
       >
         {busy ? '处理中…' : '在本页启用'}
       </button>
-      <p className="tl-site-toggle-hint">启用后仅对本站点生效，TimeLens 不会访问其他网站。</p>
+      <p className="tl-site-toggle-hint">仅对本页生效，不会访问其他网站</p>
     </div>
   );
 }

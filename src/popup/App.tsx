@@ -54,13 +54,21 @@ interface CurrentTab {
  * ├────────────────────────────────┤
  * │ 中 tl-popup-body               │  flex: 1 1 auto; overflow-y: auto
  * │  · 当前时间预览                │
- * │  · 时区配置 / 搜索历史 / 格式    │
- * │  · 自动消失时长 / 站点权限      │
+ * │  · 时区配置（列表）            │
+ * │  · 添加时区（搜索）            │
+ * │  · 搜索历史                    │
+ * │  · 日期时间格式                │
+ * │  · 自动消失时长（步进器）       │
+ * │  · 站点权限                    │
  * ├────────────────────────────────┤
  * │ 尾 tl-popup-footer             │  flex-shrink: 0 + position: sticky
  * │  · 「批量转换」按钮             │
  * └────────────────────────────────┘
  * ```
+ *
+ * 中区 MUST 按 §1.3 的顺序自上而下排列 **7 个区块**，MUST NOT 使用标签切换
+ * 或折叠隐藏任何区块（FR-008）—— 每一个原先只在独立设置页可达的设置能力
+ * 都 MUST 在弹窗内可达（FR-012）。
  *
  * 数据来源：`settings.timezones` / `settings.dateTimeFormat` /
  * `settings.autoDismissMs` / `settings.searchHistory` / `enabledSites`
@@ -373,7 +381,7 @@ export default function App() {
             <section className="tl-section">
               <h2 className="tl-section-title">时区配置</h2>
               <p className="tl-section-hint">
-                最多可配置 {MAX_TIMEZONES} 个时区，选中时间戳后会同时显示它们的本地时间。
+                最多 {MAX_TIMEZONES} 个；选中时间戳后同时显示本地时间
               </p>
 
               <TimezoneList

@@ -50,7 +50,7 @@ export default function DurationStepper({ value, onChange, disabled = false }: P
   return (
     <section className="tl-section">
       <h2 className="tl-section-title">自动消失时长</h2>
-      <p className="tl-section-hint">范围 3–10 秒，步长 0.5 秒，默认 5 秒。</p>
+      <p className="tl-section-hint">范围 3–10 秒，步长 0.5 秒</p>
 
       <div className="tl-stepper">
         <button

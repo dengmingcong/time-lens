@@ -48,7 +48,7 @@ export default function TimezonePicker({ onSelect, configured, disabled = false 
         type="search"
         className="tl-input"
         value={query}
-        placeholder="搜索时区名称、城市名或 IANA ID，如 New York、Tokyo、Asia/Tokyo"
+        placeholder="搜索时区名、城市或 IANA ID"
         onChange={(event) => setQuery(event.target.value)}
         disabled={disabled}
         aria-label="搜索时区"
@@ -79,7 +79,7 @@ export default function TimezonePicker({ onSelect, configured, disabled = false 
       ) : trimmed ? (
         <p className="tl-empty">未找到匹配的时区</p>
       ) : (
-        <p className="tl-empty">输入关键词以搜索时区，最多显示 50 条结果。</p>
+        <p className="tl-empty">输入关键词搜索时区，最多 50 条结果</p>
       )}
     </div>
   );
