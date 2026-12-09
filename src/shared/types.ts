@@ -2,7 +2,8 @@
  * 跨上下文共享的类型定义。
  *
  * 本文件 MUST NOT 引入任何运行时依赖、`chrome.*` 调用或 DOM 引用——
- * 它会被 content script / popup / options / service worker 四个上下文同时打包。
+ * 它会被 content script / popup / service worker 三个上下文同时打包。
+ * （v0.3.0 起独立的设置页上下文已移除，其类型全部由 popup 承载。）
  */
 
 /** 用户配置的时区（最多 3 个，有序）。 */
