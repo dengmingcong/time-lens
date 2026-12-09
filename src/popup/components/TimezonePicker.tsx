@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { getTimezoneCatalog, searchTimezones } from '../../lib/timezone';
+import { useMemo, useState } from 'react';
+import { searchTimezones } from '../../lib/timezone';
 
 interface Props {
   /** 选中某个时区时的回调（参数为 canonical IANA ID）。 */
@@ -11,7 +11,7 @@ interface Props {
 }
 
 /**
- * 时区搜索选择器 —— US2 阶段的下拉选单在此被**替换**。
+ * 时区搜索选择器。
  *
  * 行为：
  * 1. 输入即检索（`searchTimezones`，空格分隔的多词为 AND 语义）。
@@ -19,20 +19,17 @@ interface Props {
  * 3. 命中项以 **IANA ID 为主标签**、CLDR 显示名为辅助说明（与列表一致）。
  * 4. 已配置的时区标记「已添加」且不可点击（写入链路本身也是幂等的）。
  *
- * ⚠️ 检索是**纯内存线性扫描**（tasks.md T058 / 章程原则四）：
- * 419 条目录逐条做 `String.includes`，不引入倒排索引等加速结构，
- * 也不把检索结果写入任何持久化存储。
+ * ⚠️ 检索是**纯内存线性扫描**（419 条目录逐条做 `String.includes`）：
+ * 不引入倒排索引等加速结构，也不把检索结果写入任何持久化存储。
+ *
+ * ⚠️ **MUST NOT 在挂载时预热时区目录**（contracts/popup-layout.md §4.1
+ * 约束 27）：419 个时区的显示名各需构造一个 `Intl.DateTimeFormat`，实测
+ * 约 65ms —— 占弹窗 100ms 预算的三分之二，而弹窗高频打开、搜索低频。
+ * 目录改为按需构建（`src/lib/timezone.ts` 的懒构建逻辑已实现），
+ * 首次检索实测 ≈66ms，仍在 100ms 内（约束 29）。
  */
 export default function TimezonePicker({ onSelect, configured, disabled = false }: Props) {
   const [query, setQuery] = useState('');
-
-  /**
-   * 预热目录：419 个时区的显示名各需构造一个 `Intl.DateTimeFormat`（实测约 60ms），
-   * 是一次性成本。提前做完 → 用户首次输入时不再卡顿。
-   */
-  useEffect(() => {
-    void Promise.resolve().then(() => getTimezoneCatalog());
-  }, []);
 
   const trimmed = query.trim();
 
