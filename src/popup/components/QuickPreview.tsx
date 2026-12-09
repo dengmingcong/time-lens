@@ -10,44 +10,17 @@ interface PreviewRow {
   offsetText: string;
 }
 
-const styles = {
-  title: {
-    margin: '0 0 6px',
-    fontSize: '12px',
-    fontWeight: '600',
-    color: '#374151',
-  },
-  row: {
-    margin: '0 0 4px',
-    fontSize: '12px',
-    color: '#111827',
-  },
-  zone: {
-    fontSize: '11px',
-    color: '#9ca3af',
-  },
-  empty: {
-    margin: '0 0 8px',
-    fontSize: '12px',
-    color: '#6b7280',
-  },
-  link: {
-    margin: '6px 0 0',
-    padding: 0,
-    border: 'none',
-    background: 'none',
-    color: '#2563eb',
-    font: '12px system-ui, -apple-system, "Segoe UI", sans-serif',
-    cursor: 'pointer',
-    textDecoration: 'underline',
-  },
-};
-
 /**
  * 各时区当前时间预览。
  *
  * 按用户配置的时区列表渲染；**未配置任何时区**时回退显示浏览器本地时区一行
  * （回退只发生在渲染层，不写入存储）。
+ *
+ * 样式一律走 `src/popup/popup.css` 的 class（contracts/popup-layout.md §5.1
+ * 约束 32~33）。
+ *
+ * ⚠️ v0.3.0 起本组件**不再有「打开设置」链接** —— 独立设置页已彻底移除
+ * （FR-011），扩展内 MUST NOT 存在任何指向已删除页面的链接（约束 37）。
  */
 export default function QuickPreview() {
   const [rows, setRows] = useState<PreviewRow[]>([]);
@@ -83,28 +56,19 @@ export default function QuickPreview() {
   }, []);
 
   return (
-    <div>
-      <p style={styles.title}>当前时间</p>
+    <div className="tl-preview">
+      <p className="tl-preview-title">当前时间</p>
 
       {!loaded ? null : rows.length === 0 ? (
-        <p style={styles.empty}>暂无可预览的时区</p>
+        <p className="tl-empty">暂无可预览的时区</p>
       ) : (
         rows.map((row) => (
-          <p key={row.timezoneId} style={styles.row}>
-            {row.dateTimeText} {row.offsetText} <span style={styles.zone}>{row.timezoneId}</span>
+          <p key={row.timezoneId} className="tl-preview-row">
+            {row.dateTimeText} {row.offsetText}{' '}
+            <span className="tl-preview-zone">{row.timezoneId}</span>
           </p>
         ))
       )}
-
-      <button
-        type="button"
-        style={styles.link}
-        onClick={() => {
-          void chrome.runtime.openOptionsPage();
-        }}
-      >
-        打开设置
-      </button>
     </div>
   );
 }
