@@ -4,6 +4,7 @@ import { enableDrag } from '../../src/content/popup-drag';
 import { createPopupHost } from '../../src/content/popup-host';
 import { clampToViewport, positionPopup, renderZoneRows } from '../../src/content/popup-render';
 import type { ZoneRow } from '../../src/content/popup-render';
+import { createPopupActions } from '../../src/content/popup-actions';
 
 /**
  * 页面内弹窗的渲染与定位单测（对应 tasks.md T044 中可在 jsdom 内验证的部分）。
@@ -175,7 +176,7 @@ describe('startAutoDismiss', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const stop = startAutoDismiss({
+    const controller = startAutoDismiss({
       host,
       anchor: null,
       initialRect: new DOMRect(0, 0, 0, 0),
@@ -190,7 +191,7 @@ describe('startAutoDismiss', () => {
     vi.advanceTimersByTime(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
-    stop();
+    controller.stop();
   });
 
   it('宿主被页面摘除后关闭', async () => {
@@ -200,7 +201,7 @@ describe('startAutoDismiss', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const stop = startAutoDismiss({
+    const controller = startAutoDismiss({
       host,
       anchor: null,
       initialRect: new DOMRect(0, 0, 0, 0),
@@ -216,6 +217,87 @@ describe('startAutoDismiss', () => {
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
-    stop();
+    controller.stop();
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * 操作按钮行（contracts/popup-actions.md §6 用例 8–9）
+ * ------------------------------------------------------------------ */
+
+describe('操作按钮行', () => {
+  /** 创建一个只含按钮行（无时区行）的面板。 */
+  function createPanelWithActions(): {
+    panel: HTMLElement;
+    controller: ReturnType<typeof createPopupActions>;
+  } {
+    const panel = document.createElement('div');
+    panel.className = 'tl-panel';
+    document.body.appendChild(panel);
+
+    const controller = createPopupActions({
+      container: panel,
+      getPrimaryRow: () => null,
+      isPinned: () => false,
+      onPinnedChange: () => {},
+      onClose: () => {},
+    });
+
+    return { panel, controller };
+  }
+
+  it('渲染后存在 .tl-actions，含 copy / pin / close 三个 data-action 按钮', () => {
+    const { panel, controller } = createPanelWithActions();
+
+    const actions = panel.querySelector('.tl-actions');
+    expect(actions).not.toBeNull();
+
+    const copy = actions?.querySelector('button[data-action="copy"]');
+    const pin = actions?.querySelector('button[data-action="pin"]');
+    const close = actions?.querySelector('button[data-action="close"]');
+
+    expect(copy).not.toBeNull();
+    expect(pin).not.toBeNull();
+    expect(close).not.toBeNull();
+    // MUST NOT 触发表单提交
+    expect(copy?.getAttribute('type')).toBe('button');
+
+    controller.destroy();
+  });
+
+  it('按钮的 pointerdown 阻止冒泡到面板（避免被拖拽逻辑吞掉 click）', () => {
+    const { panel, controller } = createPanelWithActions();
+
+    const onPanelPointerDown = vi.fn();
+    panel.addEventListener('pointerdown', onPanelPointerDown);
+
+    const button = panel.querySelector<HTMLButtonElement>('button[data-action="copy"]');
+    const event = new Event('pointerdown', { bubbles: true, cancelable: true });
+    button?.dispatchEvent(event);
+
+    expect(onPanelPointerDown).not.toHaveBeenCalled();
+
+    controller.destroy();
+  });
+
+  it('重新渲染各时区行后，按钮行仍在最后（契约 §1：.tl-actions MUST 位于 .tl-row 之后）', () => {
+    const { panel, controller } = createPanelWithActions();
+
+    // 模拟 index.ts 中 render() 的做法：先渲染各时区行，再把按钮行放回最后
+    const render = (): void => {
+      renderZoneRows(panel, ROWS);
+      panel.appendChild(controller.element);
+    };
+
+    render();
+    render();
+
+    const lastChild = panel.lastElementChild;
+    expect(lastChild?.className).toBe('tl-actions');
+    expect(lastChild?.querySelector('button[data-action="copy"]')).not.toBeNull();
+    // 各时区行仍在按钮行之前
+    expect(panel.querySelectorAll('.tl-row')).toHaveLength(ROWS.length);
+
+    controller.destroy();
   });
 });

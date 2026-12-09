@@ -20,12 +20,13 @@ import type { ZoneRow } from './popup-render';
  *
  * @param timezones 已配置的时区（可为空 → 回退到浏览器本地时区一行）
  * @param formatId  显示格式 —— **由调用方在弹窗创建时定格传入**
- * @param now       计算基准时刻（毫秒）
+ * @param epochMs   被识别出的时间戳时刻（Unix 毫秒）—— 弹窗显示的是**它**的
+ *                  本地时间，MUST NOT 用 `Date.now()` 代替
  */
 export function buildZoneRows(
   timezones: readonly { id: string }[],
   formatId: DateTimeFormatId,
-  now: number,
+  epochMs: number,
 ): ZoneRow[] {
   // 回退只发生在渲染层，MUST NOT 写入存储
   const ids =
@@ -35,7 +36,7 @@ export function buildZoneRows(
 
   return ids.map((timezoneId, index) => ({
     timezoneId,
-    ...formatZoneLine(now, timezoneId, formatId),
+    ...formatZoneLine(epochMs, timezoneId, formatId),
     isPrimary: index === 0,
   }));
 }

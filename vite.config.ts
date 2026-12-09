@@ -5,6 +5,7 @@
  *   pnpm build:content → dist/content.js + dist/content.css     （IIFE，动态注册 js/css）
  *   pnpm build:pages   → dist/src/popup/index.html
  *                        dist/src/options/index.html              （React，manifest action/options_ui）
+ *                        dist/src/batch/index.html                （React，v0.2.0 批量转换页）
  *
  * 约束：
  * - 清单直接引用的路径 MUST 不含 hash（entryFileNames / assetFileNames 均显式指定）
@@ -77,6 +78,7 @@ export default defineConfig(({ mode }) => {
         input: {
           popup: 'src/popup/index.html',
           options: 'src/options/index.html',
+          batch: 'src/batch/index.html',
         },
       },
     },

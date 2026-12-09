@@ -27,12 +27,15 @@ function formatSearchedAt(searchedAt: number): string {
 }
 
 /**
- * 搜索历史 —— 最近 10 条，按 `searchedAt` **倒序**展示。
+ * 搜索历史 —— 最近 10 条，按 `useCount` **降序** → `searchedAt` **降序**展示。
  *
- * 契约依据：spec.md US3 场景 2/3/4、data-model.md §2.4。
+ * 契约依据：spec.md US3 场景 2/3/4、data-model.md §2.4、
+ * contracts/search-history-sorting.md §4。
  *
  * - 点击条目 → 快速把该时区加入配置列表（已满 3 个时由调用方给出中文提示）。
  * - 「清空历史」入口 → 清空 `settings.searchHistory`。
+ * - 条目辅助信息里追加**使用次数**（如「用过 3 次」）—— 让「智能排序」对用户
+ *   可见（否则用户看不到排序依据）。主标签（IANA ID）与点击行为保持不变。
  */
 export default function SearchHistory({ entries, onSelect, onClear, disabled = false }: Props) {
   return (
@@ -51,7 +54,7 @@ export default function SearchHistory({ entries, onSelect, onClear, disabled = f
         ) : null}
       </div>
       <p className="tl-section-hint">
-        最近搜索过的时区，点击可快速加入配置列表（最多保留 10 条）。
+        最近搜索过的时区，点击可快速加入配置列表（最多保留 10 条，按使用次数排序）。
       </p>
 
       {entries.length === 0 ? (
@@ -70,7 +73,9 @@ export default function SearchHistory({ entries, onSelect, onClear, disabled = f
                 >
                   <span className="tl-result-main">
                     <span className="tl-list-label">{entry.timezoneId}</span>
-                    <span className="tl-list-sub">{item?.displayName ?? '—'}</span>
+                    <span className="tl-list-sub">
+                      {item?.displayName ?? '—'} · 用过 {entry.useCount} 次
+                    </span>
                   </span>
                 </button>
                 <span className="tl-time">{formatSearchedAt(entry.searchedAt)}</span>

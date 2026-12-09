@@ -42,6 +42,13 @@ export interface SearchHistoryEntry {
   timezoneId: string;
   /** 搜索时间（`Date.now()` 毫秒时间戳），用于倒序与去重。 */
   searchedAt: number;
+  /**
+   * 累计使用次数（v0.2.0 新增）—— 排序的第一依据（FR-025）。
+   *
+   * 向后兼容：v0.1.0 写入的条目**没有**该字段，读取时 MUST 视为 `1`
+   * （MUST NOT 丢弃条目，否则升级后用户的历史会被清空）。
+   */
+  useCount: number;
 }
 
 /** 已启用的站点。 */

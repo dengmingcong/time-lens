@@ -481,3 +481,165 @@ describe('onStorageChanged', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 });
+
+/* ------------------------------------------------------------------ *
+ * 搜索历史智能排序（contracts/search-history-sorting.md §6 用例 1–9）
+ * ------------------------------------------------------------------ */
+
+describe('搜索历史 —— useCount 归一化与智能排序', () => {
+  it('用例 1：存量条目（无 useCount）读取后 useCount === 1 且条目未被丢弃', async () => {
+    setupChrome({
+      [STORAGE_KEY_SEARCH_HISTORY]: [
+        { timezoneId: 'Asia/Tokyo', searchedAt: 1000 },
+        { timezoneId: 'Europe/London', searchedAt: 2000 },
+      ],
+    });
+
+    const history = await getSearchHistory();
+
+    expect(history).toHaveLength(2);
+    expect(history.every((entry) => entry.useCount === 1)).toBe(true);
+  });
+
+  it('用例 2：useCount 非法（负数 / NaN / 字符串）夹取到 1', async () => {
+    setupChrome({
+      [STORAGE_KEY_SEARCH_HISTORY]: [
+        { timezoneId: 'Asia/Tokyo', searchedAt: 1000, useCount: -5 },
+        { timezoneId: 'Europe/London', searchedAt: 2000, useCount: Number.NaN },
+        { timezoneId: 'America/New_York', searchedAt: 3000, useCount: 'many' },
+      ],
+    });
+
+    const history = await getSearchHistory();
+
+    expect(history).toHaveLength(3);
+    expect(history.every((entry) => entry.useCount === 1)).toBe(true);
+  });
+
+  it('用例 3：同一时区重复搜索 5 次后只占 1 条且 useCount === 5', async () => {
+    const { store } = setupChrome();
+
+    for (let index = 0; index < 5; index += 1) {
+      await addSearchHistory('Asia/Tokyo');
+    }
+
+    const history = store.get(STORAGE_KEY_SEARCH_HISTORY) as Array<{
+      timezoneId: string;
+      useCount: number;
+    }>;
+    expect(history).toHaveLength(1);
+    expect(history[0]?.timezoneId).toBe('Asia/Tokyo');
+    expect(history[0]?.useCount).toBe(5);
+  });
+
+  it('用例 4：两个时区 useCount 不同 → 高者排前', async () => {
+    setupChrome({
+      [STORAGE_KEY_SEARCH_HISTORY]: [
+        { timezoneId: 'Asia/Tokyo', searchedAt: 1000, useCount: 1 },
+        { timezoneId: 'America/New_York', searchedAt: 2000, useCount: 5 },
+      ],
+    });
+
+    const history = await getSearchHistory();
+
+    expect(history.map((entry) => entry.timezoneId)).toEqual(['America/New_York', 'Asia/Tokyo']);
+  });
+
+  it('用例 5：useCount 相同 → searchedAt 较新者排前', async () => {
+    setupChrome({
+      [STORAGE_KEY_SEARCH_HISTORY]: [
+        { timezoneId: 'Asia/Tokyo', searchedAt: 1000, useCount: 3 },
+        { timezoneId: 'America/New_York', searchedAt: 2000, useCount: 3 },
+      ],
+    });
+
+    const history = await getSearchHistory();
+
+    expect(history.map((entry) => entry.timezoneId)).toEqual(['America/New_York', 'Asia/Tokyo']);
+  });
+
+  it('用例 6：useCount 与 searchedAt 全相同 → 保持原序（稳定）', async () => {
+    setupChrome({
+      [STORAGE_KEY_SEARCH_HISTORY]: [
+        { timezoneId: 'Asia/Tokyo', searchedAt: 1000, useCount: 2 },
+        { timezoneId: 'Europe/London', searchedAt: 1000, useCount: 2 },
+        { timezoneId: 'America/New_York', searchedAt: 1000, useCount: 2 },
+      ],
+    });
+
+    const history = await getSearchHistory();
+
+    expect(history.map((entry) => entry.timezoneId)).toEqual([
+      'Asia/Tokyo',
+      'Europe/London',
+      'America/New_York',
+    ]);
+  });
+
+  it('用例 7：超过 10 个不同时区 → 仍只保留 10 条', async () => {
+    const ids = [
+      'Asia/Tokyo',
+      'Europe/London',
+      'America/New_York',
+      'Asia/Shanghai',
+      'Europe/Paris',
+      'Asia/Kolkata',
+      'America/Los_Angeles',
+      'Europe/Berlin',
+      'Asia/Singapore',
+      'Australia/Sydney',
+      'America/Sao_Paulo',
+      'Africa/Cairo',
+    ];
+    setupChrome({
+      [STORAGE_KEY_SEARCH_HISTORY]: ids.map((timezoneId, index) => ({
+        timezoneId,
+        searchedAt: 1000 + index,
+        useCount: index + 1,
+      })),
+    });
+
+    const history = await getSearchHistory();
+
+    expect(history).toHaveLength(10);
+  });
+
+  it('用例 8：同 ID 多条存量条目 → 保留 useCount 较大者', async () => {
+    setupChrome({
+      [STORAGE_KEY_SEARCH_HISTORY]: [
+        { timezoneId: 'Asia/Tokyo', searchedAt: 1000, useCount: 2 },
+        { timezoneId: 'Asia/Tokyo', searchedAt: 5000, useCount: 7 },
+      ],
+    });
+
+    const history = await getSearchHistory();
+
+    expect(history).toHaveLength(1);
+    expect(history[0]?.useCount).toBe(7);
+  });
+
+  it('用例 9：clearSearchHistory 后列表为空', async () => {
+    const { store } = setupChrome({
+      [STORAGE_KEY_SEARCH_HISTORY]: [{ timezoneId: 'Asia/Tokyo', searchedAt: 1000, useCount: 3 }],
+    });
+
+    await clearSearchHistory();
+
+    expect(store.get(STORAGE_KEY_SEARCH_HISTORY)).toEqual([]);
+    expect(await getSearchHistory()).toEqual([]);
+  });
+
+  it('用例 8 补充：useCount 相同时保留 searchedAt 较新者', async () => {
+    setupChrome({
+      [STORAGE_KEY_SEARCH_HISTORY]: [
+        { timezoneId: 'Asia/Tokyo', searchedAt: 9000, useCount: 4 },
+        { timezoneId: 'Asia/Tokyo', searchedAt: 1000, useCount: 4 },
+      ],
+    });
+
+    const history = await getSearchHistory();
+
+    expect(history).toHaveLength(1);
+    expect(history[0]?.searchedAt).toBe(9000);
+  });
+});
