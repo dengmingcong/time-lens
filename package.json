@@ -1,6 +1,6 @@
 {
   "name": "timelens",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "双击或选中网页中的时间戳，即刻转换为指定时区的本地时间。",
