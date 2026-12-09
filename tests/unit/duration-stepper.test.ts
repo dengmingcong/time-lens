@@ -46,9 +46,7 @@ async function click(element: Element | null | undefined): Promise<void> {
 
 /** 取「减少」按钮。 */
 function minusButton(): HTMLButtonElement | null {
-  return container.querySelector<HTMLButtonElement>(
-    '.tl-stepper-btn[aria-label="减少 0.5 秒"]',
-  );
+  return container.querySelector<HTMLButtonElement>('.tl-stepper-btn[aria-label="减少 0.5 秒"]');
 }
 
 /** 取「增加」按钮。 */

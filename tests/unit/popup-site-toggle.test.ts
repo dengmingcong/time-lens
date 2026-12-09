@@ -32,9 +32,7 @@ let requestImpl: (permissions: { origins: string[] }) => Promise<boolean>;
 /** chrome.runtime.sendMessage 的模拟实现。 */
 let sendMessageImpl: (message: unknown) => Promise<unknown>;
 
-const request = vi.fn(async (permissions: { origins: string[] }) =>
-  requestImpl(permissions),
-);
+const request = vi.fn(async (permissions: { origins: string[] }) => requestImpl(permissions));
 const sendMessage = vi.fn(async (message: unknown) => sendMessageImpl(message));
 
 /** 渲染组件并等待 React 完成提交。 */

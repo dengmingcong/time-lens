@@ -1,4 +1,8 @@
-import { AUTO_DISMISS_STEP_MS, MAX_AUTO_DISMISS_MS, MIN_AUTO_DISMISS_MS } from '../../shared/constants';
+import {
+  AUTO_DISMISS_STEP_MS,
+  MAX_AUTO_DISMISS_MS,
+  MIN_AUTO_DISMISS_MS,
+} from '../../shared/constants';
 
 interface Props {
   /** 当前时长（毫秒，已由存储层夹取到合法范围）。 */
