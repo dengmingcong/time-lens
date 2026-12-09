@@ -4,28 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TimeLens</title>
-    <style>
-      /* 扩展页的基础样式（MV3 默认 CSP 不限制 style-src，内联样式合法） */
-      :root {
-        color-scheme: light dark;
-      }
-      body {
-        margin: 0;
-        background: #ffffff;
-        color: #1f2937;
-        font:
-          13px/1.5 system-ui,
-          -apple-system,
-          'Segoe UI',
-          sans-serif;
-      }
-      @media (prefers-color-scheme: dark) {
-        body {
-          background: #1f2937;
-          color: #f3f4f6;
-        }
-      }
-    </style>
+    <!--
+      样式走外部样式表（contracts/popup-layout.md §5.1 约束 30~31）：
+      - `prefers-color-scheme` 媒体查询只能写在样式表里 → 深浅色双模式
+      - 紧凑化需要集中调整尺寸与间距，内联样式无法集中调整
+      构建时该路径会被 Vite 重写为 hash 化的 `dist/assets/*.css`。
+    -->
+    <link rel="stylesheet" href="./popup.css" />
   </head>
   <body>
     <div id="root"></div>
