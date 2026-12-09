@@ -417,8 +417,23 @@ body {
   min-width: 0;
 }
 
+/* 标签与格式串同行 → 每项由 3 行压到 2 行（紧凑化） */
+.tl-format-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .tl-format-label {
   font-size: 12.5px;
+}
+
+.tl-format-pattern {
+  color: var(--tl-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 
 .tl-format-sample {

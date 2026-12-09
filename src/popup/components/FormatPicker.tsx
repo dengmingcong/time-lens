@@ -41,8 +41,10 @@ export default function FormatPicker({ value, onChange, disabled = false }: Prop
                   disabled={disabled}
                 />
                 <span className="tl-format-body">
-                  <span className="tl-format-label">{preset.label}</span>
-                  <span className="tl-list-sub">{preset.pattern}</span>
+                  <span className="tl-format-head">
+                    <span className="tl-format-label">{preset.label}</span>
+                    <span className="tl-format-pattern">{preset.pattern}</span>
+                  </span>
                   <span className="tl-format-sample">{preset.sample}</span>
                 </span>
               </label>
