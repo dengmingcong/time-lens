@@ -5,7 +5,7 @@
  *
  * 约束：
  * - **深浅两套配色** MUST 都清晰可读 —— 用 CSS 变量承载，`prefers-color-scheme`
- *   媒体查询只能写在样式表里（与 `src/options/options.css` 同一套约定）。
+ *   媒体查询只能写在样式表里（与 `src/popup/popup.css` 同一套约定）。
  * - 结果行的视觉层级 MUST 与页面内弹窗一致：日期时间与偏移量 14px 常规色，
  *   时区 ID 12px 淡灰（FR-012）。
  * - MUST NOT 用 `alert()` 之外的弹窗做错误反馈 —— 错误一律内联呈现。
