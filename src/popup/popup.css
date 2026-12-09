@@ -66,6 +66,26 @@ body {
   padding: 0;
 }
 
+/*
+ * ⚠️ `html` MUST 设 `overflow: hidden` —— 不是多余的保险，是**硬性前置条件**。
+ *
+ * CSS 规范规定：当根元素（`html`）的 `overflow` 为 `visible` 时，浏览器会把
+ * `body` 的 `overflow` **提升到视口**，`body` 自身就不再是滚动容器。后果是：
+ * 弹窗内容的溢出高度会计入**文档滚动高度**（实测 1197px），而
+ * Chromium issue 541684116 的触发条件正是「文档滚动高度 > 600px」——
+ * 此时 Chromium 会把弹窗**宽度也撑到 800px**，右侧留下大片空白，
+ * 直接破坏「约 380px 宽」的紧凑目标。
+ *
+ * 设 `html { overflow: hidden }` 后，`overflow` 提升到视口的是 `html` 自己的值，
+ * `body` 的 `overflow-y: auto` 得以保留 → 滚动发生在 `body` 内部，
+ * **文档滚动高度恒等于 body 的 580px**（实测）。
+ *
+ * 依据：research.md D1 / contracts/popup-layout.md §1.2 约束 5。
+ */
+html {
+  overflow: hidden;
+}
+
 body {
   width: 380px;
   max-height: 580px;
