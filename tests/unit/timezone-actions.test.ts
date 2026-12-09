@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addTimezone, removeTimezone } from '../../src/options/timezone-actions';
+import { addTimezone, removeTimezone } from '../../src/popup/timezone-actions';
 import { STORAGE_KEY_TIMEZONES } from '../../src/shared/constants';
 import type { TimezoneConfig } from '../../src/shared/types';
 
 /**
- * 设置页时区写入链路的单测。
+ * 弹窗时区写入链路的单测。
  *
  * 覆盖 spec.md US2 场景 1/3/4 与 data-model.md §2.1 的验证规则：
  * 上限 3 项、同 id 幂等、删除后 order 压紧、非法 id 被拒绝。
