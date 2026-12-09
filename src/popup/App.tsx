@@ -16,60 +16,29 @@ interface CurrentTab {
   origin: string;
 }
 
-const styles = {
-  root: {
-    width: '280px',
-    padding: '12px 14px',
-    boxSizing: 'border-box' as const,
-    font: '13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif',
-    color: '#1f2937',
-  },
-  title: {
-    margin: '0 0 2px',
-    fontSize: '14px',
-    fontWeight: '600',
-  },
-  origin: {
-    margin: '0 0 10px',
-    fontSize: '12px',
-    color: '#6b7280',
-    wordBreak: 'break-all' as const,
-  },
-  error: {
-    margin: '0 0 8px',
-    padding: '6px 8px',
-    borderRadius: '6px',
-    background: '#fef2f2',
-    color: '#b91c1c',
-    fontSize: '12px',
-  },
-  notice: {
-    margin: '0 0 8px',
-    padding: '6px 8px',
-    borderRadius: '6px',
-    background: '#f3f4f6',
-    color: '#4b5563',
-    fontSize: '12px',
-  },
-  divider: {
-    margin: '12px 0 10px',
-    border: 'none',
-    borderTop: '1px solid #e5e7eb',
-  },
-  batchButton: {
-    display: 'block',
-    width: '100%',
-    marginTop: '10px',
-    padding: '7px 10px',
-    border: '1px solid #e5e7eb',
-    borderRadius: '6px',
-    background: 'none',
-    color: '#1f2937',
-    font: '12.5px system-ui, -apple-system, "Segoe UI", sans-serif',
-    cursor: 'pointer',
-  },
-};
-
+/**
+ * 工具栏弹窗的编排层。
+ *
+ * 布局为**三区纵向 flex**（contracts/popup-layout.md §1.3）：
+ *
+ * ```text
+ * ┌────────────────────────────────┐
+ * │ 头 tl-popup-header             │  flex-shrink: 0 + position: sticky
+ * │  · 标题「TimeLens」+ 当前站点   │
+ * │  · 「在本页启用 / 停用」按钮    │
+ * ├────────────────────────────────┤
+ * │ 中 tl-popup-body               │  flex: 1 1 auto; overflow-y: auto
+ * │  · 全部设置区块（见下）        │
+ * ├────────────────────────────────┤
+ * │ 尾 tl-popup-footer             │  flex-shrink: 0 + position: sticky
+ * │  · 「批量转换」按钮             │
+ * └────────────────────────────────┘
+ * ```
+ *
+ * ⚠️ 弹窗失焦即销毁 JS 上下文 → 任何 MUST 持久化的状态 MUST 立即写入
+ * `chrome.storage`，MUST NOT 依赖 `blur` / `beforeunload` / 定时器
+ * （data-model.md §3.3 不变量 I-1）。
+ */
 export default function App() {
   const [tab, setTab] = useState<CurrentTab | null>(null);
   const [site, setSite] = useState<SiteState | null>(null);
@@ -132,32 +101,38 @@ export default function App() {
   }, [load]);
 
   return (
-    <div style={styles.root}>
-      <h1 style={styles.title}>TimeLens</h1>
-      <p style={styles.origin}>{tab?.origin ?? '—'}</p>
+    <div className="tl-popup">
+      <header className="tl-popup-header">
+        <div className="tl-popup-titlebar">
+          <h1 className="tl-popup-title">TimeLens</h1>
+          <span className="tl-popup-origin">{tab?.origin ?? '—'}</span>
+        </div>
 
-      {error ? <p style={styles.error}>{error}</p> : null}
+        {error ? <p className="tl-error">{error}</p> : null}
 
-      {tab && !blocked ? (
-        <SiteToggle
-          origin={tab.origin}
-          tabId={tab.tabId}
-          enabled={site?.enabled ?? false}
-          onChanged={(enabled) => {
-            setSite({ enabled, origin: tab.origin });
-            setError(null);
-          }}
-          onError={setError}
-        />
-      ) : null}
+        {tab && !blocked ? (
+          <SiteToggle
+            origin={tab.origin}
+            tabId={tab.tabId}
+            enabled={site?.enabled ?? false}
+            onChanged={(enabled) => {
+              setSite({ enabled, origin: tab.origin });
+              setError(null);
+            }}
+            onError={setError}
+          />
+        ) : null}
+      </header>
 
-      <hr style={styles.divider} />
+      <div className="tl-popup-body">
+        <QuickPreview />
+      </div>
 
-      <QuickPreview />
-
-      <button type="button" style={styles.batchButton} onClick={openBatchPage}>
-        批量转换
-      </button>
+      <footer className="tl-popup-footer">
+        <button type="button" className="tl-button tl-footer-button" onClick={openBatchPage}>
+          批量转换
+        </button>
+      </footer>
     </div>
   );
 }
