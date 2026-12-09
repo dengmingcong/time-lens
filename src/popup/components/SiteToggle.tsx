@@ -14,39 +14,15 @@ interface Props {
   onError: (message: string | null) => void;
 }
 
-const styles = {
-  button: {
-    width: '100%',
-    padding: '7px 10px',
-    border: '1px solid #d1d5db',
-    borderRadius: '6px',
-    background: '#ffffff',
-    color: '#1f2937',
-    font: '13px system-ui, -apple-system, "Segoe UI", sans-serif',
-    cursor: 'pointer',
-  },
-  primary: {
-    border: '1px solid #16a34a',
-    background: '#16a34a',
-    color: '#ffffff',
-  },
-  disabled: {
-    opacity: 0.6,
-    cursor: 'default',
-  },
-  hint: {
-    margin: '6px 0 0',
-    fontSize: '11px',
-    color: '#6b7280',
-  },
-};
-
 /**
  * 「在本页启用 / 停用」开关。
  *
  * ⚠️ `chrome.permissions.request` **必须在用户手势上下文**中调用，service worker 无法
  * 代发起 —— 因此这里在按钮的点击处理器里**直接**发起授权请求，用户拒绝即终止
  * （不注册脚本、不写存储），用户同意后才通知 service worker 执行启用流程。
+ *
+ * 样式一律走 `src/popup/popup.css` 的 class（contracts/popup-layout.md §5.1
+ * 约束 32~33）—— 紧凑化需要集中调整尺寸，内联样式无法集中调整。
  */
 export default function SiteToggle({ origin, tabId, enabled, onChanged, onError }: Props) {
   const [busy, setBusy] = useState(false);
@@ -104,31 +80,31 @@ export default function SiteToggle({ origin, tabId, enabled, onChanged, onError 
 
   if (enabled) {
     return (
-      <div>
+      <div className="tl-site-toggle">
         <button
           type="button"
-          style={{ ...styles.button, ...(busy ? styles.disabled : null) }}
+          className="tl-site-toggle-btn"
           onClick={() => void handleDisable()}
           disabled={busy}
         >
           {busy ? '处理中…' : '停用'}
         </button>
-        <p style={styles.hint}>已在此站点启用 TimeLens，徽标显示 ON。</p>
+        <p className="tl-site-toggle-hint">已在此站点启用 TimeLens，徽标显示 ON。</p>
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="tl-site-toggle">
       <button
         type="button"
-        style={{ ...styles.button, ...styles.primary, ...(busy ? styles.disabled : null) }}
+        className="tl-site-toggle-btn tl-site-toggle-btn-primary"
         onClick={() => void handleEnable()}
         disabled={busy}
       >
         {busy ? '处理中…' : '在本页启用'}
       </button>
-      <p style={styles.hint}>启用后仅对本站点生效，TimeLens 不会访问其他网站。</p>
+      <p className="tl-site-toggle-hint">启用后仅对本站点生效，TimeLens 不会访问其他网站。</p>
     </div>
   );
 }
