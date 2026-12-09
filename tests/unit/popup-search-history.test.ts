@@ -2,7 +2,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import SearchHistory from '../../src/options/components/SearchHistory';
+import SearchHistory from '../../src/popup/components/SearchHistory';
 import type { SearchHistoryEntry } from '../../src/shared/types';
 
 /**
