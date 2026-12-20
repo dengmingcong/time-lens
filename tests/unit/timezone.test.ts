@@ -211,6 +211,63 @@ describe('searchTimezones', () => {
   });
 });
 
+describe('多维关键词检索（FR-044）', () => {
+  it('China 命中 Asia/Shanghai（国家 / CLDR 长名）', () => {
+    expect(searchTimezones('China').map((item) => item.id)).toContain('Asia/Shanghai');
+  });
+
+  it('Beijing 命中 Asia/Shanghai（城市名）', () => {
+    expect(searchTimezones('Beijing').map((item) => item.id)).toContain('Asia/Shanghai');
+  });
+
+  it('CST 命中 Asia/Shanghai（时区缩写）', () => {
+    expect(searchTimezones('CST').map((item) => item.id)).toContain('Asia/Shanghai');
+  });
+
+  it('+8 命中 Asia/Shanghai（UTC 偏移）', () => {
+    expect(searchTimezones('+8').map((item) => item.id)).toContain('Asia/Shanghai');
+  });
+
+  it('UTC+08:00 与 GMT+8 同样命中', () => {
+    expect(searchTimezones('UTC+08:00').map((item) => item.id)).toContain('Asia/Shanghai');
+    expect(searchTimezones('GMT+8').map((item) => item.id)).toContain('Asia/Shanghai');
+  });
+
+  it('既有维度仍然有效（ID / 城市 / 显示名 / legacy）', () => {
+    expect(searchTimezones('Asia/Tokyo').map((item) => item.id)).toContain('Asia/Tokyo');
+    expect(searchTimezones('Kolkata').map((item) => item.id)).toContain('Asia/Kolkata');
+    expect(searchTimezones('india standard time').map((item) => item.id)).toContain('Asia/Kolkata');
+    expect(searchTimezones('Calcutta').map((item) => item.id)).toContain('Asia/Kolkata');
+  });
+
+  it('新增维度后仍在 100ms 预算内', () => {
+    searchTimezones('warmup');
+
+    const start = performance.now();
+    const results = searchTimezones('Beijing');
+    const elapsed = performance.now() - start;
+
+    expect(results.length).toBeGreaterThan(0);
+    expect(elapsed).toBeLessThan(100);
+  });
+});
+
+describe('洲分组元数据（FR-042）', () => {
+  it('continent 由 IANA ID 首段推导', () => {
+    expect(getTimezoneCatalogItem('Asia/Shanghai')?.continent).toBe('Asia');
+    expect(getTimezoneCatalogItem('America/New_York')?.continent).toBe('America');
+    expect(getTimezoneCatalogItem('Europe/London')?.continent).toBe('Europe');
+    expect(getTimezoneCatalogItem('UTC')?.continent).toBe('Other');
+  });
+
+  it('目录条目的国家 / 缩写 / 短名字段存在', () => {
+    const shanghai = getTimezoneCatalogItem('Asia/Shanghai');
+    expect(shanghai?.country).toBe('China');
+    expect(shanghai?.abbreviations).toContain('CST');
+    expect(shanghai?.shortName).toBeTruthy();
+  });
+});
+
 describe('getUtcOffsetMinutes', () => {
   it('与 formatUtcOffset 的 7 个基准一致', () => {
     const cases: ReadonlyArray<{

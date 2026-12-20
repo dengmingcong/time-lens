@@ -154,7 +154,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T050 [P] [US3] 扩展 `tests/unit/timezone.test.ts`（**保留**既有全部用例，MUST NOT 修改）：新增多维关键词用例 —— `China` / `Beijing` / `CST` / `+8` **均命中 `Asia/Shanghai`**；新增洲分组用例；既有「100ms 内返回」断言 MUST 继续通过（新增维度后仍达标）
+- [X] T050 [P] [US3] 扩展 `tests/unit/timezone.test.ts`（**保留**既有全部用例，MUST NOT 修改）：新增多维关键词用例 —— `China` / `Beijing` / `CST` / `+8` **均命中 `Asia/Shanghai`**；新增洲分组用例；既有「100ms 内返回」断言 MUST 继续通过（新增维度后仍达标）
 
 ### Implementation for User Story 3
 
