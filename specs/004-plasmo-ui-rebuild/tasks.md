@@ -185,7 +185,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 ### Implementation for User Story 4
 
 - [X] T061 [US4] 创建 `src/shared/format-storage.ts`：`settings.dateTimeFormats` 的 CRUD 与规范化 —— MUST 保留**至少 1 条**、MUST 保留**至少 1 条**（FR-019：列表第一项无删除按钮）、`name` 非空且 ≤ 60 字符、`pattern` 非空且 MUST 可被 T017 的记号引擎解析（否则拒绝保存并给英文提示，FR-025）；`order` 写回时压紧为 `0..n-1`；数量**不设上限**
-- [ ] T062 [US4] 创建 `src/shared/site-format-storage.ts`：`settings.siteFormat` 的读写 —— key 为 origin、value 为 `DateTimeFormatItem.id`；MUST NOT 进入同步范围（仅本地，data-model.md §2.4）
+- [X] T062 [US4] 创建 `src/shared/site-format-storage.ts`：`settings.siteFormat` 的读写 —— key 为 origin、value 为 `DateTimeFormatItem.id`；MUST NOT 进入同步范围（仅本地，data-model.md §2.4）
 - [ ] T063 [US4] 创建 `src/components/FormatEditor.tsx`：格式项的**原地编辑态** —— 名称输入框 + 格式串输入框 + **实时预览**（用当前时间渲染，MUST 随输入即时更新，FR-022）+ `Save` + `Cancel`；保存前 MUST 校验名称非空且格式串可解析；`Cancel` MUST 回到修改前的内容；MUST NOT 改变该项在列表中的位置（FR-021）
 - [ ] T064 [US4] 创建 `src/components/FormatList.tsx`：格式列表 —— 每项两行结构（第 1 行 = 名称 + 编辑 + 删除，第 2 行 = **等宽字体的行内代码样式**格式串 → **右箭头** → 预览，FR-018）；删除 MUST 为**行内确认**（MUST NOT 使用弹窗，FR-020）；列表**第一项 MUST NOT 渲染删除按钮**；底部 MUST 有 `+` 按钮，点击后在**末尾**新增一项并**直接进入编辑态**（FR-024）；MUST 支持拖动排序且顺序被持久化（FR-023）；列表 MUST NOT 固定高度，超出时在设置视图内部滚动（原型冲突表 #17）
 - [ ] T065 [US4] 创建 `src/components/FormatCombobox.tsx`：主页底部的「日期时间格式」下拉 —— MUST 用 Popover + Command 且**支持搜索**（FR-047）；默认 MUST 显示列表中的**第一项**；新增、编辑或删除格式后 MUST **立即反映最新列表**，MUST NOT 需要重启扩展（FR-026）；选中后 MUST 为**当前站点**记住该选择（写 `settings.siteFormat`），下次在同一站点 MUST 继续使用（FR-048）；不同站点的选择 MUST 相互独立（FR-049）；若记忆的格式已被删除 MUST 回退到第一项（FR-051）
