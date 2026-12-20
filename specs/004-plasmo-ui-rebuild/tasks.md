@@ -191,7 +191,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T065 [US4] 创建 `src/components/FormatCombobox.tsx`：主页底部的「日期时间格式」下拉 —— MUST 用 Popover + Command 且**支持搜索**（FR-047）；默认 MUST 显示列表中的**第一项**；新增、编辑或删除格式后 MUST **立即反映最新列表**，MUST NOT 需要重启扩展（FR-026）；选中后 MUST 为**当前站点**记住该选择（写 `settings.siteFormat`），下次在同一站点 MUST 继续使用（FR-048）；不同站点的选择 MUST 相互独立（FR-049）；若记忆的格式已被删除 MUST 回退到第一项（FR-051）
 - [X] T066 [US4] 创建 `src/components/SettingsView.tsx`：设置视图 —— MUST 在**同一弹窗内整体覆盖主页**、MUST NOT 新开标签页（FR-016）；含两个区块：`Date & time format`（T064）与 `Auto-dismiss duration`；区块标题 MUST 为**英文**且 14px Bold（FR-002 / 契约约束 38）；顶部 MUST 有返回主页的 `ArrowLeft` 按钮
 - [X] T067 [US4] 创建 `src/components/AutoDismissSlider.tsx`：时长滑块 —— MUST 用 shadcn `Slider`，右侧 MUST **显示当前值**（如 `5s`），范围 `[3000, 30000]` 毫秒（**上限 30 秒**，FR-028），调整 MUST **即时生效**、MUST NOT 需要额外的保存动作（FR-027）
-- [ ] T068 [US4] 更新 `src/popup.tsx`：顶部加设置入口按钮（`Cog` 图标）；点击后 MUST 在同一弹窗内切换到 T066 的设置视图；底部接入 T065 的格式下拉；时区清单每行的时间字符串 MUST 按用户当前所选的格式渲染（FR-050）
+- [X] T068 [US4] 更新 `src/popup.tsx`：顶部加设置入口按钮（`Cog` 图标）；点击后 MUST 在同一弹窗内切换到 T066 的设置视图；底部接入 T065 的格式下拉；时区清单每行的时间字符串 MUST 按用户当前所选的格式渲染（FR-050）
 
 **Checkpoint**: 用户故事 4 可独立验收 —— 能维护自己的格式列表并在主页生效
 
