@@ -110,7 +110,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 > **NOTE: 先写测试并确认其失败，再实现**
 
 - [X] T037 [P] [US1] 创建 `tests/unit/converter-input.test.ts`：覆盖「左模式预填形态 = 10 位整数 + 三位小数」「刷新后形态保持用户粘贴的形态（10 位 → 10 位、13 位 → 13 位、带小数 → 带小数）」「非法输入给出英文提示且不清空输入」
-- [ ] T038 [P] [US1] 创建 `tests/unit/timezone-row.test.ts`：覆盖时区行的两行结构（行 1 = 完整格式时区名 + 删除按钮、行 2 = 时间字符串 + 复制按钮）、第 1 行**没有**删除按钮、复制后图标变对勾并在约 2 秒后复原、删除为行内确认（`Delete this timezone?` + `Delete` / `Cancel`，MUST NOT 出现弹窗）
+- [X] T038 [P] [US1] 创建 `tests/unit/timezone-row.test.ts`：覆盖时区行的两行结构（行 1 = 完整格式时区名 + 删除按钮、行 2 = 时间字符串 + 复制按钮）、第 1 行**没有**删除按钮、复制后图标变对勾并在约 2 秒后复原、删除为行内确认（`Delete this timezone?` + `Delete` / `Cancel`，MUST NOT 出现弹窗）
 
 ### Implementation for User Story 1
 
