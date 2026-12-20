@@ -1,10 +1,15 @@
 # 依赖
 node_modules/
 
-# 构建产物
+# 构建产物（Plasmo 产物目录）
+build/
 dist/
+.plasmo/
 coverage/
 *.zip
+
+# TypeScript 增量编译缓存
+tsconfig.tsbuildinfo
 
 # 日志与临时文件
 *.log
