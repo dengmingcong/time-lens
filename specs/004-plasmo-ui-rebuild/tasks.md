@@ -206,7 +206,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 ### Tests for User Story 5 ⚠️
 
 - [X] T069 [P] [US5] 创建 `tests/unit/site-storage.test.ts`：覆盖 `disabledSites.mirror` 与 `disabledSite:<origin>` 的读写 —— origin 格式校验（`^[a-z][a-z0-9+.-]*:\/\/[^/?#\s]+$`）、幂等、**重新开启即删除键**（MUST NOT 写 `false`）、本地镜像与 sync 合并时 **sync 优先**、同步写入失败 MUST NOT 抛错中断 UI
-- [ ] T070 [P] [US5] 创建 `tests/unit/site-state.test.ts`：覆盖站点启用判定 —— 「不在拒绝清单里 = 已启用」「在拒绝清单里 = 已关闭」；MUST NOT 依赖 `chrome.permissions`
+- [X] T070 [P] [US5] 创建 `tests/unit/site-state.test.ts`：覆盖站点启用判定 —— 「不在拒绝清单里 = 已启用」「在拒绝清单里 = 已关闭」；MUST NOT 依赖 `chrome.permissions`
 
 ### Implementation for User Story 5
 
