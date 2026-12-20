@@ -1,16 +1,13 @@
-import { act, createElement } from 'react';
-import { createRoot } from 'react-dom/client';
-import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import DurationStepper from '../../src/popup/components/DurationStepper';
+import { cleanup, render } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import AutoDismissSlider from '../../src/components/AutoDismissSlider';
+import { MAX_AUTO_DISMISS_MS, MIN_AUTO_DISMISS_MS } from '../../src/shared/constants';
 
 /**
- * 自动消失时长步进器的单测。
+ * 自动消失时长滑块的单测（v0.4.0 由「步进器」改为 shadcn `Slider`）。
  *
- * 覆盖 contracts/popup-layout.md §7 的用例 1~8。
- *
- * 说明：本文件用 `.ts` 扩展名（vitest 的 include 只匹配 `*.test.ts`），
- * 因此用 `createElement` 而非 JSX —— 不改动 vitest 配置。
+ * 覆盖：右侧显示当前值、值域为 `[3000, 30000]`（上限 30 秒）、调整即时生效。
  */
 
 declare global {
@@ -19,145 +16,60 @@ declare global {
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-let container: HTMLDivElement;
-let root: Root;
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
-/** 渲染组件并等待 React 完成提交。 */
-async function render(
-  props: Partial<React.ComponentProps<typeof DurationStepper>> = {},
-): Promise<void> {
-  await act(async () => {
-    root.render(
-      createElement(DurationStepper, {
-        value: 5000,
-        onChange: () => {},
-        ...props,
+describe('AutoDismissSlider', () => {
+  it('右侧显示当前值（秒）', () => {
+    const { container } = render(
+      createElement(AutoDismissSlider, { value: 5000, onValueChange: () => undefined }),
+    );
+
+    expect(container.textContent).toContain('5s');
+  });
+
+  it('非整秒显示一位小数', () => {
+    const { container } = render(
+      createElement(AutoDismissSlider, { value: 7500, onValueChange: () => undefined }),
+    );
+
+    expect(container.textContent).toContain('7.5s');
+  });
+
+  it('上限显示 30s', () => {
+    const { container } = render(
+      createElement(AutoDismissSlider, {
+        value: MAX_AUTO_DISMISS_MS,
+        onValueChange: () => undefined,
       }),
     );
-  });
-}
 
-/** 在 act 中派发一次点击。 */
-async function click(element: Element | null | undefined): Promise<void> {
-  await act(async () => {
-    element?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  });
-}
-
-/** 取「减少」按钮。 */
-function minusButton(): HTMLButtonElement | null {
-  return container.querySelector<HTMLButtonElement>('.tl-stepper-btn[aria-label="减少 0.5 秒"]');
-}
-
-/** 取「增加」按钮。 */
-function plusButton(): HTMLButtonElement | null {
-  return container.querySelector<HTMLButtonElement>('.tl-stepper-btn[aria-label="增加 0.5 秒"]');
-}
-
-beforeEach(() => {
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
-});
-
-afterEach(async () => {
-  await act(async () => {
-    root.unmount();
-  });
-  container.remove();
-});
-
-describe('自动消失时长步进器', () => {
-  it('用例 1：渲染出「−」/ 数值 /「+」三个元素，两个按钮均为 type="button"', async () => {
-    await render();
-
-    const buttons = container.querySelectorAll('.tl-stepper-btn');
-    expect(buttons).toHaveLength(2);
-    expect(buttons[0]?.getAttribute('type')).toBe('button');
-    expect(buttons[1]?.getAttribute('type')).toBe('button');
-    expect(buttons[0]?.textContent).toBe('−');
-    expect(buttons[1]?.textContent).toBe('+');
-
-    const value = container.querySelector('.tl-stepper-value');
-    expect(value).not.toBeNull();
+    expect(container.textContent).toContain('30s');
   });
 
-  it('用例 2：两个按钮均带 aria-label', async () => {
-    await render();
+  it('滑块的值域为 [3000, 30000]', () => {
+    const { container } = render(
+      createElement(AutoDismissSlider, { value: 5000, onValueChange: () => undefined }),
+    );
 
-    expect(minusButton()?.getAttribute('aria-label')).toBe('减少 0.5 秒');
-    expect(plusButton()?.getAttribute('aria-label')).toBe('增加 0.5 秒');
+    const thumb = container.querySelector('[role="slider"]');
+    expect(thumb?.getAttribute('aria-valuemin')).toBe(String(MIN_AUTO_DISMISS_MS));
+    expect(thumb?.getAttribute('aria-valuemax')).toBe(String(MAX_AUTO_DISMISS_MS));
+    expect(thumb?.getAttribute('aria-valuenow')).toBe('5000');
   });
 
-  it('用例 3：当前值 3000ms 时「−」为 disabled', async () => {
-    await render({ value: 3000 });
+  it('MUST NOT 需要额外的保存动作 —— 调整回调即刻触发', () => {
+    const onValueChange = vi.fn();
+    const { container } = render(createElement(AutoDismissSlider, { value: 5000, onValueChange }));
 
-    expect(minusButton()?.disabled).toBe(true);
-    expect(plusButton()?.disabled).toBe(false);
-  });
+    const thumb = container.querySelector('[role="slider"]');
+    expect(thumb).not.toBeNull();
 
-  it('用例 4：当前值 10000ms 时「+」为 disabled', async () => {
-    await render({ value: 10000 });
+    // Radix Slider 的键盘交互：方向键调整
+    thumb?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 
-    expect(plusButton()?.disabled).toBe(true);
-    expect(minusButton()?.disabled).toBe(false);
-  });
-
-  it('用例 5：当前值 5000ms 时两个按钮均可用', async () => {
-    await render({ value: 5000 });
-
-    expect(minusButton()?.disabled).toBe(false);
-    expect(plusButton()?.disabled).toBe(false);
-  });
-
-  it('用例 6：点击「+」的写入值为 5500', async () => {
-    const onChange = vi.fn();
-    await render({ value: 5000, onChange });
-
-    await click(plusButton());
-
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(5500);
-  });
-
-  it('用例 7：点击「−」的写入值为 4500', async () => {
-    const onChange = vi.fn();
-    await render({ value: 5000, onChange });
-
-    await click(minusButton());
-
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(4500);
-  });
-
-  it('用例 8：数值呈现为「5 秒」「5.5 秒」（整数秒不带小数）', async () => {
-    await render({ value: 5000 });
-    expect(container.querySelector('.tl-stepper-value')?.textContent).toBe('5 秒');
-
-    await render({ value: 5500 });
-    expect(container.querySelector('.tl-stepper-value')?.textContent).toBe('5.5 秒');
-
-    await render({ value: 3000 });
-    expect(container.querySelector('.tl-stepper-value')?.textContent).toBe('3 秒');
-
-    await render({ value: 10000 });
-    expect(container.querySelector('.tl-stepper-value')?.textContent).toBe('10 秒');
-  });
-
-  it('边界值不产生越界写入：3000ms 时点「−」不写入，10000ms 时点「+」不写入', async () => {
-    const onChange = vi.fn();
-    await render({ value: 3000, onChange });
-    await click(minusButton());
-    expect(onChange).not.toHaveBeenCalled();
-
-    await render({ value: 10000, onChange });
-    await click(plusButton());
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it('MUST NOT 存在数字输入框（会引入「失焦丢值」）', async () => {
-    await render();
-
-    expect(container.querySelector('input')).toBeNull();
+    expect(onValueChange).toHaveBeenCalled();
   });
 });
