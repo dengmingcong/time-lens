@@ -246,7 +246,8 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - 站点开关：关停后页面内浮层立即消失、拒绝清单写入本地镜像与 `disabledSite:<origin>` 同步键；重新启用后**同一页面**恢复工作（修复了两个只在真实浏览器里暴露的缺陷，research.md D13-n / D13-o）。
   - 页面内浮层为完整格式 `(UTC+08:00) Asia/Shanghai - Beijing, Shanghai`；浅色 / 深色令牌均已截图核对。
   - ⚠️ **跨设备同步**（同一浏览器账号的两台设备）无法在本环境验证，保留为人工验收项。
-- [ ] T088 验证 `quickstart.md` §2.1 的权限提示与 §6 的剪贴板：复制 MUST 在**未声明 `clipboardWrite`** 的前提下可用（依赖 Chrome 的历史兼容行为，契约约束 62）；若失败 MUST 停下并按章程原则九单独确认是否加权限
+- [X] T088 验证 `quickstart.md` §2.1 的权限提示与 §6 的剪贴板：复制 MUST 在**未声明 `clipboardWrite`** 的前提下可用（依赖 Chrome 的历史兼容行为，契约约束 62）；若失败 MUST 停下并按章程原则九单独确认是否加权限
+  - 扩展页内点击复制按钮，`navigator.clipboard.writeText` 在**未声明 `clipboardWrite`** 的前提下成功写入行文本。
 - [ ] T089 更新 `.specify/feature.json` 指向本特性目录（如尚未指向）；确认 `specs/004-plasmo-ui-rebuild/` 下的 `plan.md` / `research.md` / `data-model.md` / `quickstart.md` / `contracts/` 与实现一致，任何实现期的偏离 MUST 回写进 `research.md` 的决策条目
 
 **Checkpoint**: 全部 5 条用户故事 + 跨故事收尾完成，扩展可发布
