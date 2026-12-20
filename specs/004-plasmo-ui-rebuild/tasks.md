@@ -137,7 +137,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 
 ### Implementation for User Story 2
 
-- [ ] T046 [US2] 扩展 `src/lib/format-parser.ts`：新增 **ISO 兜底解析**导出 —— 用 `Date.parse` + **严格校验**，MUST NOT 使用 `Date.parse` 的宽松回退（data-model.md §6 规则 12）；FR-033 要求「当前格式优先、ISO 兜底」的组合逻辑 MUST 落在同一处
+- [X] T046 [US2] 扩展 `src/lib/format-parser.ts`：新增 **ISO 兜底解析**导出 —— 用 `Date.parse` + **严格校验**，MUST NOT 使用 `Date.parse` 的宽松回退（data-model.md §6 规则 12）；FR-033 要求「当前格式优先、ISO 兜底」的组合逻辑 MUST 落在同一处
 - [ ] T047 [US2] 扩展 `src/components/ConverterInput.tsx` 支持右方向：预填当前 **UTC** 时刻的 **ISO** 表示（FR-032）；用户粘贴后按 T045 的顺序解析；点击刷新时 MUST 保持用户所采用的那种格式（ISO 保持 ISO，自定义格式保持自定义格式，FR-033）；右方向 MUST **不展示、复制或以任何形式呈现 Unix 时间戳**（FR-035）
 - [ ] T048 [US2] 更新 `src/components/TimezoneRow.tsx`：时间字符串 MUST 按**用户当前所选的格式**渲染（FR-050）；右方向与左方向的渲染结果 MUST 完全一致（US2 验收场景 8）
 - [ ] T049 [US2] 更新 `src/popup.tsx`：模式切换时按 T041 的规则重填对应方向的输入；MUST NOT 在切换时把一个方向的内容带入另一个方向
