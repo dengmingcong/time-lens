@@ -93,7 +93,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 ### 2D 基础测试
 
 - [X] T035 [P] 创建 `tests/unit/format-parser.test.ts`：覆盖记号引擎的格式化（各记号）、解析（各记号）、未知记号明确报错、非法时区回退 `UTC`、AM/PM 手算结果（无 `U+202F`）、无时区信息按本地时区解析；MUST NOT 依赖进程 TZ（所有断言显式传 `timeZone`）
-- [ ] T036 [P] 创建 `tests/unit/timestamp-shape.test.ts`：覆盖形态识别（10 位 / 13 位 / 10 位+三位小数 / 非法）与「按形态格式化当前时刻」；MUST 保留 `tests/unit/timestamp.test.ts` 与 `timestamp-range.test.ts` **一字不改**且全部通过
+- [X] T036 [P] 创建 `tests/unit/timestamp-shape.test.ts`：覆盖形态识别（10 位 / 13 位 / 10 位+三位小数 / 非法）与「按形态格式化当前时刻」；MUST 保留 `tests/unit/timestamp.test.ts` 与 `timestamp-range.test.ts` **一字不改**且全部通过
 
 **Checkpoint**: 纯逻辑层、存储层、Plasmo 入口、内容脚本全部就位且可单测 —— 用户故事实现可以开始
 
