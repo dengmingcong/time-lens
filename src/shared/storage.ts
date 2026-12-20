@@ -1,30 +1,36 @@
 /**
- * 配置存储层 —— **唯一写入点**（契约：contracts/storage.md）。
+ * 配置存储层 —— **唯一写入点**（契约：contracts/storage-sync.md）。
  *
- * - 介质：`chrome.storage.local`（仅本地，不使用 `sync`，不支持跨设备同步）。
+ * - 介质：`chrome.storage.local`（全部用户配置）+ `chrome.storage.sync`
+ *   （**仅**「被关闭站点清单」）。
  * - 读取：**永不抛异常**，数据非法时回退默认值；套用字段级校验。
- * - 写入：整体覆盖单个键；写入失败抛错，由调用方（UI 层）转成中文提示。
+ * - 写入：整体覆盖单个键；写入失败抛错，由调用方（UI 层）转成英文内联提示。
  * - 隐私：本文件 MUST NOT 包含任何网络请求代码；MUST NOT 存储页面内容、
- *   URL 路径或选中文本（`enabledSites` 仅存 origin）。
+ *   URL 路径或选中文本（拒绝清单仅存 origin）。
+ * - 迁移：v0.3.0 → v0.4.0 的单向迁移，**幂等**，失败 MUST NOT 阻塞启动
+ *   （data-model.md §1.3 / 契约 §7）。
  */
 
 import {
   AUTO_DISMISS_STEP_MS,
   DEFAULT_AUTO_DISMISS_MS,
-  DEFAULT_DATE_TIME_FORMAT,
+  LEGACY_FORMAT_MIGRATION,
+  LEGACY_STORAGE_KEY_ENABLED_SITES,
+  LEGACY_STORAGE_KEY_FORMAT,
   MAX_AUTO_DISMISS_MS,
   MAX_SEARCH_HISTORY,
   MAX_TIMEZONES,
   MIN_AUTO_DISMISS_MS,
   STORAGE_KEY_AUTO_DISMISS,
-  STORAGE_KEY_ENABLED_SITES,
-  STORAGE_KEY_FORMAT,
+  STORAGE_KEY_DATE_TIME_FORMATS,
   STORAGE_KEY_SEARCH_HISTORY,
   STORAGE_KEY_TIMEZONES,
 } from './constants';
-import { isDateTimeFormatId } from '../lib/format-catalog';
 import { getTimezoneDisplayName, isValidTimezoneId } from '../lib/timezone';
-import type { DateTimeFormatId, EnabledSite, SearchHistoryEntry, TimezoneConfig } from './types';
+import type { DateTimeFormatItem, SearchHistoryEntry, TimezoneConfig } from './types';
+
+/** 存储区域。 */
+export type StorageArea = 'local' | 'sync';
 
 /** origin 形态：`scheme://host[:port]`，不含路径、查询串与片段。 */
 const ORIGIN_PATTERN = /^[a-z][a-z0-9+.-]*:\/\/[^/?#\s]+$/i;
@@ -39,16 +45,106 @@ export function isValidOrigin(origin: unknown): origin is string {
 }
 
 /* ------------------------------------------------------------------ *
- * 读取底层
+ * 区域感知的底层读写
  * ------------------------------------------------------------------ */
 
-async function readRaw(key: string): Promise<unknown> {
+function getArea(area: StorageArea): chrome.storage.StorageArea {
+  return area === 'sync' ? chrome.storage.sync : chrome.storage.local;
+}
+
+/** 读取底层（**不**触发迁移，供迁移自身使用）。 */
+async function readRawArea(area: StorageArea, key: string): Promise<unknown> {
   try {
-    const result = await chrome.storage.local.get([key]);
+    const result = await getArea(area).get([key]);
     return result?.[key];
   } catch (error) {
-    console.warn(`[TimeLens] 读取存储项 ${key} 失败，已回退默认值`, error);
+    console.warn(`[TimeLens] Failed to read storage key ${key}, falling back to default`, error);
     return undefined;
+  }
+}
+
+/**
+ * 读取某个区域的一个键。
+ *
+ * **永不抛异常** —— 读不到或数据非法时返回 `undefined`，由调用方回退默认值
+ * （契约 §4.1 规则 15）。
+ */
+export async function readArea(area: StorageArea, key: string): Promise<unknown> {
+  await ensureMigrations();
+  return readRawArea(area, key);
+}
+
+/**
+ * 读取某个区域的**全部**键值。
+ *
+ * **永不抛异常** —— 读不到时返回空对象。
+ * 用于「每站点一个键」的同步存储（拒绝清单）。
+ */
+export async function readAreaAll(area: StorageArea): Promise<Record<string, unknown>> {
+  try {
+    const result = await getArea(area).get(null);
+    return result ?? {};
+  } catch (error) {
+    console.warn(`[TimeLens] Failed to read the ${area} storage area`, error);
+    return {};
+  }
+}
+
+/**
+ * 覆盖写入某个区域的一个键。
+ *
+ * 写入失败 MUST **抛错**，由 UI 层转成英文内联提示（契约 §4.1 规则 16）。
+ */
+export async function writeArea(area: StorageArea, key: string, value: unknown): Promise<void> {
+  await getArea(area).set({ [key]: value });
+}
+
+/** 删除某个区域的一个键（写入失败抛错）。 */
+export async function removeArea(area: StorageArea, key: string): Promise<void> {
+  await getArea(area).remove([key]);
+}
+
+/* ------------------------------------------------------------------ *
+ * 迁移（v0.3.0 → v0.4.0）
+ * ------------------------------------------------------------------ */
+
+let migrationPromise: Promise<void> | null = null;
+
+/**
+ * 执行一次性迁移；**幂等**，且失败 MUST NOT 阻塞扩展启动。
+ */
+export function ensureMigrations(): Promise<void> {
+  if (!migrationPromise) {
+    migrationPromise = runMigrations().catch((error: unknown) => {
+      console.warn('[TimeLens] Data migration failed, falling back to defaults', error);
+    });
+  }
+  return migrationPromise;
+}
+
+async function runMigrations(): Promise<void> {
+  // ① `settings.dateTimeFormat`（预设 ID）→ `settings.dateTimeFormats`（唯一一项）
+  const legacyFormat = await readRawArea('local', LEGACY_STORAGE_KEY_FORMAT);
+  if (legacyFormat !== undefined) {
+    const mapped =
+      typeof legacyFormat === 'string' ? LEGACY_FORMAT_MIGRATION[legacyFormat] : undefined;
+    const existing = await readRawArea('local', STORAGE_KEY_DATE_TIME_FORMATS);
+    if (!Array.isArray(existing) || existing.length === 0) {
+      const item: DateTimeFormatItem = {
+        id: `builtin-${typeof legacyFormat === 'string' ? legacyFormat : 'iso'}`,
+        name: mapped?.name ?? 'ISO 8601',
+        pattern: mapped?.pattern ?? 'YYYY-MM-DD HH:mm:ss',
+        order: 0,
+      };
+      await writeArea('local', STORAGE_KEY_DATE_TIME_FORMATS, [item]);
+    }
+    await removeArea('local', LEGACY_STORAGE_KEY_FORMAT);
+  }
+
+  // ② `enabledSites`（允许清单）—— 语义已反转为拒绝清单，**不做值迁移**，直接删除
+  const legacyEnabledSites = await readRawArea('local', LEGACY_STORAGE_KEY_ENABLED_SITES);
+  if (legacyEnabledSites !== undefined) {
+    await removeArea('local', LEGACY_STORAGE_KEY_ENABLED_SITES);
   }
 }
 
@@ -86,13 +182,8 @@ function normalizeTimezones(value: unknown): TimezoneConfig[] {
   return result.slice(0, MAX_TIMEZONES);
 }
 
-/** 规范化格式预设 ID：未知值回退 `iso`。 */
-function normalizeDateTimeFormat(value: unknown): DateTimeFormatId {
-  return isDateTimeFormatId(value) ? value : DEFAULT_DATE_TIME_FORMAT;
-}
-
 /**
- * 规范化自动消失时长：非数字回退默认；越界夹取到 `[3000, 10000]`；
+ * 规范化自动消失时长：非数字回退默认；越界夹取到 `[3000, 30000]`；
  * 非 500 的整数倍向下取整到 500 的整数倍（且不低于 3000）。
  */
 function normalizeAutoDismissMs(value: unknown): number {
@@ -109,8 +200,6 @@ function normalizeAutoDismissMs(value: unknown): number {
  *
  * 向后兼容的关键（FR-026）：v0.1.0 写入的条目**没有**该字段。缺失 MUST 视为 1
  * —— MUST NOT 因此丢弃条目，否则升级后用户的历史会被清空。
- *
- * 非法值（非数字 / 非有限 / < 1）夹取到 1；小数向下取整（次数应是整数）。
  */
 function normalizeUseCount(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 1) {
@@ -122,8 +211,6 @@ function normalizeUseCount(value: unknown): number {
 /**
  * 规范化搜索历史：丢弃非法条目、同 ID 合并、按 `useCount` 降序 → `searchedAt`
  * 降序 → 原序排序、截断到 10 条。
- *
- * 契约：contracts/search-history-sorting.md §2。
  */
 function normalizeSearchHistory(value: unknown): SearchHistoryEntry[] {
   if (!Array.isArray(value)) {
@@ -131,7 +218,7 @@ function normalizeSearchHistory(value: unknown): SearchHistoryEntry[] {
   }
 
   // 每条记录附带其**首次出现**的下标，作为排序的最终 tiebreaker ——
-  // MUST NOT 依赖 `Array.prototype.sort` 的稳定性作为契约（§2.1）。
+  // MUST NOT 依赖 `Array.prototype.sort` 的稳定性作为契约。
   const byTimezoneId = new Map<string, { entry: SearchHistoryEntry; index: number }>();
 
   for (const [index, item] of value.entries()) {
@@ -178,69 +265,31 @@ function normalizeSearchHistory(value: unknown): SearchHistoryEntry[] {
     .map((record) => record.entry);
 }
 
-/** 规范化已启用站点：丢弃非法 origin、去重。 */
-function normalizeEnabledSites(value: unknown): EnabledSite[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  const seen = new Set<string>();
-  const result: EnabledSite[] = [];
-
-  for (const item of value) {
-    if (!isRecord(item)) {
-      continue;
-    }
-    const origin = item.origin;
-    if (!isValidOrigin(origin) || seen.has(origin)) {
-      continue;
-    }
-    seen.add(origin);
-    const enabledAt =
-      typeof item.enabledAt === 'number' && Number.isFinite(item.enabledAt) ? item.enabledAt : 0;
-    result.push({ origin, enabledAt });
-  }
-
-  return result;
-}
-
 /* ------------------------------------------------------------------ *
  * 公开 API：读取（永不抛异常）
  * ------------------------------------------------------------------ */
 
 /** 读取用户配置的时区列表（≤ 3 项，`order` 已压紧为 `0..n-1`）。 */
 export async function getTimezones(): Promise<TimezoneConfig[]> {
-  const raw = await readRaw(STORAGE_KEY_TIMEZONES);
+  const raw = await readArea('local', STORAGE_KEY_TIMEZONES);
   if (raw === undefined) {
     return [];
   }
   if (!Array.isArray(raw)) {
-    console.warn('[TimeLens] settings.timezones 数据结构非法，已回退默认值');
+    console.warn('[TimeLens] settings.timezones has an invalid shape, falling back to default');
     return [];
   }
   return normalizeTimezones(raw);
 }
 
-/** 读取日期时间格式预设 ID（未知值回退 `iso`）。 */
-export async function getDateTimeFormat(): Promise<DateTimeFormatId> {
-  const raw = await readRaw(STORAGE_KEY_FORMAT);
-  if (raw === undefined) {
-    return DEFAULT_DATE_TIME_FORMAT;
-  }
-  if (!isDateTimeFormatId(raw)) {
-    console.warn('[TimeLens] settings.dateTimeFormat 取值未知，已回退为 iso');
-  }
-  return normalizeDateTimeFormat(raw);
-}
-
-/** 读取弹窗自动消失时长（毫秒，已夹取到 `[3000, 10000]` 并对齐 500ms 步长）。 */
+/** 读取弹窗自动消失时长（毫秒，已夹取到 `[3000, 30000]` 并对齐 500ms 步长）。 */
 export async function getAutoDismissMs(): Promise<number> {
-  const raw = await readRaw(STORAGE_KEY_AUTO_DISMISS);
+  const raw = await readArea('local', STORAGE_KEY_AUTO_DISMISS);
   if (raw === undefined) {
     return DEFAULT_AUTO_DISMISS_MS;
   }
   if (typeof raw !== 'number' || !Number.isFinite(raw)) {
-    console.warn('[TimeLens] settings.autoDismissMs 数据结构非法，已回退默认值');
+    console.warn('[TimeLens] settings.autoDismissMs has an invalid shape, falling back to default');
     return DEFAULT_AUTO_DISMISS_MS;
   }
   return normalizeAutoDismissMs(raw);
@@ -248,28 +297,15 @@ export async function getAutoDismissMs(): Promise<number> {
 
 /** 读取搜索历史（≤ 10 条，按 `useCount` 降序 → `searchedAt` 降序）。 */
 export async function getSearchHistory(): Promise<SearchHistoryEntry[]> {
-  const raw = await readRaw(STORAGE_KEY_SEARCH_HISTORY);
+  const raw = await readArea('local', STORAGE_KEY_SEARCH_HISTORY);
   if (raw === undefined) {
     return [];
   }
   if (!Array.isArray(raw)) {
-    console.warn('[TimeLens] settings.searchHistory 数据结构非法，已回退默认值');
+    console.warn('[TimeLens] settings.searchHistory has an invalid shape, falling back to default');
     return [];
   }
   return normalizeSearchHistory(raw);
-}
-
-/** 读取已启用的站点列表。 */
-export async function getEnabledSites(): Promise<EnabledSite[]> {
-  const raw = await readRaw(STORAGE_KEY_ENABLED_SITES);
-  if (raw === undefined) {
-    return [];
-  }
-  if (!Array.isArray(raw)) {
-    console.warn('[TimeLens] enabledSites 数据结构非法，已回退默认值');
-    return [];
-  }
-  return normalizeEnabledSites(raw);
 }
 
 /* ------------------------------------------------------------------ *
@@ -279,39 +315,28 @@ export async function getEnabledSites(): Promise<EnabledSite[]> {
 /** 覆盖写入时区列表（写入前先套用与读取相同的字段级规范化）。 */
 export async function setTimezones(value: TimezoneConfig[]): Promise<void> {
   if (!Array.isArray(value)) {
-    throw new Error('时区配置必须是数组');
+    throw new Error('Timezone configuration must be an array');
   }
-  await chrome.storage.local.set({ [STORAGE_KEY_TIMEZONES]: normalizeTimezones(value) });
-}
-
-/** 覆盖写入日期时间格式预设 ID。 */
-export async function setDateTimeFormat(value: DateTimeFormatId): Promise<void> {
-  if (!isDateTimeFormatId(value)) {
-    throw new Error('无效的日期时间格式');
-  }
-  await chrome.storage.local.set({ [STORAGE_KEY_FORMAT]: value });
+  await writeArea('local', STORAGE_KEY_TIMEZONES, normalizeTimezones(value));
 }
 
 /** 覆盖写入弹窗自动消失时长（越界值夹取并对齐步长后写入）。 */
 export async function setAutoDismissMs(value: number): Promise<void> {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error('自动消失时长必须是数字');
+    throw new Error('Auto-dismiss duration must be a number');
   }
-  await chrome.storage.local.set({
-    [STORAGE_KEY_AUTO_DISMISS]: normalizeAutoDismissMs(value),
-  });
+  await writeArea('local', STORAGE_KEY_AUTO_DISMISS, normalizeAutoDismissMs(value));
 }
 
 /**
  * 写入一条搜索历史：移除同 `timezoneId` 的旧条目 → 新条目置于数组头部 →
  * 长度 > 10 截断尾部 → 写回（保证 10 条上限不被同一时区占满）。
  *
- * 新条目继承同 ID 旧条目的 `useCount` 并 +1（无旧条目则从 1 起）——
- * 这是「使用次数」累计的**唯一**来源（contracts/search-history-sorting.md §3）。
+ * 新条目继承同 ID 旧条目的 `useCount` 并 +1（无旧条目则从 1 起）。
  */
 export async function addSearchHistory(timezoneId: string): Promise<void> {
   if (!isValidTimezoneId(timezoneId)) {
-    throw new Error('无效的时区');
+    throw new Error('Invalid timezone');
   }
   const current = await getSearchHistory();
   const previous = current.find((entry) => entry.timezoneId === timezoneId);
@@ -319,38 +344,12 @@ export async function addSearchHistory(timezoneId: string): Promise<void> {
     { timezoneId, searchedAt: Date.now(), useCount: (previous?.useCount ?? 0) + 1 },
     ...current.filter((entry) => entry.timezoneId !== timezoneId),
   ];
-  await chrome.storage.local.set({
-    [STORAGE_KEY_SEARCH_HISTORY]: next.slice(0, MAX_SEARCH_HISTORY),
-  });
+  await writeArea('local', STORAGE_KEY_SEARCH_HISTORY, next.slice(0, MAX_SEARCH_HISTORY));
 }
 
 /** 清空搜索历史。 */
 export async function clearSearchHistory(): Promise<void> {
-  await chrome.storage.local.set({ [STORAGE_KEY_SEARCH_HISTORY]: [] });
-}
-
-/** 记录一个已启用站点（同一 origin 重复调用为幂等）。 */
-export async function addEnabledSite(origin: string): Promise<void> {
-  if (!isValidOrigin(origin)) {
-    throw new Error('无效的站点地址');
-  }
-  const current = await getEnabledSites();
-  if (current.some((site) => site.origin === origin)) {
-    return;
-  }
-  await chrome.storage.local.set({
-    [STORAGE_KEY_ENABLED_SITES]: [...current, { origin, enabledAt: Date.now() }],
-  });
-}
-
-/** 移除一个已启用站点（不存在时为幂等空操作）。 */
-export async function removeEnabledSite(origin: string): Promise<void> {
-  const current = await getEnabledSites();
-  const next = current.filter((site) => site.origin !== origin);
-  if (next.length === current.length) {
-    return;
-  }
-  await chrome.storage.local.set({ [STORAGE_KEY_ENABLED_SITES]: next });
+  await writeArea('local', STORAGE_KEY_SEARCH_HISTORY, []);
 }
 
 /* ------------------------------------------------------------------ *
@@ -358,21 +357,22 @@ export async function removeEnabledSite(origin: string): Promise<void> {
  * ------------------------------------------------------------------ */
 
 /**
- * 订阅 `chrome.storage.local` 的变更；返回 `unsubscribe` 函数供调用方释放。
+ * 订阅存储变更；返回 `unsubscribe` 函数供调用方释放。
  *
- * 变更监听仅用于**已打开弹窗**的即时刷新；新弹窗一律读取最新值。
+ * ⚠️ MUST 同时监听 `local` 与 `sync` 两个区域（契约 §3.3 约束 13）——
+ * 否则另一台设备的关停记录不会实时反映到当前设备。
  */
 export function onStorageChanged(
-  handler: (changes: Record<string, chrome.storage.StorageChange>) => void,
+  handler: (
+    changes: Record<string, chrome.storage.StorageChange>,
+    areaName: chrome.storage.AreaName,
+  ) => void,
 ): () => void {
   const listener = (
     changes: { [key: string]: chrome.storage.StorageChange },
     areaName: string,
   ): void => {
-    if (areaName !== 'local') {
-      return;
-    }
-    handler(changes);
+    handler(changes, areaName as chrome.storage.AreaName);
   };
 
   chrome.storage.onChanged.addListener(listener);
