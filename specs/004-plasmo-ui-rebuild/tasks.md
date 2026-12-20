@@ -88,7 +88,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T031 把 `src/content/**` 的其余 7 个模块（`detector.ts` / `popup-host.ts` / `popup-render.ts` / `popup-content.ts` / `popup-drag.ts` / `popup-actions.ts` / `auto-dismiss.ts`）迁到 `src/content/**`（位置不变，逻辑逐字保留）；`src/content/index.ts` 删除（已并入 T030）
 - [X] T032 把 `src/content/content.css` 的注入方式从 Vite 的 `import cssText from './content.css?inline'` 改为 Plasmo 的 `data-text:` 导入（`import cssText from "data-text:./content.css"`）；MUST 保留**闭合 shadow root**（`mode: 'closed'`）+ 宿主的 `all: initial` 隔离（`setProperty` 逐条设 `position:fixed` / `z-index:2147483647` 等 10 条 `!important`）；MUST NOT 引入 Tailwind / shadcn / Radix（内容脚本零 UI 库，契约约束 67）
 - [X] T033 把 `src/batch/**` 迁为 `src/tabs/batch.tsx`（Plasmo 标签页约定）：保留 `App.tsx` 的会话状态**只在 React 内存**（MUST NOT 进 `chrome.storage` / `localStorage`）与「切换标签页不丢失粘贴内容」的行为；删除 `src/batch/index.html` / `main.tsx` / `App.tsx` / `batch.css` / `components/`（视觉重做见 Polish 阶段）
-- [ ] T034 更新 `src/shared/batch-page.ts`：`BATCH_PAGE_PATH` 改为 `'tabs/batch.html'`；`openBatchPage()` MUST 用 `chrome.tabs.create({ url, active: false })`（`active: true` 会激活新标签页 → 弹窗销毁 → JS 上下文销毁 → 回调永不触发，契约约束 59）
+- [X] T034 更新 `src/shared/batch-page.ts`：`BATCH_PAGE_PATH` 改为 `'tabs/batch.html'`；`openBatchPage()` MUST 用 `chrome.tabs.create({ url, active: false })`（`active: true` 会激活新标签页 → 弹窗销毁 → JS 上下文销毁 → 回调永不触发，契约约束 59）
 
 ### 2D 基础测试
 
