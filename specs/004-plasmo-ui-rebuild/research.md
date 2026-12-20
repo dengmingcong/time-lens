@@ -708,8 +708,389 @@ import * as SwitchPrimitive from "radix-ui/switch"     → 259.24 kB / 84.03 kB 
 | 结论 | 来源 | 状态 |
 |------|------|------|
 | `chrome.storage.sync` 单项上限 8,192 B / 总计 102,400 B / 最多 512 项 / 每分钟 120 写 / 每小时 1,800 写 | Chrome `storage.json` + `chrome.storage` API 参考 | ✅ 已写入 `contracts/storage-sync.md` §5 |
-| 冲突是 **per-key 的 last-writer-wins，不做合并、不触发冲突事件** | Chrome 文档 + MDN + Chromium 存储 API 作者 | ✅ 同上 |
+| 冲突是 **per-key 独立**；同一 key 冲突时**服务器的值无条件获胜**（含删除），不做合并、不触发冲突事件 | Chromium `syncable_service_based_bridge.cc` 的 `ResolveConflict` → `kUseRemote` | ✅ 同上；**「最后」由服务器提交顺序决定，不是设备时钟**（D12-c） |
 | 「最后」由**同步服务接受的顺序**决定，非墙钟时间 | 同上 | ✅ 同上 |
-| 同步是**尽力而为**：跨设备收敛**不保证即时** | 同上 | ✅ 契约要求用 `chrome.storage.onChanged` 感知，不假定即时收敛 |
+| 同步是**尽力而为**：跨设备收敛**不保证即时** | 同上 | ✅ 契约要求用 `chrome.storage.onChanged` 感知，不假定即时收敛。源码未给任何延迟 SLA，实测预期「秒级到数分钟」，**不具契约性**（D12） |
 | `storage` 权限**已覆盖** `chrome.storage.sync` | Chrome 权限文档 | ✅ 不新增权限 |
 | 全站访问警告文案 | Chrome 权限文档 | ⚠️ **待最终核对**（发布前复核） |
+
+## D12. 源码级复核：被推翻的三条前提
+
+> 上一轮检索在 `developer.chrome.com` 不可达时改用 Chromium `main` 源码镜像
+> （`chromium/chromium`）+ 官方文档仓库存档 + MDN。本节是源码级结论。
+
+### D12-a ⚠️ `content_scripts.matches` **本身就足以**自动注入 —— `host_permissions` 不是必需的
+
+Chromium 把两类主机访问分开存放：
+
+| 清单字段 | 内部集合 | 源码 |
+|----------|---------|------|
+| `host_permissions` | **explicit hosts** | `manifest_handlers/permissions_parser.cc` → `SetExplicitHosts` |
+| `content_scripts.matches` | **scriptable hosts** | `manifest_handlers/content_scripts_handler.cc` → `SetScriptableHosts` |
+
+```cpp
+// extensions/common/permissions/permission_set.cc
+void PermissionSet::InitEffectiveHosts() {
+  effective_hosts_ = URLPatternSet::CreateUnion(explicit_hosts(), scriptable_hosts());
+}
+```
+
+判定某页能否跑内容脚本用的是 **scriptable_hosts**：
+
+```cpp
+// extensions/common/permissions/permissions_data.cc
+PermissionsData::PageAccess PermissionsData::GetContentScriptAccess(...) const {
+  return CanRunOnPage(document_url,
+      active_permissions_unsafe_->scriptable_hosts(), ...);   // ← 内容脚本
+}
+PermissionsData::PageAccess PermissionsData::GetPageAccess(...) const {
+  return CanRunOnPage(document_url,
+      active_permissions_unsafe_->explicit_hosts(), ...);     // ← host_permissions
+}
+```
+
+> **结论**：只声明 `content_scripts.matches: ["http://*/*","https://*/*"]`、**不声明
+> `host_permissions`**，内容脚本照样在所有 http/https 页面自动注入。失去的只有
+> 「以编程方式操作这些站点」的能力（`chrome.scripting` / `chrome.tabs` 的 URL /
+> `webRequest` / 跨域 `fetch`）—— 而本扩展**不需要**这些。
+>
+> 弹窗读 `tab.url` 则需要 `activeTab`（点图标即授予，且官方权限表明确写着
+> `activeTab` *"does **not** display a permission warning"*）。
+>
+> **净效果：安装警告文案一字不变，但权限面严格变小。**
+
+### D12-b ⚠️ 安装警告对两种声明**完全相同**
+
+```cpp
+// extensions/common/permissions/permission_set.cc
+void PermissionSet::InitShouldWarnAllHostsForHostPermissions() const {
+  if (effective_hosts().MatchesAllURLs()) { … kWarnAllHosts; return; }
+}
+```
+
+`effective_hosts()` = explicit ∪ scriptable → **声明式内容脚本的 all-urls 匹配同样命中
+`kWarnAllHosts`**。警告字符串来自 Chromium 资源文件：
+
+```xml
+<!-- chrome/app/generated_resources.grd -->
+<message name="IDS_EXTENSION_PROMPT_WARNING_ALL_HOSTS">
+  Read and change all your data on all websites
+</message>
+```
+
+官方文档表：
+
+> | `"http://*/*"`, `"https://*/*"`, `"*://*/*"`, `"<all_urls>"` | Grants access to all hosts. | **Read and change all your data on all websites** |
+
+> **结论**：三种写法在警告上**完全等价**；声明 `content_scripts.matches` 与声明
+> `host_permissions` 的警告文案**一字不差**。
+> **不存在「只声明内容脚本就能得到更温和警告」的可能**（D9 得到源码级确认）。
+
+### D12-c ⚠️ 冲突解决是「**服务器版本无条件获胜**」，不是对称的 last-writer-wins
+
+```cpp
+// components/sync/model/syncable_service_based_bridge.cc
+ConflictResolution SyncableServiceBasedBridge::ResolveConflict(
+    const std::string& storage_key, const EntityData& remote_data) const {
+  if (!remote_data.is_deleted()) {
+    return ConflictResolution::kUseRemote;          // ← 服务器版本直接采纳
+  }
+  if (type_ == EXTENSIONS || type_ == APPS) {
+    return ConflictResolution::kUseRemote;          // ← 服务器说是删除，也采纳删除
+  }
+  return ConflictResolution::kUseLocal;
+}
+```
+
+同步实体粒度 = **每个 key 一个实体**（client tag = `extension_id + "/" + key`，
+见 `settings_sync_util.cc`）。
+
+> **准确表述**：**按 key 独立**；同一 key 冲突时**服务器的值无条件获胜**（含删除）；
+> 「最后」由**服务器的提交顺序**决定，**不是设备时钟**（时钟偏移不参与决策）。
+> **不同 key 之间不会互相覆盖** —— 这正是采用 per-origin 键的决定性理由。
+
+### D12-d ⚠️ `storage.sync` **不是持久存储** —— 登出会被清空
+
+```cpp
+// components/sync/service/sync_service_impl.cc
+if (!IsSignedIn()) { result.Put(DISABLE_REASON_NOT_SIGNED_IN); }
+if (sync_disabled_by_admin_) { result.Put(DISABLE_REASON_ENTERPRISE_POLICY); }
+```
+
+未登录 / 被策略禁用时：**扩展侧完全观察不到任何错误** —— `set()` 正常 resolve、
+`get()` 返回本地值、`onChanged` 照常本地触发、配额照常生效，只是**永不同步**。
+而且**登出账号时 Chrome 会把该账号的扩展同步数据从设备上移除**。
+
+> **结论**：本地镜像**不是「可选的双写」，而是必需的正确性保障**。
+> 契约 §3 的「本地镜像先写 + sync 尽力而为」是对的，但理由要写准：
+> **不是为了离线，是为了 sync 可能被清空/禁用而不报错**。
+
+### D12-e ⚠️ 写频率配额**并未被强制执行**；真正的硬顶是 **512 个键**
+
+```cpp
+// chrome/browser/extensions/api/storage/sync_value_store_cache.cc
+value_store::QuotaEnforcer::Limits GetSyncQuotaLimits() {
+  value_store::QuotaEnforcer::Limits limits = {
+      static_cast<size_t>(api::storage::sync::QUOTA_BYTES),
+      static_cast<size_t>(api::storage::sync::QUOTA_BYTES_PER_ITEM),
+      static_cast<size_t>(api::storage::sync::MAX_ITEMS)};
+  return limits;
+}
+```
+
+`QuotaEnforcer::Limits` **只有三个字段**（字节总量 / 单项字节 / 项数）——
+`MAX_WRITE_OPERATIONS_PER_HOUR`（1800）与 `MAX_WRITE_OPERATIONS_PER_MINUTE`（120）
+在开源实现里**不再被强制**，属于**应当自我节流的保守预算**，不是会报错的硬限制。
+
+> **真实的硬顶是 `MAX_ITEMS = 512`** —— per-origin 键模式下，
+> **被关闭站点的数量上限是 512 个**（不是字节上限）。对个人向扩展绰绰有余，
+> 但契约 MUST 写准，不能说「实际不可能触顶」。
+
+### D12-f ⚠️ Chrome 应用商店是 `https:` 源，**必须显式排除**
+
+内容脚本的 `matches: ["https://*/*"]` **会匹配 Chrome 应用商店**（它就是一个 https 页面）。
+PDF 查看器是 `chrome-extension://` 页面 → 受限 scheme，天然不注入 ✓；
+`chrome://` 不是合法的主机权限 scheme → 天然不注入 ✓。
+
+> **必须加** `exclude_matches: ["*://*/*chromewebstore.google.com/*", "*://*/*chrome.google.com/webstore*"]`。
+
+### D12-g ⚠️ 商店审核：全站访问**会被显著加长审核并要求书面论证**
+
+官方文档明确写着：
+
+> `"<all_urls>"`: … **Because it affects all hosts, Chrome web store reviews for
+> extensions that use it may take longer.**
+
+预期要做的准备：
+
+| # | 要求 |
+|---|------|
+| 1 | 商店列表的权限区 MUST 给出**书面论证**：为什么不能用更窄的主机权限。通用理由会被驳回 |
+| 2 | 「单一用途」描述 MUST 与内容脚本的实际行为一致；内容脚本 MUST NOT 注入应用商店、MUST NOT 收集超出声明范围的数据 |
+| 3 | 数据安全 / 隐私披露 MUST 准确填写 |
+| 4 | 审核预期**多日**而非当日 |
+| 5 | **论证会更容易成立的写法**：内容脚本只读 `location.origin`，不做其它页面读取 |
+
+---
+
+## D13. 实现期偏离记录（v0.4.0 落地时回写）
+
+> 本节记录**实现期**与 plan / tasks / contracts 的实际偏离，以及踩到的上游坑。
+> 依据：tasks.md **T089**（「任何实现期的偏离 MUST 回写进 research.md 的决策条目」）。
+
+### D13-a ⚠️ `tsconfig.json` 的 `extends` 改为**仓库内自带**的 `tsconfig.base.json`
+
+| 项 | 内容 |
+|----|------|
+| 计划 | tasks.md **T004**：「`extends` 指向 `plasmo/templates/tsconfig.base`」 |
+| 实际 | `"extends": "./tsconfig.base.json"`（仓库根目录自带一份与 Plasmo 模板内容一致的副本） |
+| 原因 | **Parcel 2.9.3 的 Rust 解析器无法解析 tsconfig `extends` 里的包子路径** |
+
+现象与定位过程：
+
+```text
+🔴 ERROR | Failed to resolve '../../src/popup.tsx' from './.plasmo/static/popup.tsx'
+```
+
+- Plasmo 生成的静态入口 `.plasmo/static/popup.tsx` 用**带扩展名的相对路径**引入
+  `../../src/popup.tsx`；三条解析器（`@plasmohq/parcel-resolver` →
+  `@parcel/resolver-default` → `@plasmohq/parcel-resolver-post`）全部失败。
+- 根因在 `@parcel/node-resolver-core`（Rust 实现）读取 tsconfig 的 `extends`：
+  它只认**相对于 tsconfig 所在目录的文件路径**，认不了包子路径。
+  实测三种写法：
+
+  | `extends` 写法 | 结果 |
+  |----------------|------|
+  | `"plasmo/templates/tsconfig.base"` | ❌ 解析失败 → 全局 `Failed to resolve` |
+  | `"plasmo/templates/tsconfig.base.json"` | ❌ 同样失败（**带扩展名也不行**） |
+  | `"./tsconfig.base.json"`（仓库内文件） | ✅ 构建通过 |
+
+- TypeScript 自己解析 `extends` 时会补 `.json`，所以 `pnpm typecheck` 一直是绿的 ——
+  **只有 Parcel 的解析器会炸**。这类故障的特征是「类型检查全过但打包全挂」。
+
+**取舍**：在仓库根目录放一份 `tsconfig.base.json`（内容与
+`node_modules/plasmo/templates/tsconfig.base.json` 一致），`extends` 指向它。
+代价是 Plasmo 升级时这份副本可能与新模板脱节 —— 升级 Plasmo 后 MUST 重新对齐一次。
+
+### D13-b ⚠️ `@lezer/lr@1.4.14` 打断 Parcel 2.9.3 —— 用 **pnpm patch** 修复
+
+| 项 | 内容 |
+|----|------|
+| 现象 | `🔴 ERROR | Undefined dialect json specified`（构建在打清单阶段直接挂掉） |
+| 链路 | `@parcel/core@2.9.3` → `@mischnic/json-sourcemap@0.1.1` → `@lezer/lr@^1` → **1.4.14** |
+
+- `@lezer/lr@1.4.14` 的 `parseDialect()` 会对**未注册的方言名**抛错；
+  而 `@mischnic/json-sourcemap` 自己的解析器只注册了 `json5`，却传了 `dialect: "json"`。
+- **降级到 1.4.13 也不行** —— 解析器数据版本与运行时版本对不上：
+
+  ```text
+  🔴 ERROR | Parser version (13) doesn't match runtime version (14)
+  ```
+
+- 最终方案：**pnpm 补丁**（不改上游版本、不用 `overrides` 强行降级）：
+
+  ```text
+  patches/@mischnic__json-sourcemap@0.1.1.patch
+  ```
+
+  把 `dialect: dialect === "JSON5" ? "json5" : "json"` 改成
+  `dialect: dialect === "JSON5" ? "json5" : void 0`，并在 `package.json` 的
+  `pnpm.patchedDependencies` 注册。**本仓库的任何 Plasmo 构建都依赖这个补丁。**
+
+### D13-c `postcss.config.js` / `tailwind.config.js` 必须是 **ESM**
+
+`package.json` 有 `"type": "module"`，故这两个 `.js` 文件 MUST 用 `export default`，
+不能用 `module.exports`。文件名仍 MUST 是 `.js`（`.cjs` 会被 PostCSS 当 JSON 解析）。
+
+### D13-d ⚠️ Plasmo 的清单覆写是**整体替换**，不是深合并
+
+在 `package.json` 的 `manifest` 里写 `action: { default_title: "TimeLens" }` 会让
+**Plasmo 自动生成的 `action.default_popup` 与 `action.default_icon` 一起消失** ——
+扩展会退化成「点图标什么都不发生」。已实测确认，故 `manifest` 里**不写 `action`**：
+
+```text
+加 action 覆写前： action = { default_icon: {...}, default_popup: "popup.html" }  ✅
+加 action 覆写后： action = { default_title: "TimeLens" }                          ❌ 弹窗没了
+```
+
+> 契约 `manifest-permissions.md` §2 的目标清单里列了 `action.default_title` ——
+> 它**不在 §2 的约束表（1~8）里**，且在 Plasmo 下无法安全实现。
+> Chrome 在没有 `default_title` 时默认用扩展名作为提示文字，用户可见行为一致。
+
+### D13-e Plasmo 的清单 `name` 取自 `package.json` 的 **`displayName`**
+
+Plasmo 读 `packageData.displayName` 作为清单 `name`；仓库里的 `package.json` 没有这个
+字段时，产出的清单 `name` 是**空字符串**。已补 `"displayName": "TimeLens"`。
+
+### D13-f 内容脚本的 CSS 需要**两条导入**，缺一不可
+
+```ts
+import '../content/content.css';                    // 副作用导入 → 产出 content_scripts.css
+import cssText from 'data-text:../content/content.css';  // 内联文本 → 注入 shadow root
+```
+
+- 只写 `data-text:` → 清单里**没有** `css` 字段（违反契约约束 6）。
+- 只写副作用导入 → 拿不到 CSS **文本**，无法注入 shadow root。
+
+### D13-g 记号引擎补充 `h` / `hh`（12 小时制别名）
+
+规格的 18 个记号集之外，实现额外支持 `h` / `hh`（12 小时制）—— v0.3.0 的旧预设
+`MM/DD/YYYY h:mm A` 与 quickstart §3.1 的验收用例都用到它。不改变既有记号语义。
+
+### D13-h `TimezoneCatalogItem` 增加 `exemplarCity` 字段
+
+`city` 仍由 IANA ID 推导（`Asia/Shanghai` → `Shanghai`）；为了让 **"Beijing" 可被搜到**
+（US3 验收场景要求），另加 `exemplarCity`（`Beijing`），并让地名标签渲染为
+`Beijing, Shanghai`。`searchTimezones` 的签名与返回形状**未变**。
+
+### D13-i `ScrollArea` **手写**，未引入 `@radix-ui/react-scroll-area`
+
+该包不在本轮的依赖清单里；弹窗内只需要一个轻量滚动容器，手写实现即可满足
+「弹窗内唯一的滚动容器」约束。
+
+### D13-j 与 plan.md 的两处文件路径差异（以 tasks.md 为准）
+
+| plan.md | tasks.md（实际采用） | 说明 |
+|---------|----------------------|------|
+| `src/content.ts`（内容脚本入口） | `src/contents/timelens.ts` | tasks.md **T030** 更具体：Plasmo 的内容脚本目录约定是 `src/contents/`，且文件名带 `.ts` 以避免打包 React 运行时 |
+| `src/ui/**`（shadcn 组件目录） | `src/components/ui/**` | tasks.md **T010** 的路径；与 shadcn 的 `aliases.ui` 一致 |
+
+### D13-k `tsconfig.json` 的 `exclude` **保留**
+
+`exclude: ["node_modules", "build", ".plasmo"]` 保留（排除 Plasmo 生成物与产物目录）。
+实现期曾一度怀疑 `exclude` 是解析失败的元凶 —— 那是 D13-a 的误判，已排除。
+
+### D13-l `src/lib/jmespath-batch.ts` 的**错误文案**改为英文（解析与提取规则一字未动）
+
+tasks.md **T019** 写的是「`src/lib/jmespath-batch.ts` **一字不改**」，而 FR-055 的
+原意是「**解析与提取规则** MUST NOT 变化」。实现期的实际改动：
+
+| 类别 | 改动 |
+|------|------|
+| 解析 / 提取 / 归一化 / 数值判定逻辑 | **零改动**（`parseJsonInput` / `extractTimestamps` / `normalizeTimestampValues` 的行为与边界判定完全一致） |
+| **面向用户展示的错误文案** | 中文 → 英文（8 处字符串 + 2 处注释） |
+
+理由：章程附加约束「界面语言」写明「**界面文案 MUST 为英文**」，而这些错误消息
+会被批量转换页**直接渲染给用户**（FR-006 的 not-found / empty 语义未变）。不改就会
+在新界面里残留中文。
+
+> 结论：**FR-055 的约束（规则不变）满足**；T019 的字面表述（「一字不改」）在文案层面
+> 被有意放宽，范围仅限用户可见字符串。
+
+### D13-m ⚠️ `package.json` 的 `engines` 决定了 Parcel 的**目标上下文** —— 只写 `node` 会让 React 被「外部化」
+
+浏览器实测发现：**弹窗页完全白屏**，控制台报
+
+```text
+Error: Cannot find module 'react/jsx-runtime'
+    at c (chrome-extension://<id>/popup.<hash>.js:1:530)
+```
+
+打包产物里**根本没有 React**（`popup.js` 只有 47 kB）—— Parcel 把 `react`、
+`react-dom/client`、`react/jsx-runtime` 全部当成了**外部依赖**，指望运行时去解析
+裸模块名 —— 浏览器当然解析不了。
+
+根因在 Parcel 的目标解析（`@parcel/core` → `requests/TargetRequest.js`）：
+
+```js
+let node = pkgEngines.node;
+let browsers = pkgEngines.browsers;
+let context = (browsers ?? node == null) ? 'browser' : 'node';
+```
+
+| 根 `package.json` 的 `engines` | `context` | 结果 |
+|--------------------------------|----------|------|
+| `{ "node": ">=20" }` | **`node`** | ❌ 目标按 **Node** 解析 → node_modules 全部外部化 → 弹窗白屏 |
+| `{ "browsers": ["last 1 Chrome version"] }` | `browser` | ✅ 正常打包 |
+| 不写 `engines` | `browser` | ✅ 正常打包 |
+
+**修复**：`engines` 同时写 `node` 与 `browsers`：
+
+```json
+"engines": { "node": ">=20", "browsers": ["last 1 Chrome version"] }
+```
+
+> ⚠️ 这个坑**只有真跑一次浏览器才暴露** —— `pnpm typecheck` / `pnpm test` /
+> `pnpm build` 全绿，产物也「构建成功」。**单元测试无法覆盖它。**
+
+### D13-n ⚠️ 内容脚本的消息监听器 MUST 在**任何提前 `return` 之前**注册
+
+站点在**加载时**就被关闭 → 内容脚本提前 `return`（静默不激活）。若
+`chrome.runtime.onMessage.addListener` 注册在那个 `return` **之后**，被关闭的页面
+就**永远**收不到「站点已重新启用」的消息 —— 用户在弹窗里重新打开站点后，当前页面
+仍然不工作，**必须手动刷新页面**才恢复。
+
+实测复现：关停站点 → 重新启用 → 同一页面双击时间戳 → 浮层**不出现**；
+刷新页面后才恢复。
+
+**修复**：监听器注册提到最前面；「重新启用」的消息处理器负责补齐
+`loadSettings()` + 存储订阅 + 启动探测器。
+
+### D13-o ⚠️ 「重新启用站点」的通知 MUST 覆盖该 origin 下的**全部**标签页
+
+弹窗调用「重新启用」时只带 `origin`、**不带 `tabId`**；后台却把缺失的 `tabId`
+当成 `0` 去通知 —— `chrome.tabs.sendMessage(0, …)` 必然投递失败（tab 0 不存在），
+于是内容脚本收不到通知（D13-n 的修复也因此看不出效果）。
+
+**修复**：`enableSite()` 改为按 origin 查出全部标签页再通知（与 `disableSite()`
+对称），调用方给的 `tabId` 只作补充。
+
+### D13-p 浏览器验证方法（Chrome 158 + CDP，无新增依赖）
+
+本轮用 **Chrome 158（headless=new）+ CDP over WebSocket** 做了真实浏览器验证，
+**没有引入任何新依赖**（Node 22+ 自带 `WebSocket`）：
+
+| 手段 | 用途 |
+|------|------|
+| `Extensions.loadUnpacked`（浏览器级 CDP） | 装载本地产物。⚠️ Chrome 137 起 `--load-extension` 命令行开关**已失效**，必须走这个 API |
+| `Runtime.evaluate` + 真实 `Selection` / `MouseEvent` | 驱动内容脚本的检测流程 |
+| `Page.captureScreenshot` | 人工核对渲染结果（浮层格式、深浅色、设置视图） |
+| `Emulation.setEmulatedMedia` | 模拟 `prefers-color-scheme: dark` |
+| 注入 `chrome.*` 替身 | 让弹窗在普通标签页里也能跑（测组合框、设置视图、复制） |
+
+> 验证覆盖：弹窗宽度 400px、文档滚动高度 469px（≤ 600）、深浅色令牌、
+> 页面内浮层的完整格式、站点关停/重开（含跨设备同步键）、设置视图、
+> 无 `clipboardWrite` 权限下的复制。
+
+
+

@@ -248,7 +248,9 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - ⚠️ **跨设备同步**（同一浏览器账号的两台设备）无法在本环境验证，保留为人工验收项。
 - [X] T088 验证 `quickstart.md` §2.1 的权限提示与 §6 的剪贴板：复制 MUST 在**未声明 `clipboardWrite`** 的前提下可用（依赖 Chrome 的历史兼容行为，契约约束 62）；若失败 MUST 停下并按章程原则九单独确认是否加权限
   - 扩展页内点击复制按钮，`navigator.clipboard.writeText` 在**未声明 `clipboardWrite`** 的前提下成功写入行文本。
-- [ ] T089 更新 `.specify/feature.json` 指向本特性目录（如尚未指向）；确认 `specs/004-plasmo-ui-rebuild/` 下的 `plan.md` / `research.md` / `data-model.md` / `quickstart.md` / `contracts/` 与实现一致，任何实现期的偏离 MUST 回写进 `research.md` 的决策条目
+- [X] T089 更新 `.specify/feature.json` 指向本特性目录（如尚未指向）；确认 `specs/004-plasmo-ui-rebuild/` 下的 `plan.md` / `research.md` / `data-model.md` / `quickstart.md` / `contracts/` 与实现一致，任何实现期的偏离 MUST 回写进 `research.md` 的决策条目
+  - `.specify/feature.json` 已指向 `specs/004-plasmo-ui-rebuild`（无需改动）。
+  - 实现期偏离已回写 research.md 的 **D13-a ~ D13-p**（含 tsconfig `extends`、json-sourcemap 补丁、`engines.browsers`、内容脚本唤醒、清单覆写语义、记号别名等）。
 
 **Checkpoint**: 全部 5 条用户故事 + 跨故事收尾完成，扩展可发布
 

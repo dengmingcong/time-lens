@@ -30,8 +30,8 @@
 |----|--------|--------|------|
 | `permissions` | `["storage","activeTab","scripting"]` | **`["storage"]`** | 🆕 **权限反而更少**（见 §1.3） |
 | `optional_host_permissions` | `["*://*/*"]` | 🗑️ **删除** | 不再有逐站点授权 |
-| `host_permissions` | — | **`["http://*/*","https://*/*"]`** | 🆕 全站访问（**需用户点头**） |
-| `content_scripts` | — | 🆕 **声明式**静态内容脚本 | 取代动态注册 |
+| `host_permissions` | — | **`["http://*/*","https://*/*"]`** | 🆕 全站访问（**已于 2026-12-20 获用户批准**） |
+| `content_scripts` | — | 🆕 **声明式**静态内容脚本 | 取代动态注册；**其 `matches` 本身就足以触发自动注入**（见 §1.4） |
 | `web_accessible_resources` | — | — | 不变（空） |
 
 ### 1.3 为什么 `activeTab` 与 `scripting` 可以移除
@@ -73,6 +73,10 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
+      "exclude_matches": [
+        "*://*/*chromewebstore.google.com/*",
+        "*://*/*chrome.google.com/webstore*"
+      ],
       "js": ["content.js"],
       "css": ["content.css"],
       "run_at": "document_idle"
@@ -89,6 +93,7 @@
 | 4 | MUST NOT 声明 `sidePanel` / `tabs` / `clipboardWrite` / `identity` / `unlimitedStorage` | 规格排除范围 + 最小权限 |
 | 5 | `run_at` MUST 为 `document_idle` | 与 v0.3.0 动态注册的 `run_at` 一致，避免行为回归 |
 | 6 | `content_scripts` MUST 同时声明 `js` 与 `css` | v0.3.0 的动态注册也是 `js`+`css` 成对；`executeScript` 没有 CSS 通道，声明式路径同样需要单独声明 |
+| 6-a | `content_scripts` MUST 用 `exclude_matches` **显式排除 Chrome 应用商店** | 应用商店是 `https:` 源，`matches: ["https://*/*"]` **会匹配到它**；商店页禁止扩展访问。`chrome://` 与 PDF 查看器（`chrome-extension://`）天然不注入，MUST NOT 为它们额外配置排除 |
 | 7 | `description` MUST 为**英文** | FR-002 |
 | 8 | `version` MUST 为 `0.4.0` | 语义化版本：本次是界面与底座重构，但**默认启用 + 全站权限**是用户可见的行为变更 → MINOR |
 
@@ -128,6 +133,8 @@
 |---|------|------|
 | 14 | 扩展详情页 MUST 有权限用途说明 | 章程附加约束「权限」：「MUST 在扩展设置中向用户解释权限用途」 |
 | 15 | 商店列表 MUST 在描述中解释「默认全站生效 + 可按站点关停」 | 审核与用户知情 |
+| 15-a | 商店列表 MUST 提供**书面论证**：为什么不能用更窄的主机权限。官方文档明确写明全站访问**会加长审核**（*"Because it affects all hosts, Chrome web store reviews for extensions that use it may take longer"*）；通用理由会被驳回 |
+| 15-b | 论证 MUST 与内容脚本的**实际**行为一致；内容脚本 MUST 只读 `location.origin`，MUST NOT 读取或上传其它页面内容 | 论证与实现一致才站得住脚 |
 | 16 | 该权限提示变化 MUST 于实现前取得用户**明确确认** | 章程原则九（权限声明的增删 MUST 单独确认）—— ✅ **已于 2026-12-20 取得用户批准** |
 
 ---

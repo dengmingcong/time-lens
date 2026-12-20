@@ -57,6 +57,8 @@ pnpm build
 | 安装后打开 `chrome://extensions` → TimeLens → **Permissions** | 出现 **"Read and change all your data on all websites"**（全站访问）—— 这是「默认全局启用」的必然代价 |
 | 扩展详情页 | MUST 有关于权限用途的说明（章程附加约束「权限」要求） |
 | 对比 v0.3.0 | v0.3.0 无此提示（逐站点授权制） |
+| 内容脚本是否注入应用商店 | 打开 `chromewebstore.google.com` → **MUST NOT** 出现 TimeLens 的注入痕迹（`exclude_matches` 已排除） |
+| 注入范围抽查 | 在 `http://` 与 `https://` 各开一个普通站点 → MUST 均已注入（默认启用） |
 
 > ⚠️ 若此步未通过，**MUST 停下并向用户报告**。
 > 该权限变更**已于 2026-12-20 经用户明确批准**（章程原则九单独确认）。
