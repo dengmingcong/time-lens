@@ -163,7 +163,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T053 [US3] 创建 `src/shared/recent-storage.ts`：`settings.recentTimezones` 的读写与规范化 —— 最多 3 条、按 `addedAt` 降序、同 ID 幂等（重复添加只更新 `addedAt`）；**与清单内容解耦**（用户从清单删除某时区后，它仍可能出现在 Recent）
 - [X] T054 [US3] 创建 `src/components/TimezoneCombobox.tsx`：底部组合框（触发按钮左侧带 `+` 图标）；下拉 MUST 用 **Popover + Command**（MUST NOT 用 Radix `Select` —— 它强制 `RemoveScroll` 会改 `body` 并放大文档 `scrollWidth`，契约约束 28；MUST NOT 用原生 `<select>`，契约约束 29）；**向上弹出**（`side="top"`）+ `avoidCollisions` + `collisionPadding={8}`，高度 MUST 用 `max-height: var(--radix-popover-content-available-height)` + `overflow-y: auto`（契约约束 30）；下拉分组 MUST 为首组 `Recent`（最近 3 条）+ 其后按洲分组（FR-042）；输入搜索词时 MUST **隐藏 Recent 分组**并返回**扁平**结果，同一时区 MUST NOT 出现两次（FR-043）；已满 3 条时组合框 MUST **保留在原位但禁用**并给出上限提示，MUST NOT 移除入口（FR-046）
 - [X] T055 [US3] 创建 `src/components/use-reorder.ts`：基于 **pointer events**（`pointerdown` / `setPointerCapture` / `pointermove` / `pointerup`）的拖拽排序 hook —— MUST NOT 使用 HTML5 `dragstart`（弹窗内会进入浏览器进程的系统级拖拽循环，pointer 离开弹窗即触发销毁，契约约束 26 / research.md D7）；MUST 提供键盘等价路径（手柄聚焦后 `↑`/`↓` 移动，契约约束 53）；手柄 MUST 设 `touch-none`，列表 MUST 设 `select-none`
-- [ ] T056 [US3] 扩展 `src/components/TimezoneRow.tsx` 接入 T055：仅左侧 `GripVertical` 手柄可发起拖拽；拖拽中的行降低透明度并轻微放大；松手后 MUST 把新顺序写回 `settings.timezones`（`order` 压紧为 `0..n-1`）
+- [X] T056 [US3] 扩展 `src/components/TimezoneRow.tsx` 接入 T055：仅左侧 `GripVertical` 手柄可发起拖拽；拖拽中的行降低透明度并轻微放大；松手后 MUST 把新顺序写回 `settings.timezones`（`order` 压紧为 `0..n-1`）
 - [ ] T057 [US3] 扩展 `src/components/TimezoneList.tsx` 接入 T054 的组合框（清单底部）；清单 MUST 保持 1~3 条（`MAX_TIMEZONES = 3`），删除到只剩 1 条时 MUST NOT 再提供删除按钮
 - [ ] T058 [US3] 更新 `src/popup.tsx`：底部接入 T054 + T057；MUST NOT 出现横向滚动；头部 / 输入区 / 底部 MUST `flex-shrink: 0`，清单区 MUST `flex: 1 1 auto; min-height: 0; overflow-y: auto`
 
