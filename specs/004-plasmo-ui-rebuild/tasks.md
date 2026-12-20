@@ -215,7 +215,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T073 [US5] 更新 `src/popup.tsx`：头部接入 T072；`chrome://` 等**不匹配** `host_permissions` 的标签页 MUST 显示「本站点不支持站点开关」且**不渲染**开关，MUST NOT 报错（FR-057）；`tab.url` 在无权限时是 `undefined`（**不抛错**），MUST 优雅处理
 - [X] T074 [US5] 更新 `src/contents/timelens.ts`：启动前读取拒绝清单 —— 未被关闭则启动探测器；被关闭则**静默不激活**（MUST NOT 显示任何 UI）；MUST NOT 依赖 `matches` 做运行时条件化
 - [X] T075 [US5] 更新 `src/contents/timelens.ts`（T030 创建）：订阅 `TL_MESSAGES.SITE_DISABLED` —— 站点被关闭时 MUST 立即停止探测器与浮层（MUST 走消息通道通知已注入的内容脚本，MUST NOT 依赖重新加载页面）
-- [ ] T076 [US5] 更新 `src/background/actions.ts` 的徽标逻辑：默认显示 `ON`，仅当该 origin 在拒绝清单里时清空；MUST NOT 再调用 `chrome.permissions.remove`（全站权限是声明式的，不存在单站点授权）
+- [X] T076 [US5] 更新 `src/background/actions.ts` 的徽标逻辑：默认显示 `ON`，仅当该 origin 在拒绝清单里时清空；MUST NOT 再调用 `chrome.permissions.remove`（全站权限是声明式的，不存在单站点授权）
 - [ ] T077 [US5] 删除 `src/background/site-permissions.ts`：`requestSitePermission` / `revokeSitePermission` / `hasSitePermission` / `registerSiteContentScript` / `unregisterSiteContentScript` / `injectContentScript` / `syncEnabledSitesWithPermissions` **全部作废**（声明式内容脚本取代）；MUST NOT 再出现 `chrome.permissions.request` 调用
 - [ ] T078 [US5] 更新 `src/shared/messages.ts` 与 `src/background/actions.ts`：接入 T071 的存储与 T069 的判定；`TL_MESSAGES` 的既有类型 MUST NOT 破坏
 
