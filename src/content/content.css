@@ -4,22 +4,23 @@
  * 同一份样式有两个去处：
  * 1. 影子根内的 <style> 元素 —— 弹窗内容位于 closed 模式的 Shadow DOM 中，
  *    宿主页的 CSS 进不来，Shadow DOM 里的样式也出不去，因此样式必须**注入影子根内**
- *    （由 `import cssText from './content.css?inline'` 在构建期内联为字符串）。
- * 2. 宿主页 —— 动态注册与 `insertCSS` 会把本文件投放到页面
- *    （contracts/manifest.md §5 要求的独立产物 `dist/content.css`）。
+ *    （由 `import cssText from 'data-text:../content/content.css'` 在构建期内联为字符串）。
+ * 2. 宿主页 —— Plasmo 会把 `import './content.css'` 声明的内容脚本样式一并投放。
  *
  * 约束：
  * - MUST NOT 依赖宿主页已存在的 <style>，所有样式自成一体。
+ * - MUST NOT 引入 Tailwind / shadcn / Radix —— 内容脚本保持零 UI 库依赖。
  * - 深浅色下均需清晰可读。
- * - `.tl-time` 14px 常规色、`.tl-zone` 12px 淡灰（FR-003-2）。
+ * - 字号层级（章程 v1.4.0「附加约束 · 日期时间格式」）：
+ *   本地时间与偏移 14px 常规色；UTC 偏移与 IANA 标识 12px 淡色。
  */
 
 .tl-panel {
   position: fixed;
   left: 0;
   top: 0;
-  min-width: 190px;
-  max-width: 340px;
+  min-width: 200px;
+  max-width: min(420px, calc(100vw - 16px));
   padding: 8px 10px;
   border-radius: 8px;
   background: #ffffff;
@@ -39,7 +40,7 @@
 }
 
 .tl-row {
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   font-size: 14px;
   line-height: 1.4;
 }
@@ -48,17 +49,33 @@
   margin-bottom: 0;
 }
 
+/* 第 1 行：完整格式标签（UTC 偏移 + IANA 标识 + 可读地名）。 */
+.tl-label {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.tl-label-offset,
+.tl-label-zone {
+  color: #9ca3af;
+}
+
+.tl-label-place {
+  color: #111827;
+}
+
+/* 第 2 行：本地时间 + 偏移量（14px 常规色）。 */
 .tl-time {
   font-size: 14px;
   font-weight: 400;
   color: #111827;
+  font-variant-numeric: tabular-nums;
 }
 
-.tl-zone {
-  margin-left: 4px;
-  font-size: 12px;
-  font-weight: 400;
-  color: #9ca3af;
+.tl-shift {
+  color: #111827;
 }
 
 /*
@@ -109,11 +126,14 @@
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
   }
 
-  .tl-time {
+  .tl-time,
+  .tl-shift,
+  .tl-label-place {
     color: #f3f4f6;
   }
 
-  .tl-zone {
+  .tl-label-offset,
+  .tl-label-zone {
     color: #9ca3af;
   }
 
