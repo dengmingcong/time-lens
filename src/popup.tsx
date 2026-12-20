@@ -1,0 +1,418 @@
+import './style.css';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Cog } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import ConverterInput from '@/components/ConverterInput';
+import FormatCombobox from '@/components/FormatCombobox';
+import ModeToggle from '@/components/ModeToggle';
+import SettingsView from '@/components/SettingsView';
+import SiteSwitch from '@/components/SiteSwitch';
+import TimezoneCombobox from '@/components/TimezoneCombobox';
+import TimezoneList from '@/components/TimezoneList';
+import { addTimezone, removeTimezone, reorderTimezones } from '@/components/timezone-actions';
+import {
+  buildDatetimePrefill,
+  buildRefreshText,
+  buildTimestampPrefill,
+  parseDatetimeInput,
+  parseTimestampInput,
+  resolveTimestampShape,
+} from '@/components/converter-actions';
+import type { ConverterMode } from '@/components/converter-actions';
+import { extractOrigin } from './shared/origin';
+import {
+  addDateTimeFormat,
+  getDateTimeFormats,
+  removeDateTimeFormat,
+  reorderDateTimeFormats,
+  updateDateTimeFormat,
+} from './shared/format-storage';
+import { addRecentTimezone } from './shared/recent-storage';
+import { getSiteFormatId, setSiteFormatId } from './shared/site-format-storage';
+import { isSiteEnabled } from './shared/site-storage';
+import { getAutoDismissMs, getTimezones, setAutoDismissMs } from './shared/storage';
+import { TL_MESSAGES } from './shared/messages';
+import type { DateTimeFormatItem, TimezoneConfig } from './shared/types';
+
+/**
+ * 弹窗主页 —— Plasmo 文件约定（`src/popup.tsx`）。
+ *
+ * 四段式布局（契约 §1.3）：
+ *
+ * ```text
+ * ┌────────────────────────────────┐
+ * │ 头  · 域名 + 站点开关 + 齿轮   │  flex-shrink: 0
+ * ├────────────────────────────────┤
+ * │ 输入区 · 模式切换 + 输入框+刷新 │  flex-shrink: 0
+ * ├────────────────────────────────┤
+ * │ 清单区 · 时区行（可拖动）      │  flex: 1 1 auto; overflow-y: auto
+ * ├────────────────────────────────┤
+ * │ 底  · 添加时区组合框 + 格式下拉 │  flex-shrink: 0
+ * └────────────────────────────────┘
+ * ```
+ */
+
+/**
+ * 弹窗打开时**立即**读取当前标签页（契约约束 65）。
+ *
+ * ⚠️ MUST NOT 等其它慢 Promise 之后再读 —— `tabs.query` 是异步的；弹窗若在回调
+ * 前被销毁，回调永不触发。
+ */
+const initialTabPromise: Promise<chrome.tabs.Tab[]> = (() => {
+  try {
+    return chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  } catch {
+    return Promise.resolve([]);
+  }
+})();
+
+export default function Popup(): React.JSX.Element {
+  const [view, setView] = useState<'home' | 'settings'>('home');
+  const [mode, setMode] = useState<ConverterMode>('timestamp');
+
+  const [timestampText, setTimestampText] = useState(() => buildTimestampPrefill(Date.now()));
+  const [datetimeText, setDatetimeText] = useState(() => buildDatetimePrefill(Date.now()));
+  const [timestampShape, setTimestampShape] = useState<
+    'seconds10' | 'millis13' | 'seconds10fraction'
+  >('seconds10fraction');
+  const [datetimeSource, setDatetimeSource] = useState<'pattern' | 'iso' | null>(null);
+
+  const [epochMs, setEpochMs] = useState(() => Date.now());
+  const [parseError, setParseError] = useState<string | null>(null);
+
+  const [timezones, setTimezonesState] = useState<TimezoneConfig[]>([]);
+  const [formats, setFormats] = useState<DateTimeFormatItem[]>([]);
+  const [selectedFormatId, setSelectedFormatId] = useState<string | null>(null);
+  const [autoDismissMs, setAutoDismissMsState] = useState(5000);
+
+  const [siteOrigin, setSiteOrigin] = useState<string | null>(null);
+  const [siteEnabled, setSiteEnabled] = useState(true);
+
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  /* ---------------------------------------------------------------- *
+   * 启动
+   * ---------------------------------------------------------------- */
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void (async () => {
+      const [tabs, loadedTimezones, loadedFormats, loadedAutoDismiss] = await Promise.all([
+        initialTabPromise,
+        getTimezones(),
+        getDateTimeFormats(),
+        getAutoDismissMs(),
+      ]);
+      if (cancelled) {
+        return;
+      }
+
+      setTimezonesState(loadedTimezones);
+      setFormats(loadedFormats);
+      setAutoDismissMsState(loadedAutoDismiss);
+
+      const origin = extractOrigin(tabs[0]?.url);
+      setSiteOrigin(origin);
+
+      if (origin) {
+        const [enabled, rememberedId] = await Promise.all([
+          isSiteEnabled(origin),
+          getSiteFormatId(
+            origin,
+            loadedFormats.map((item) => item.id),
+          ),
+        ]);
+        if (cancelled) {
+          return;
+        }
+        setSiteEnabled(enabled);
+        setSelectedFormatId(rememberedId);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /* ---------------------------------------------------------------- *
+   * 派生状态
+   * ---------------------------------------------------------------- */
+
+  const activePattern = useMemo(() => {
+    const selected = formats.find((item) => item.id === selectedFormatId);
+    return selected?.pattern ?? formats[0]?.pattern ?? 'YYYY-MM-DD HH:mm:ss';
+  }, [formats, selectedFormatId]);
+
+  const inputText = mode === 'timestamp' ? timestampText : datetimeText;
+  const setInputText = mode === 'timestamp' ? setTimestampText : setDatetimeText;
+
+  /* ---------------------------------------------------------------- *
+   * 输入与刷新
+   * ---------------------------------------------------------------- */
+
+  const handleInputChange = useCallback(
+    (next: string) => {
+      setInputText(next);
+
+      if (mode === 'timestamp') {
+        setTimestampShape(resolveTimestampShape(next, timestampShape));
+        const result = parseTimestampInput(next);
+        if (result.ok) {
+          setEpochMs(result.epochMs);
+          setParseError(null);
+          return;
+        }
+        // 解析失败 —— MUST **不清空输入**，只给出英文内联提示（FR-034）
+        setParseError(next.trim().length > 0 ? result.error : null);
+        return;
+      }
+
+      const result = parseDatetimeInput(next, activePattern);
+      if (result.ok) {
+        setEpochMs(result.epochMs);
+        setDatetimeSource(result.source);
+        setParseError(null);
+        return;
+      }
+      setParseError(next.trim().length > 0 ? result.error : null);
+    },
+    [mode, setInputText, timestampShape, activePattern],
+  );
+
+  const handleRefresh = useCallback(() => {
+    const now = Date.now();
+    const text = buildRefreshText(mode, now, {
+      shape: timestampShape,
+      pattern: activePattern,
+      source: datetimeSource,
+    });
+    setInputText(text);
+    setParseError(null);
+
+    if (mode === 'timestamp') {
+      const result = parseTimestampInput(text);
+      if (result.ok) {
+        setEpochMs(result.epochMs);
+      }
+      return;
+    }
+    const result = parseDatetimeInput(text, activePattern);
+    if (result.ok) {
+      setEpochMs(result.epochMs);
+      setDatetimeSource(result.source);
+    }
+  }, [mode, setInputText, timestampShape, activePattern, datetimeSource]);
+
+  const handleModeChange = useCallback((next: ConverterMode) => {
+    setMode(next);
+    setParseError(null);
+    // 两个方向**各自独立维护输入** —— 切换 MUST NOT 把一个方向的内容带入
+    // 另一个方向，也 MUST NOT 静默改写对方已输入的内容（FR-035）。
+  }, []);
+
+  /* ---------------------------------------------------------------- *
+   * 时区清单
+   * ---------------------------------------------------------------- */
+
+  const handleAddTimezone = useCallback(async (timezoneId: string) => {
+    const result = await addTimezone(timezoneId);
+    if (!result.ok) {
+      setParseError(result.error ?? null);
+      return;
+    }
+    setTimezonesState(result.timezones);
+    try {
+      await addRecentTimezone(timezoneId);
+    } catch (error) {
+      console.warn('[TimeLens] Failed to record the recent time zone', error);
+    }
+  }, []);
+
+  const handleRemoveTimezone = useCallback(async (timezoneId: string) => {
+    const result = await removeTimezone(timezoneId);
+    setTimezonesState(result.timezones);
+    setDeletingId(null);
+  }, []);
+
+  const handleReorder = useCallback(async (orderedIds: string[]) => {
+    const result = await reorderTimezones(orderedIds);
+    setTimezonesState(result.timezones);
+  }, []);
+
+  const handleCopy = useCallback((_timezoneId: string, text: string) => {
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (error) {
+        console.warn('[TimeLens] Failed to write to the clipboard', error);
+      }
+    })();
+  }, []);
+
+  /* ---------------------------------------------------------------- *
+   * 格式列表
+   * ---------------------------------------------------------------- */
+
+  const handleSaveFormat = useCallback(
+    async (input: { id: string | null; name: string; pattern: string }) => {
+      if (input.id === null) {
+        const next = await addDateTimeFormat({ name: input.name, pattern: input.pattern });
+        setFormats(next);
+        return;
+      }
+      const next = await updateDateTimeFormat(input.id, {
+        name: input.name,
+        pattern: input.pattern,
+      });
+      setFormats(next);
+    },
+    [],
+  );
+
+  const handleDeleteFormat = useCallback(
+    async (id: string) => {
+      try {
+        const next = await removeDateTimeFormat(id);
+        setFormats(next);
+        if (selectedFormatId === id) {
+          setSelectedFormatId(null);
+        }
+      } catch (error) {
+        setParseError(error instanceof Error ? error.message : 'Could not delete this format.');
+      }
+    },
+    [selectedFormatId],
+  );
+
+  const handleReorderFormats = useCallback(async (orderedIds: string[]) => {
+    const next = await reorderDateTimeFormats(orderedIds);
+    setFormats(next);
+  }, []);
+
+  const handleSelectFormat = useCallback(
+    (formatId: string) => {
+      setSelectedFormatId(formatId);
+      if (!siteOrigin) {
+        return;
+      }
+      void setSiteFormatId(siteOrigin, formatId).catch((error: unknown) => {
+        console.warn('[TimeLens] Failed to remember the site format', error);
+      });
+    },
+    [siteOrigin],
+  );
+
+  /* ---------------------------------------------------------------- *
+   * 站点开关 / 自动消失时长
+   * ---------------------------------------------------------------- */
+
+  const handleSiteToggle = useCallback(
+    (next: boolean) => {
+      if (!siteOrigin) {
+        return;
+      }
+      setSiteEnabled(next);
+      void chrome.runtime
+        .sendMessage({
+          type: next ? TL_MESSAGES.UNMARK_SITE_DISABLED : TL_MESSAGES.MARK_SITE_DISABLED,
+          payload: { origin: siteOrigin },
+        })
+        .catch((error: unknown) => {
+          console.warn('[TimeLens] Failed to update the site state', error);
+          setSiteEnabled(!next);
+        });
+    },
+    [siteOrigin],
+  );
+
+  const handleAutoDismissChange = useCallback((value: number) => {
+    setAutoDismissMsState(value);
+    void setAutoDismissMs(value).catch((error: unknown) => {
+      console.warn('[TimeLens] Failed to persist the auto-dismiss duration', error);
+    });
+  }, []);
+
+  /* ---------------------------------------------------------------- *
+   * 渲染
+   * ---------------------------------------------------------------- */
+
+  return (
+    <TooltipProvider delayDuration={200}>
+      <div className="flex min-h-0 flex-1 flex-col bg-background text-foreground">
+        {view === 'settings' ? (
+          <SettingsView
+            formats={formats}
+            onSaveFormat={handleSaveFormat}
+            onDeleteFormat={handleDeleteFormat}
+            onReorderFormats={handleReorderFormats}
+            autoDismissMs={autoDismissMs}
+            onAutoDismissChange={handleAutoDismissChange}
+            onBack={() => setView('home')}
+          />
+        ) : (
+          <>
+            {/* 头 */}
+            <header className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+              <SiteSwitch origin={siteOrigin} enabled={siteEnabled} onToggle={handleSiteToggle} />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="h-7 w-7"
+                aria-label="Open settings"
+                onClick={() => setView('settings')}
+              >
+                <Cog />
+              </Button>
+            </header>
+
+            {/* 输入区 */}
+            <section className="flex shrink-0 flex-col gap-2 px-3 pb-2">
+              <ModeToggle value={mode} onValueChange={handleModeChange} />
+              <ConverterInput
+                mode={mode}
+                value={inputText}
+                onChange={handleInputChange}
+                onRefresh={handleRefresh}
+                error={parseError}
+              />
+            </section>
+
+            {/* 清单区 —— 弹窗内唯一的滚动容器 */}
+            <section className="flex min-h-0 flex-1 flex-col px-3">
+              <TimezoneList
+                timezones={timezones}
+                epochMs={epochMs}
+                pattern={activePattern}
+                deletingId={deletingId}
+                onReorder={(ids) => void handleReorder(ids)}
+                onRequestDelete={setDeletingId}
+                onCancelDelete={() => setDeletingId(null)}
+                onConfirmDelete={(id) => void handleRemoveTimezone(id)}
+                onCopy={handleCopy}
+              />
+            </section>
+
+            {/* 底 */}
+            <footer className="flex shrink-0 flex-col gap-1 px-3 py-2">
+              <TimezoneCombobox
+                timezones={timezones}
+                onSelect={(id) => void handleAddTimezone(id)}
+              />
+              <FormatCombobox
+                formats={formats}
+                selectedId={selectedFormatId}
+                onSelect={handleSelectFormat}
+              />
+            </footer>
+          </>
+        )}
+      </div>
+    </TooltipProvider>
+  );
+}
