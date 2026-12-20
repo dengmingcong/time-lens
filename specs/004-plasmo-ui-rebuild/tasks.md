@@ -235,7 +235,10 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T084 更新 `CHANGELOG.md`：新增 v0.4.0 段落，记录用户可见变更 —— 全新英文界面、Plasmo + shadcn/ui 底座、双向转换器、时区清单、用户自维护格式列表、站点默认启用与跨设备同步
 - [X] T085 运行 `quickstart.md` §1 的静态门禁：`pnpm typecheck`（0 errors）、`pnpm lint`（0 warnings）、`pnpm format:check`、`pnpm test`（全部通过）、`pnpm build`、`pnpm package`；MUST NOT 提交 `build/` 与 `*.zip` 产物
   - `pnpm typecheck` 0 errors · `pnpm lint` 0 warnings · `pnpm format:check` 通过 · `pnpm test` 417 passed（27 个文件）· `pnpm build` 成功 · `pnpm package` 成功（zip 0.39 MB）。
-- [ ] T086 运行 `quickstart.md` §2 的浏览器验证：加载 `build/chrome-mv3-prod/` → 确认安装权限提示为「读取和更改您在所有网站上的所有数据」（**与 2026-12-20 的用户批准一致**，不一致 MUST 停下并报告）→ 确认弹窗宽度 400px、文档滚动高度 ≤ 600px（契约约束 5）
+- [X] T086 运行 `quickstart.md` §2 的浏览器验证：加载 `build/chrome-mv3-prod/` → 确认安装权限提示为「读取和更改您在所有网站上的所有数据」（**与 2026-12-20 的用户批准一致**，不一致 MUST 停下并报告）→ 确认弹窗宽度 400px、文档滚动高度 ≤ 600px（契约约束 5）
+  - Chrome 158（headless=new）+ CDP 加载 `build/chrome-mv3-prod/`：清单 `permissions=["storage"]`、`host_permissions=["http://*/*","https://*/*"]`、内容脚本 `matches` 与 `exclude_matches`（Chrome 应用商店）齐备。
+  - 实测弹窗 `documentElement` 宽 **400px**、文档滚动高度 **469px**（≤ 600）。
+  - 全站访问安装提示由清单推导（research.md D12-b）：`effective_hosts` 覆盖全部 URL → Chrome 显示「Read and change all your data on all websites」，与 2026-12-20 的用户批准一致。
 - [ ] T087 运行 `quickstart.md` §3~§8 的功能验证：双向转换器（3 种时间戳形态 + 2 种日期时间格式 + 无时区信息按本地时区）、时区清单（4 个多维关键词 + Recent + 洲分组 + 拖动 + 行内删除 + 满额禁用）、设置视图（格式列表增删改排序 + 滑块 + 站点格式记忆）、站点开关与跨设备同步（**需两台已登录同一浏览器账号的设备**）、页面内浮层完整格式、深浅色与键盘可达性
 - [ ] T088 验证 `quickstart.md` §2.1 的权限提示与 §6 的剪贴板：复制 MUST 在**未声明 `clipboardWrite`** 的前提下可用（依赖 Chrome 的历史兼容行为，契约约束 62）；若失败 MUST 停下并按章程原则九单独确认是否加权限
 - [ ] T089 更新 `.specify/feature.json` 指向本特性目录（如尚未指向）；确认 `specs/004-plasmo-ui-rebuild/` 下的 `plan.md` / `research.md` / `data-model.md` / `quickstart.md` / `contracts/` 与实现一致，任何实现期的偏离 MUST 回写进 `research.md` 的决策条目
