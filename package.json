@@ -31,8 +31,8 @@
   },
   "scripts": {
     "dev": "plasmo dev",
-    "build": "plasmo build",
-    "package": "plasmo package",
+    "build": "plasmo build && node scripts/post-build.mjs",
+    "package": "pnpm run build && plasmo package",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
