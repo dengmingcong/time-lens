@@ -1,0 +1,103 @@
+import { useMemo, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { formatByPattern, getLocalTimezoneId } from '../lib/format-parser';
+
+interface FormatEditorProps {
+  /** 编辑前的名称。 */
+  initialName: string;
+  /** 编辑前的格式串。 */
+  initialPattern: string;
+  /** 保存（校验失败时 MUST 抛错，由本组件转成英文内联提示）。 */
+  onSave: (name: string, pattern: string) => Promise<void> | void;
+  /** 取消 —— MUST 回到修改前的内容。 */
+  onCancel: () => void;
+}
+
+/**
+ * 格式项的**原地编辑态**（FR-021 / 契约约束 48）。
+ *
+ * - 名称输入框 + 格式串输入框 + **实时预览** + `Save` + `Cancel`。
+ * - 实时预览 MUST 随格式串输入**即时更新**（FR-022）。
+ * - 保存前 MUST 校验名称非空且格式串可解析；失败时给出英文内联提示。
+ * - MUST NOT 改变该项在列表中的位置（FR-021）。
+ */
+export default function FormatEditor({
+  initialName,
+  initialPattern,
+  onSave,
+  onCancel,
+}: FormatEditorProps): React.JSX.Element {
+  const [name, setName] = useState(initialName);
+  const [pattern, setPattern] = useState(initialPattern);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const preview = useMemo(() => {
+    if (!pattern.trim()) {
+      return null;
+    }
+    try {
+      return formatByPattern(Date.now(), getLocalTimezoneId(), pattern.trim());
+    } catch {
+      return null;
+    }
+  }, [pattern]);
+
+  const handleSave = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave(name, pattern);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not save this format.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 p-2">
+      <Input
+        value={name}
+        placeholder="Name"
+        aria-label="Format name"
+        className="h-8"
+        onChange={(event) => setName(event.target.value)}
+      />
+      <Input
+        value={pattern}
+        placeholder="YYYY-MM-DD HH:mm:ss"
+        aria-label="Format string"
+        spellCheck={false}
+        autoComplete="off"
+        className="h-8 font-mono"
+        onChange={(event) => setPattern(event.target.value)}
+      />
+
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <span>Preview:</span>
+        <span className="font-mono text-foreground">
+          {preview ?? <span className="italic">invalid format</span>}
+        </span>
+      </div>
+
+      {error ? (
+        <Alert variant="destructive" className="px-2 py-1">
+          <AlertDescription className="text-xs">{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="flex items-center justify-end gap-1">
+        <Button type="button" variant="ghost" size="xs" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="button" size="xs" disabled={busy} onClick={() => void handleSave()}>
+          Save
+        </Button>
+      </div>
+    </div>
+  );
+}
