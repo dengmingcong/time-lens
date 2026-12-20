@@ -1,0 +1,320 @@
+# 契约：弹窗布局与交互
+
+**适用范围**：`src/popup.tsx` + `src/components/**` + `src/style.css` + `src/ui/**`
+
+**依据**：[spec.md](../spec.md) FR-014~FR-017 / FR-029~FR-060 · [research.md](../research.md) D5~D8 · [data-model.md](../data-model.md) §3
+
+> 本契约**扩展** v0.1.0~v0.3.0 的既有契约，不取代它们。
+> **页面内浮层（`src/content/**`）的交互契约完全不受本契约影响**——只统一其时区显示格式（FR-052）。
+
+---
+
+## 1. 尺寸契约
+
+### 1.1 硬约束
+
+| 约束 | 值 | 来源 |
+|------|-----|------|
+| 弹窗最大尺寸 | **800 × 600 px**（源码常量 `kExtensionPopupMaxSize`） | Chromium `extension_popup_types.h` |
+| 弹窗最小尺寸 | 25 × 25 px | 同上 |
+| 额外夹紧 | 可用屏幕空间、浏览器缩放 | `ExtensionPopup::GetMaxBounds()` |
+| 尺寸是**内容驱动**的，无设置尺寸的 API | — | `EnableSizingFromWebContents(...)` |
+| 内容高 > 600px → 弹窗宽被撑到 800px | **必须规避**（上游已修 CL 8193785，Chrome 151.x 仍有残留） | Chromium issue 541684116 |
+| 固定 `height` 在 macOS 上不触发滚动 | **必须规避** | Chromium issue 40738633（v0.3.0 已记录） |
+| 同一窗口内任何部件被激活，或活动标签页改变 → 弹窗销毁 | — | `ExtensionPopup::OnWidgetTreeActivated()` |
+| `chrome.tabs.create` 默认 `active: true` → 弹窗销毁、回调永不触发 | — | 同上 + `OnTabStripModelChanged` |
+
+### 1.2 根元素尺寸（MUST）
+
+```css
+html,
+body {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  width: 400px;        /* 固定宽度 MUST 挂在 html（见约束 1） */
+}
+
+body {
+  max-height: 560px;   /* 留 40px 余量（硬上限 600，含窗口边框） */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;    /* body MUST NOT 是滚动容器 */
+}
+
+.tl-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;    /* 唯一的滚动容器 */
+}
+```
+
+| # | 约束 | 原因 |
+|---|------|------|
+| 1 | 固定 `width: 400px` MUST 挂在 **`html`**，MUST NOT 挂 `body` | 弹窗的初始包含块（ICB）是 `html` 的宽度；挂 `body` 而 `html` 保持 `auto` 时 ICB = 由内容反推的视口 → **循环依赖**，`position: fixed` 与 `vw` 会解析到错误基准 |
+| 2 | MUST 设 `max-height`（≤ 560px），MUST NOT 设固定 `height` | 固定 `height` 踩 Chromium issue 40738633；`max-height` 同时保留「内容少时弹窗收缩」 |
+| 3 | `body` MUST 设 `overflow: hidden` 且 MUST **不是**滚动容器 | 滚动只发生在清单区；文档级滚动会与 Popover 浮层争抢滚动条，也会放大文档 `scrollWidth` |
+| 4 | MUST NOT 使用 `vh` / `vw` / 百分比高度 | 视口单位在弹窗内形成循环测量 |
+| 5 | MUST NOT 让文档的滚动高度超过 600px | 超过即触发 issue 541684116 → 弹窗宽被撑到 800px（Chrome 151.x 仍有残留） |
+| 6 | MUST 设 `margin: 0` + `padding: 0` + `box-sizing: border-box` | 默认外边距会撑大弹窗；缺 border-box 则声明宽度 ≠ 实际渲染宽度 |
+| 7 | `html` / `body` / 任何祖先 MUST NOT 带 `transform` / `translate` / `rotate` / `scale` / `filter` / `backdrop-filter` / `will-change: transform` / `perspective` / `contain: paint\|layout\|strict` | 它们会成为 `position: fixed` 的包含块，打破 Radix popper 的定位计算 |
+| 8 | 任何后代 MUST NOT 产生不可换行的超宽内容（长串 / 超尺寸图片 / `min-width`） | 会把弹窗撑过 400px —— **时区完整格式 MUST 能单行放下** |
+
+### 1.3 四段式布局（MUST）
+
+```text
+┌────────────────────────────────┐
+│ 头  · 域名 + 站点开关 + 齿轮   │  flex-shrink: 0
+├────────────────────────────────┤
+│ 输入区 · 模式切换 + 输入框+刷新 │  flex-shrink: 0
+├────────────────────────────────┤
+│ 清单区 · 时区行（可拖动）      │  flex: 1 1 auto; overflow-y: auto
+│      · 弹性滚动，唯一滚动容器   │  min-height: 0
+├────────────────────────────────┤
+│ 底  · 添加时区组合框 + 格式下拉 │  flex-shrink: 0
+└────────────────────────────────┘
+```
+
+| # | 约束 | 原因 |
+|---|------|------|
+| 9 | 头区 / 输入区 / 底区 MUST 设 `flex-shrink: 0` | 否则长内容会把它们压扁 |
+| 10 | 清单区 MUST 设 `flex: 1 1 auto` + `min-height: 0` + `overflow-y: auto` | 吸收剩余高度并承接滚动；`min-height: 0` 是 flex 子项能收缩的前提 |
+| 11 | 清单区 MUST 是**弹窗内唯一的滚动容器** | 文档级滚动会与 Popover 浮层争抢滚动条，并触发 issue 541684116 |
+| 12 | 设置视图 MUST **整体替换**弹窗内容（同一 DOM 树内切换），MUST NOT 新开标签页 | FR-016；弹窗形态下「新开标签页」= 离开当前工作现场 |
+
+---
+
+## 2. 视觉令牌契约
+
+### 2.1 令牌来源（MUST）
+
+样式 MUST 完全来自 **shadcn/ui 令牌体系**，MUST NOT 出现脱离令牌的手写色值/间距（FR-003）。
+**Tailwind MUST 是 v3.4.x**（v4 在 Plasmo 0.90.5 上构建失败 —— research.md D6）。
+
+```js
+// tailwind.config.js
+module.exports = {
+  darkMode: 'media',                        // 跟随系统 / Chrome 外观，零 JS
+  content: ['./src/**/*.{ts,tsx}'],         // MUST 覆盖 src/components/ui/**
+  theme: {
+    extend: {
+      colors: {
+        border: 'hsl(var(--border))',
+        input: 'hsl(var(--input))',
+        ring: 'hsl(var(--ring))',
+        background: 'hsl(var(--background))',
+        foreground: 'hsl(var(--foreground))',
+        card: { DEFAULT: 'hsl(var(--card))', foreground: 'hsl(var(--card-foreground))' },
+        popover: { DEFAULT: 'hsl(var(--popover))', foreground: 'hsl(var(--popover-foreground))' },
+        primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
+        secondary: { DEFAULT: 'hsl(var(--secondary))', foreground: 'hsl(var(--secondary-foreground))' },
+        muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
+        accent: { DEFAULT: 'hsl(var(--accent))', foreground: 'hsl(var(--accent-foreground))' },
+        destructive: { DEFAULT: 'hsl(var(--destructive))', foreground: 'hsl(var(--destructive-foreground))' },
+      },
+      borderRadius: {
+        lg: 'var(--radius)',
+        md: 'calc(var(--radius) - 2px)',
+        sm: 'calc(var(--radius) - 4px)',
+        xl: 'var(--radius-xl)',
+        '2xl': 'var(--radius-2xl)',
+      },
+    },
+  },
+  plugins: [require('tailwindcss-animate')],
+}
+```
+
+```css
+/* src/style.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 3.9%;
+    --primary: 0 0% 9%;            /* #171717 —— 原型实测 */
+    --primary-foreground: 0 0% 98%;
+    --secondary: 0 0% 96.1%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96.1%;          /* #f5f5f5 —— 原型实测 */
+    --muted-foreground: 0 0% 44.1%;  /* #737373 —— 原型实测 */
+    --accent: 0 0% 96.1%;
+    --accent-foreground: 0 0% 9%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 89.8%;         /* #e5e5e5 —— 原型实测 */
+    --input: 0 0% 89.8%;
+    --ring: 0 0% 44.1%;
+    --radius: 0.625rem;
+    --radius-xl: calc(var(--radius) + 4px);   /* 14px —— 原型实测 */
+    --radius-2xl: calc(var(--radius) + 8px);  /* 18px —— 原型实测 */
+  }
+
+  /* darkMode: 'media' → 深色令牌 MUST 放在媒体查询里，MUST NOT 用 .dark 类 */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: 0 0% 3.9%;
+      --foreground: 0 0% 98%;
+      --card: 0 0% 3.9%;
+      --card-foreground: 0 0% 98%;
+      --popover: 0 0% 3.9%;
+      --popover-foreground: 0 0% 98%;
+      --primary: 0 0% 98%;
+      --primary-foreground: 0 0% 9%;
+      --muted: 0 0% 14.9%;
+      --muted-foreground: 0 0% 63.9%;
+      --accent: 0 0% 14.9%;
+      --accent-foreground: 0 0% 98%;
+      --destructive: 0 62.8% 30.6%;
+      --destructive-foreground: 0 0% 98%;
+      --border: 0 0% 25.1%;
+      --input: 0 0% 25.1%;
+      --ring: 0 0% 83.1%;
+    }
+  }
+
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground; color-scheme: light dark; }
+}
+```
+
+| # | 约束 | 原因 |
+|---|------|------|
+| 13 | MUST 采用 shadcn 的 CSS 变量命名（`--background` / `--foreground` / `--primary` / `--muted` / `--border` / `--ring` / `--radius` …） | 与 shadcn 组件源码一一对应；改名会导致组件样式失效 |
+| 14 | MUST NOT 使用 `--radius-xl` / `--radius-2xl` 之外的任意圆角值 | 原型实测：`--radius-xl:14px`（卡片）、`--radius-2xl:18px`（外层容器）、`--radius-lg:10px`（输入框/行） |
+| 15 | MUST NOT 从网络加载字体 | FR-006；shadcn 默认走系统字体栈即满足 |
+| 16 | MUST 用 `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace` 作为等宽栈 | 原型用 Roboto Mono 需单独下载字体文件 → 违反 FR-006（澄清裁决） |
+| 17 | MUST 用 `darkMode: 'media'`，深色令牌 MUST 放在 `@media (prefers-color-scheme: dark)` 里，MUST NOT 用 `.dark` 类 | 弹窗里的 `prefers-color-scheme` 跟随 Chrome「外观」设置（136 起）→ 正是「跟随系统」的期望，且**零 JS**、不受扩展 CSP 的内联脚本限制 |
+| 18 | MUST 设 `color-scheme: light dark` | 让 UA 渲染的滚动条 / 表单控件也跟随主题，避免深色下的白闪 |
+
+
+### 2.2 字号与层级契约
+
+| 层级 | 字号 | 字重 | 颜色 | 用途 |
+|------|------|------|------|------|
+| 一级 | 14px | Medium | `--foreground` | 弹窗标题、设置视图标题 |
+| 二级 | 14px | Bold | `--foreground` | 设置视图区块标题 |
+| 三级 | 12px | Semibold | `--card-foreground` | 时区名、格式名 |
+| 正文 | 12px | Regular | `--foreground` | 时间字符串、输入值 |
+| 辅助 | 12px | Regular | `--muted-foreground` | 格式预览、占位符、格式串右侧 |
+| 代码 | 12px | Regular | `--card-foreground` | 格式化字符串（等宽） |
+
+| # | 约束 | 原因 |
+|---|------|------|
+| 19 | 时间戳、时区 ID、格式化字符串 MUST 用等宽字体 + `font-variant-numeric: tabular-nums` | FR-005；纵向对齐才可读 |
+| 20 | 控件高度 MUST 统一为 **32px**（`h-8`） | 原型实测：输入框 / 切换控件 / 组合框 / 按钮全部 32px |
+| 21 | 图标按钮 MUST 为 **28×28**，内含 **16px** 图标 | 原型实测 |
+| 22 | 图标库 MUST 统一为 **lucide**（`lucide-react`） | 澄清裁决 D7；原型混用 hugeicons/lucide |
+
+---
+
+## 3. 主页契约（Home）
+
+### 3.1 结构（MUST）
+
+```text
+┌─ 头 ─────────────────────────────────────┐
+│  example.com            [Switch] [Cog]   │  FR-007 / FR-008
+├─ 输入区 ─────────────────────────────────┤
+│  ┌ Timestamp ┬ Datetime ┐               │  FR-029（分段切换）
+│  └───────────┴──────────┘               │
+│  [ 1765900000.123            ] [↻]      │  FR-030~FR-033
+├─ 清单区（弹性滚动）───────────────────────┤
+│  ┌ (UTC-05:00) America/New_York    [×] ┐ │  FR-036~FR-040
+│  │ 2026-12-12 22:06:40 -0500      [⧉] │ │
+│  └────────────────────────────────────┘ │
+│  ┌ (UTC+08:00) Asia/Shanghai       [×] ┐ │
+│  │ 2026-12-13 12:06:40 +0800      [⧉] │ │
+│  └────────────────────────────────────┘ │
+├─ 底 ─────────────────────────────────────┤
+│  [ +  Add a timezone              ⌄ ]  │  FR-041~FR-046
+│  [ ISO 8601      YYYY-MM-DD HH:mm:ss ⌄]│  FR-047~FR-051
+└──────────────────────────────────────────┘
+```
+
+### 3.2 时区行契约（MUST）
+
+| # | 约束 | 依据 |
+|---|------|------|
+| 23 | 每行 MUST 为两行结构：第 1 行 = 时区名 + 删除按钮；第 2 行 = 时间字符串 + 复制按钮 | FR-036 |
+| 24 | 时区名 MUST 使用完整格式 `UTC 偏移 + IANA 标识 + 可读地名`，单行不换行、不截断 | FR-037（澄清裁决） |
+| 25 | 第 1 行的删除按钮 MUST 在**清单第 1 行**隐藏（保证至少保留 1 条） | FR-039 |
+| 26 | 第 2 行的时间字符串 MUST 用 `--muted-foreground` | 澄清裁决（原型两行同为 foreground，改为层级区分） |
+| 27 | 复制按钮点击后图标 MUST 变为 `Check`，约 2 秒后恢复为 `Copy` | FR-038 |
+| 28 | 删除 MUST 为**行内确认**：该行操作区原地替换为 `Delete this timezone?` + `Delete`（destructive）+ `Cancel`；MUST NOT 使用弹窗 | FR-039（需求 10a） |
+| 29 | 拖拽排序 MUST 使用**左侧固定拖拽手柄**（`GripVertical`），仅手柄可发起拖拽 | 避免与文本选择冲突 |
+| 30 | 拖拽实现 MUST 使用 **pointer events**（`pointerdown` / `pointermove` / `pointerup` + `setPointerCapture`），MUST NOT 使用 HTML5 `dragstart` | 澄清裁决 D8 |
+
+### 3.3 下拉浮层契约（MUST）
+
+| # | 约束 | 原因 |
+|---|------|------|
+| 31 | 时区组合框 MUST 使用 **Popover + Command** | 需要**搜索**（Radix `Select` 不可搜索）+ 需要**分组**（Recent / 洲） |
+| 32 | MUST NOT 使用 Radix `Select` | Radix `Select` **强制**包 `RemoveScroll`（无 `modal={false}` 逃生口），`react-remove-scroll-bar` 往 `body` 注入 `overflow:hidden !important` + `margin-right:15px !important` → 冻结列表滚动、放大文档 `scrollWidth`（触发 541684116）、拦截滚动事件。`Popover` 默认 `modal={false}`，不改 `body` |
+| 33 | MUST NOT 使用原生 `<select>` | 原生 select 在 **Chrome 里其实是安全的**（2009/2010 已修 issue 40330897，弹窗子 widget 被豁免）；但为与组件体系一致、且规避 macOS 自动填充下拉会关弹窗的残留坑，统一用自绘下拉 |
+| 34 | 下拉 MUST **向上弹出**（`side="top"`）+ `avoidCollisions`，高度 MUST 用 `max-height: var(--radix-popover-content-available-height)` + `overflow-y: auto` | 原型展开态 732px > 600px 上限（FR-058）；Radix 的可用高度变量是弹窗内限高的标准做法 |
+| 35 | 下拉 MUST NOT 溢出弹窗边界被裁切 | FR-058 |
+| 36 | 下拉 MUST 分组展示：首组 `Recent`（最近 3 条添加），其后按洲分组 | FR-042 |
+| 37 | 输入搜索词时 MUST 隐藏 `Recent` 分组并返回**扁平**结果，同一时区 MUST NOT 出现两次 | FR-043 |
+| 38 | 搜索 MUST 支持多维关键词：国家（`China`）、城市（`Beijing`）、缩写（`CST`）、偏移（`+8`）均命中 `Asia/Shanghai` | FR-044 |
+| 39 | 已满 3 条时，添加组合框 MUST **保留在原位但禁用**，并给出上限提示；MUST NOT 移除入口 | FR-046（澄清裁决） |
+| 40 | 格式下拉 MUST 使用 Popover + Command 且**支持搜索** | FR-047 |
+
+---
+
+## 4. 设置视图契约（Settings View）
+
+| # | 约束 | 依据 |
+|---|------|------|
+| 41 | 设置视图 MUST 在**同一弹窗内**整体覆盖主页，MUST NOT 新开标签页 | FR-016 |
+| 42 | 设置视图 MUST 提供**返回**入口（`ArrowLeft` 图标按钮） | FR-016 |
+| 43 | 设置视图 MUST 含两个区块：`Date & time format` 与 `Auto-dismiss duration`；区块标题 MUST 为 **14px Bold** | FR-017 / FR-002（英文） |
+| 44 | 格式列表项 MUST 为「名称行（名称 + 编辑 + 删除）+ 描述行（格式串 → 预览）」两行结构 | FR-018 |
+| 45 | 格式化串 MUST 用**等宽字体的行内代码样式**；与预览之间 MUST 用 **→ 右箭头**分隔 | FR-018（需求 4.1a） |
+| 46 | 格式列表第 1 项 MUST 不渲染删除按钮（保证至少 1 条） | FR-019 |
+| 47 | 删除 MUST 为**行内确认**，MUST NOT 使用弹窗 | FR-020 |
+| 48 | 编辑 MUST 为**原地编辑态**：名称输入框 + 格式串输入框 + 实时预览 + `Save` + `Cancel` | FR-021（需求 4.1c） |
+| 49 | 实时预览 MUST 随格式串输入**即时更新**；保存前 MUST 校验名称非空且格式串可解析 | FR-022 |
+| 50 | 列表底部 MUST 有 `+` 按钮，点击后在**末尾**新增一项并**直接进入编辑态** | FR-024（需求 4.1f） |
+| 51 | 格式列表 MUST 支持拖动排序，且顺序 MUST 被持久化 | FR-023 |
+| 52 | 格式列表 MUST NOT 固定高度；设置视图内容超出时 MUST 在设置视图内部滚动 | 原型冲突表 #17 |
+| 53 | 自动消失时长 MUST 用 **Slider**，右侧 MUST 显示当前值（如 `5s`）；上限 **30 秒**，调整即时生效 | FR-027 / FR-028 |
+
+---
+
+## 5. 焦点与键盘契约
+
+| # | 约束 | 原因 |
+|---|------|------|
+| 54 | 所有可交互元素 MUST 可通过键盘到达，且具备可见焦点态（shadcn `focus-visible` ring） | FR-004 |
+| 55 | `Esc` MUST 关闭当前浮层（Popover / Command），MUST NOT 关闭弹窗 | Radix 的 `DismissableLayer` 会先消费 Escape（Chromium 刻意从 `DialogClientView` 摘掉 Escape 加速键即为此）；无浮层时 Escape 关闭弹窗是浏览器行为，不干预 |
+| 50-a | 需要聚焦的输入框 MUST 在 `useEffect` 中**主动调用 `focus()`**，MUST NOT 依赖 `autofocus` | 弹窗的 WebContents 在 `ShowBubble()` 之后才获得焦点，而 autofocus 在文档解析期应用 → 不可靠 |
+| 56 | 组合框与格式下拉的搜索框 MUST 支持 `⌘K` / `Ctrl+K` 聚焦 | 效率 |
+| 57 | 行内删除确认态 MUST 可用键盘完成（Tab 到 `Delete` / `Cancel`，Enter 触发） | FR-004 |
+| 58 | 拖拽排序 MUST 提供键盘等价路径（手柄聚焦后 `↑`/`↓` 移动） | FR-004 |
+| 59 | MUST NOT 依赖 `blur` / `focusout` 事件提交任何数据 | 弹窗失焦即销毁 → 必然丢值（v0.3.0 D2 教训） |
+
+---
+
+## 6. 错误与空态契约
+
+| # | 约束 | 依据 |
+|---|------|------|
+| 60 | 输入内容无法解析时 MUST 显示**英文内联提示**（`Alert` 样式），MUST NOT 清空用户输入，MUST NOT 使用原生弹窗 | FR-034 |
+| 61 | 复制成功 MUST 有可见反馈（图标变 `Check` + success 色），MUST NOT 静默 | FR-038 |
+| 62 | 时区清单为空（首次使用）时 MUST 显示引导文案 + 直接聚焦添加按钮，MUST NOT 留空白 | 视觉基调 |
+| 63 | 所有失败 MUST 以内联提示呈现，MUST NOT 使用 `alert()` / `confirm()` / 任何原生对话框 | FR-016（v0.3.0 延续） |
+| 64 | 打开批量转换页 MUST 用 `chrome.tabs.create({ url, active: false })`，或改由 service worker 发起 | 默认 `active: true` 会激活新标签页 → 弹窗销毁 → JS 上下文销毁 → 回调永不触发 |
+| 65 | 弹窗 MUST 在打开时**立即**读取当前标签页，MUST NOT 等其它慢 Promise 之后再读 | `tabs.query` 是异步的；弹窗若在回调前销毁，回调永不触发 |
+| 66 | 复制 MUST 用 `navigator.clipboard.writeText()`（`chrome-extension://` 是注册的安全 scheme）；MUST NOT 依赖 `document.execCommand` | `execCommand` 已废弃且不保证可用；Clipboard API 要求文档聚焦，而复制按钮是用户手势 → 满足条件 |
+| 67 | 本轮 MUST NOT 新增 `clipboardWrite` 权限 | Chrome 因历史兼容允许无权限写入（Chrome 团队在 w3c/clipboard-apis#51 的原话）；新增权限会多一条安装警告，与「权限最小化」相悖。**实现阶段 MUST 实测验证**；若失败则按章程原则九单独确认 |
