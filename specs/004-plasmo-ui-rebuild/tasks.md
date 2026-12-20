@@ -232,7 +232,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T081 更新 `src/content/content.css` 的字号层级：页面内浮层的日期时间与偏移 MUST 用 14px 正常样式、UTC 偏移与 IANA 标识 MUST 用较小字号（12px）与较淡颜色（章程 v1.4.0「附加约束 · 日期时间格式」）
 - [X] T082 更新 `src/shared/storage.ts` 的 `formatUtcOffset` 调用链：`src/content/popup-content.ts` 的 `buildZoneRows` MUST 保持「格式在弹窗创建时定格、时区清单是实时的」的刷新语义（`shouldRefreshOnChange` 只认时区键）
 - [X] T083 [P] 更新 `README.md` 与扩展描述：全部改为英文；说明「默认在所有网站生效 + 可按站点关停」与权限用途（章程 v1.4.0「附加约束 · 权限」要求在扩展设置中解释权限用途）
-- [ ] T084 更新 `CHANGELOG.md`：新增 v0.4.0 段落，记录用户可见变更 —— 全新英文界面、Plasmo + shadcn/ui 底座、双向转换器、时区清单、用户自维护格式列表、站点默认启用与跨设备同步
+- [X] T084 更新 `CHANGELOG.md`：新增 v0.4.0 段落，记录用户可见变更 —— 全新英文界面、Plasmo + shadcn/ui 底座、双向转换器、时区清单、用户自维护格式列表、站点默认启用与跨设备同步
 - [ ] T085 运行 `quickstart.md` §1 的静态门禁：`pnpm typecheck`（0 errors）、`pnpm lint`（0 warnings）、`pnpm format:check`、`pnpm test`（全部通过）、`pnpm build`、`pnpm package`；MUST NOT 提交 `build/` 与 `*.zip` 产物
 - [ ] T086 运行 `quickstart.md` §2 的浏览器验证：加载 `build/chrome-mv3-prod/` → 确认安装权限提示为「读取和更改您在所有网站上的所有数据」（**与 2026-12-20 的用户批准一致**，不一致 MUST 停下并报告）→ 确认弹窗宽度 400px、文档滚动高度 ≤ 600px（契约约束 5）
 - [ ] T087 运行 `quickstart.md` §3~§8 的功能验证：双向转换器（3 种时间戳形态 + 2 种日期时间格式 + 无时区信息按本地时区）、时区清单（4 个多维关键词 + Recent + 洲分组 + 拖动 + 行内删除 + 满额禁用）、设置视图（格式列表增删改排序 + 滑块 + 站点格式记忆）、站点开关与跨设备同步（**需两台已登录同一浏览器账号的设备**）、页面内浮层完整格式、深浅色与键盘可达性
