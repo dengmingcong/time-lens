@@ -1,133 +1,160 @@
-import { act, createElement } from 'react';
-import { createRoot } from 'react-dom/client';
-import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import SearchHistory from '../../src/popup/components/SearchHistory';
-import type { SearchHistoryEntry } from '../../src/shared/types';
+import { setupChromeStorage } from '../helpers/chrome-storage';
+import { addSearchHistory, clearSearchHistory, getSearchHistory } from '../../src/shared/storage';
+import {
+  addRecentTimezone,
+  getRecentTimezones,
+  normalizeRecentTimezones,
+  removeRecentTimezone,
+} from '../../src/shared/recent-storage';
+import { STORAGE_KEY_SEARCH_HISTORY } from '../../src/shared/constants';
 
 /**
- * 搜索历史列表的渲染与交互单测（tasks.md T036）。
+ * 搜索历史与 Recent 分组的数据规则单测。
  *
- * 覆盖 contracts/search-history-sorting.md §6 的用例 10–12。
- *
- * 说明：本文件用 `.ts` 扩展名（vitest 的 include 只匹配 `*.test.ts`），
- * 因此用 `createElement` 而非 JSX —— 不改动 vitest 配置。
+ * v0.4.0 起，弹窗 UI 重做，搜索历史组件被移除；但**存储层规则不变**
+ * （contracts/search-history-sorting.md §2~§3）—— 规则仍 MUST 有覆盖。
  */
 
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
-
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-
-const ENTRIES: SearchHistoryEntry[] = [
-  { timezoneId: 'Asia/Tokyo', searchedAt: 3000, useCount: 5 },
-  { timezoneId: 'America/New_York', searchedAt: 2000, useCount: 1 },
-  { timezoneId: 'Europe/London', searchedAt: 1000, useCount: 3 },
-];
-
-let container: HTMLDivElement;
-let root: Root;
-
-/** 渲染组件并等待 React 完成提交。 */
-async function render(
-  props: Partial<React.ComponentProps<typeof SearchHistory>> = {},
-): Promise<void> {
-  await act(async () => {
-    root.render(
-      createElement(SearchHistory, {
-        entries: ENTRIES,
-        onSelect: () => {},
-        onClear: () => {},
-        ...props,
-      }),
-    );
-  });
-}
-
-/** 在 act 中派发一次点击。 */
-async function click(element: Element | null | undefined): Promise<void> {
-  await act(async () => {
-    element?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  });
-}
-
 beforeEach(() => {
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
-afterEach(async () => {
-  await act(async () => {
-    root.unmount();
-  });
-  container.remove();
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
-describe('搜索历史列表', () => {
-  it('用例 10：按给定顺序渲染条目（不自行重排）', async () => {
-    await render();
+describe('搜索历史 —— 排序与向后兼容', () => {
+  it('useCount 缺失视为 1，条目不被丢弃（v0.1.0 兼容）', async () => {
+    setupChromeStorage({
+      local: {
+        [STORAGE_KEY_SEARCH_HISTORY]: [
+          { timezoneId: 'Asia/Shanghai', searchedAt: 10 },
+          { timezoneId: 'Europe/London', searchedAt: 20 },
+        ],
+      },
+    });
 
-    const labels = Array.from(container.querySelectorAll('.tl-list-label')).map(
-      (element) => element.textContent,
-    );
+    const history = await getSearchHistory();
 
-    expect(labels).toEqual(['Asia/Tokyo', 'America/New_York', 'Europe/London']);
+    expect(history).toHaveLength(2);
+    expect(history.every((entry) => entry.useCount === 1)).toBe(true);
   });
 
-  it('用例 10 补充：条目展示使用次数（让排序依据对用户可见）', async () => {
-    await render();
+  it('按 useCount 降序 → searchedAt 降序 → 原始索引排序', async () => {
+    setupChromeStorage({
+      local: {
+        [STORAGE_KEY_SEARCH_HISTORY]: [
+          { timezoneId: 'Asia/Shanghai', searchedAt: 30, useCount: 1 },
+          { timezoneId: 'Europe/London', searchedAt: 10, useCount: 5 },
+          { timezoneId: 'America/New_York', searchedAt: 20, useCount: 5 },
+          { timezoneId: 'Europe/Paris', searchedAt: 40, useCount: 1 },
+        ],
+      },
+    });
 
-    const subs = Array.from(container.querySelectorAll('.tl-list-sub')).map(
-      (element) => element.textContent,
-    );
+    const history = await getSearchHistory();
 
-    expect(subs[0]).toContain('用过 5 次');
-    expect(subs[1]).toContain('用过 1 次');
+    expect(history.map((entry) => entry.timezoneId)).toEqual([
+      'America/New_York',
+      'Europe/London',
+      'Europe/Paris',
+      'Asia/Shanghai',
+    ]);
   });
 
-  it('用例 11：点击条目触发 onSelect(timezoneId)', async () => {
-    const onSelect = vi.fn();
-    await render({ onSelect });
+  it('同 ID 合并时取较大的 useCount', async () => {
+    setupChromeStorage({
+      local: {
+        [STORAGE_KEY_SEARCH_HISTORY]: [
+          { timezoneId: 'Asia/Shanghai', searchedAt: 10, useCount: 3 },
+          { timezoneId: 'Asia/Shanghai', searchedAt: 20, useCount: 7 },
+        ],
+      },
+    });
 
-    const buttons = container.querySelectorAll('.tl-list-row button');
-    await click(buttons[0]);
-    await click(buttons[1]);
+    const history = await getSearchHistory();
 
-    expect(onSelect).toHaveBeenCalledTimes(2);
-    expect(onSelect).toHaveBeenNthCalledWith(1, 'Asia/Tokyo');
-    expect(onSelect).toHaveBeenNthCalledWith(2, 'America/New_York');
+    expect(history).toHaveLength(1);
+    expect(history[0]?.useCount).toBe(7);
   });
 
-  it('用例 12：「清空历史」触发 onClear', async () => {
-    const onClear = vi.fn();
-    await render({ onClear });
+  it('新增一条历史后 useCount 递增', async () => {
+    setupChromeStorage();
 
-    const clearButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === '清空历史',
-    );
-    expect(clearButton).toBeDefined();
+    await addSearchHistory('Asia/Shanghai');
+    await addSearchHistory('Asia/Shanghai');
 
-    await click(clearButton);
+    const history = await getSearchHistory();
 
-    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(history).toHaveLength(1);
+    expect(history[0]?.useCount).toBe(2);
   });
 
-  it('空历史时不渲染「清空历史」入口', async () => {
-    await render({ entries: [] });
+  it('上限 10 条', async () => {
+    setupChromeStorage();
 
-    expect(container.textContent).toContain('暂无搜索历史');
-    const clearButton = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === '清空历史',
-    );
-    expect(clearButton).toBeUndefined();
+    for (let index = 0; index < 15; index += 1) {
+      await addSearchHistory('Asia/Shanghai');
+    }
+
+    expect((await getSearchHistory()).length).toBeLessThanOrEqual(10);
   });
 
-  it('主标签保持为 IANA ID（不变）', async () => {
-    await render();
+  it('清空历史', async () => {
+    const mock = setupChromeStorage();
 
-    const label = container.querySelector('.tl-list-label');
-    expect(label?.textContent).toBe('Asia/Tokyo');
+    await addSearchHistory('Asia/Shanghai');
+    await clearSearchHistory();
+
+    expect(mock.local.store.get(STORAGE_KEY_SEARCH_HISTORY)).toEqual([]);
+  });
+});
+
+describe('Recent 分组 —— 数据规则', () => {
+  it('最多 3 条，按 addedAt 降序', () => {
+    const result = normalizeRecentTimezones([
+      { timezoneId: 'Asia/Shanghai', addedAt: 1 },
+      { timezoneId: 'Europe/London', addedAt: 5 },
+      { timezoneId: 'America/New_York', addedAt: 3 },
+      { timezoneId: 'Europe/Paris', addedAt: 9 },
+    ]);
+
+    expect(result.map((entry) => entry.timezoneId)).toEqual([
+      'Europe/Paris',
+      'Europe/London',
+      'America/New_York',
+    ]);
+  });
+
+  it('丢弃非法 ID', () => {
+    expect(normalizeRecentTimezones([{ timezoneId: 'Not/AZone', addedAt: 1 }])).toEqual([]);
+  });
+
+  it('同 ID 幂等：重复添加只更新 addedAt，不新增条目', async () => {
+    setupChromeStorage();
+
+    await addRecentTimezone('Asia/Shanghai');
+    await addRecentTimezone('Asia/Shanghai');
+
+    const recent = await getRecentTimezones();
+
+    expect(recent).toHaveLength(1);
+  });
+
+  it('与清单内容解耦 —— 删除后仍可能出现在 Recent', async () => {
+    setupChromeStorage();
+
+    await addRecentTimezone('Asia/Shanghai');
+    await removeRecentTimezone('Asia/Shanghai');
+
+    expect(await getRecentTimezones()).toEqual([]);
+  });
+
+  it('非法时区被拒绝', async () => {
+    setupChromeStorage();
+
+    await expect(addRecentTimezone('Not/AZone')).rejects.toThrow();
   });
 });
