@@ -180,7 +180,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 ### Tests for User Story 4 ⚠️
 
 - [X] T059 [P] [US4] 创建 `tests/unit/format-list-storage.test.ts`：覆盖 `settings.dateTimeFormats` 的规范化 —— 丢弃缺 `name`/`pattern` 的项、丢弃 `pattern` 不可解析的项、丢弃 `name` 为空的项、丢弃重复 `id`（保留首条）、`order` 压紧、**不足 1 条时回退到内置默认项**（`YYYY-MM-DD HH:mm:ss`）
-- [ ] T060 [P] [US4] 创建 `tests/unit/site-format-storage.test.ts`：覆盖 `settings.siteFormat` —— 目标格式不存在时视为未设置并**删除该记录**、空对象即未设置、不同站点的选择相互独立
+- [X] T060 [P] [US4] 创建 `tests/unit/site-format-storage.test.ts`：覆盖 `settings.siteFormat` —— 目标格式不存在时视为未设置并**删除该记录**、空对象即未设置、不同站点的选择相互独立
 
 ### Implementation for User Story 4
 
