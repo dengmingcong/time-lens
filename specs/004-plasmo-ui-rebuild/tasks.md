@@ -211,7 +211,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 ### Implementation for User Story 5
 
 - [X] T071 [US5] 创建 `src/shared/site-storage.ts`：`disabledSites.mirror`（local）与 `disabledSite:<origin>`（sync）的读写 —— 本地镜像 MUST **先写**且本地效果 MUST **立即生效**；sync MUST 与本地写入在**同一次用户操作内**发起；删除 MUST 同时作用于两个介质；MUST **按站点独立键**存放，MUST NOT 用单个数组项（避免冲突整体覆盖，research.md D9）
-- [ ] T072 [US5] 创建 `src/components/SiteSwitch.tsx`：主页头部的站点开关 —— MUST 反映**当前站点（origin）**的启用状态；**旁 MUST 显示当前站点的域名**（不含协议、端口与路径），使用户明确开关的作用对象（FR-007）；hover MUST 出现提示，且提示内容 MUST 说明**悬停后将执行的动作**（当前为开启态 → `Enable on this page`；当前为关闭态 → `Disable on this page`，FR-008）
+- [X] T072 [US5] 创建 `src/components/SiteSwitch.tsx`：主页头部的站点开关 —— MUST 反映**当前站点（origin）**的启用状态；**旁 MUST 显示当前站点的域名**（不含协议、端口与路径），使用户明确开关的作用对象（FR-007）；hover MUST 出现提示，且提示内容 MUST 说明**悬停后将执行的动作**（当前为开启态 → `Enable on this page`；当前为关闭态 → `Disable on this page`，FR-008）
 - [ ] T073 [US5] 更新 `src/popup.tsx`：头部接入 T072；`chrome://` 等**不匹配** `host_permissions` 的标签页 MUST 显示「本站点不支持站点开关」且**不渲染**开关，MUST NOT 报错（FR-057）；`tab.url` 在无权限时是 `undefined`（**不抛错**），MUST 优雅处理
 - [ ] T074 [US5] 更新 `src/contents/timelens.ts`：启动前读取拒绝清单 —— 未被关闭则启动探测器；被关闭则**静默不激活**（MUST NOT 显示任何 UI）；MUST NOT 依赖 `matches` 做运行时条件化
 - [ ] T075 [US5] 更新 `src/contents/timelens.ts`（T030 创建）：订阅 `TL_MESSAGES.SITE_DISABLED` —— 站点被关闭时 MUST 立即停止探测器与浮层（MUST 走消息通道通知已注入的内容脚本，MUST NOT 依赖重新加载页面）
