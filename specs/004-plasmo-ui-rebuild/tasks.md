@@ -49,7 +49,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T011 [P] 创建 `src/components/ui/input-group.tsx`（**手写**：legacy `new-york` 未收录）：导出 `InputGroup` / `InputGroupInput` / `InputGroupAddon` / `InputGroupButton` / `InputGroupText` / `InputGroupTextarea`；结构为普通 `div` + `Input`，MUST NOT 引入第三方依赖
 - [X] T012 把 `public/icons/icon-128.png` 复制为 `assets/icon.png`（Plasmo 自动生成 `gen-assets/icon{16,32,48,64,128}.plasmo.png` 并写入清单的 `icons` 字段）；删除整个 `public/icons/` 目录
 - [X] T013 删除 `public/manifest.json`（Plasmo 自己生成清单；MUST NOT 与 `package.json` 的 `manifest` 字段并存 —— 两份清单源会漂移，契约约束 17）与 `vite.config.ts`（Plasmo 取代自建多入口构建）与 `scripts/package.mjs`（由 `plasmo package` 取代）
-- [ ] T014 更新 `vitest.config.ts`：`environment: 'jsdom'` 保留；新增 `setupFiles: ['./tests/setup.ts']`；**保留**顶层 `process.env.TZ = process.env.VITEST_Z ?? 'UTC'`（顶层赋值对所有 pool 生效，`test.env` 只对 forks/vmForks 生效）
+- [X] T014 更新 `vitest.config.ts`：`environment: 'jsdom'` 保留；新增 `setupFiles: ['./tests/setup.ts']`；**保留**顶层 `process.env.TZ = process.env.VITEST_Z ?? 'UTC'`（顶层赋值对所有 pool 生效，`test.env` 只对 forks/vmForks 生效）
 - [ ] T015 [P] 创建 `tests/setup.ts`：补齐 jsdom 缺失的 `PointerEvent`、`ResizeObserver`、`matchMedia`、`DOMRect`（Radix 组件在 jsdom 下做交互测试的前置，research.md D8）；并在 `package.json` 的 devDependencies 新增 `@testing-library/react`、`@testing-library/user-event`、`@testing-library/jest-dom`
 
 **Checkpoint**: 构建底座已是 Plasmo、样式已是 Tailwind v3 + shadcn 令牌、组件库就位 —— 但入口文件尚未迁移，扩展此时**不可构建**，下一步立即修复
