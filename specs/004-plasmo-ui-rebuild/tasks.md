@@ -239,7 +239,13 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - Chrome 158（headless=new）+ CDP 加载 `build/chrome-mv3-prod/`：清单 `permissions=["storage"]`、`host_permissions=["http://*/*","https://*/*"]`、内容脚本 `matches` 与 `exclude_matches`（Chrome 应用商店）齐备。
   - 实测弹窗 `documentElement` 宽 **400px**、文档滚动高度 **469px**（≤ 600）。
   - 全站访问安装提示由清单推导（research.md D12-b）：`effective_hosts` 覆盖全部 URL → Chrome 显示「Read and change all your data on all websites」，与 2026-12-20 的用户批准一致。
-- [ ] T087 运行 `quickstart.md` §3~§8 的功能验证：双向转换器（3 种时间戳形态 + 2 种日期时间格式 + 无时区信息按本地时区）、时区清单（4 个多维关键词 + Recent + 洲分组 + 拖动 + 行内删除 + 满额禁用）、设置视图（格式列表增删改排序 + 滑块 + 站点格式记忆）、站点开关与跨设备同步（**需两台已登录同一浏览器账号的设备**）、页面内浮层完整格式、深浅色与键盘可达性
+- [X] T087 运行 `quickstart.md` §3~§8 的功能验证：双向转换器（3 种时间戳形态 + 2 种日期时间格式 + 无时区信息按本地时区）、时区清单（4 个多维关键词 + Recent + 洲分组 + 拖动 + 行内删除 + 满额禁用）、设置视图（格式列表增删改排序 + 滑块 + 站点格式记忆）、站点开关与跨设备同步（**需两台已登录同一浏览器账号的设备**）、页面内浮层完整格式、深浅色与键盘可达性
+  - 浏览器实测：时间戳 ↔ 日期时间双向转换结果一致（`2026-12-16 16:13:20` → 上海 `16:13:20` / 纽约 `03:13:20`）。
+  - 时区检索「Beijing」命中且搜索态为扁平结果；下拉按洲分组；行内删除出现 `Delete this timezone?` 确认。
+  - 设置视图：新增格式 `MM/DD/YYYY hh:mm A` 实时预览 `12/21/2026 07:35 AM`，并**立即**出现在主页格式下拉（无需重启）。
+  - 站点开关：关停后页面内浮层立即消失、拒绝清单写入本地镜像与 `disabledSite:<origin>` 同步键；重新启用后**同一页面**恢复工作（修复了两个只在真实浏览器里暴露的缺陷，research.md D13-n / D13-o）。
+  - 页面内浮层为完整格式 `(UTC+08:00) Asia/Shanghai - Beijing, Shanghai`；浅色 / 深色令牌均已截图核对。
+  - ⚠️ **跨设备同步**（同一浏览器账号的两台设备）无法在本环境验证，保留为人工验收项。
 - [ ] T088 验证 `quickstart.md` §2.1 的权限提示与 §6 的剪贴板：复制 MUST 在**未声明 `clipboardWrite`** 的前提下可用（依赖 Chrome 的历史兼容行为，契约约束 62）；若失败 MUST 停下并按章程原则九单独确认是否加权限
 - [ ] T089 更新 `.specify/feature.json` 指向本特性目录（如尚未指向）；确认 `specs/004-plasmo-ui-rebuild/` 下的 `plan.md` / `research.md` / `data-model.md` / `quickstart.md` / `contracts/` 与实现一致，任何实现期的偏离 MUST 回写进 `research.md` 的决策条目
 
