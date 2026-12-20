@@ -549,6 +549,70 @@ export function cn(...inputs: ClassValue[]) {
 | 8 | shadcn CLI MUST 用 **2.x**（v3 流程），MUST NOT 用 `shadcn@latest` | 最新 CLI 默认 v4 + `tw-animate-css` —— 与 Plasmo 不兼容（D6） |
 | 9 | 组件源码 MUST 只被 `src/components/**` 与 `src/tabs/**` 引用，MUST NOT 被内容脚本引用 | 内容脚本零 UI 库（D14） |
 
+### 检索方法说明
+
+> 本节的结论**来自实跑**：在临时目录搭了一个 Vite + React 19 + Tailwind v4 工程，
+> 跑 `npx shadcn@latest init -b radix -p nova -y` 与 `shadcn add`（16 个组件），
+> 逐个检查产出的源码与 **production build 的真实体积**，而不是只读文档。
+
+### 关键发现：registry 已经变成「4 bases × 8 styles」，`new-york` 已冻结
+
+| 项 | 现状 |
+|----|------|
+| `components.json` 的 `style` | 不再是 `new-york`；现在是 `radix-{vega,nova,maia,lyra,mira,luma,sera,rhea}` / `base-*` / `aria-*` / `ui-sdk-*` 四族 |
+| legacy `new-york` | **仍存在但已冻结**；它是**唯一**面向 Tailwind v3 的风格（HSL 令牌三元组 + `@tailwind base/components/utilities` + `clsx`+`tailwind-merge` + `@plugin "tailwindcss-animate"`） |
+| `cn()` | 新 bases 用新包 **`cn@0.5.2`**（`export { cn } from "cn"`，编译期合并表）；legacy `new-york` 仍用 `twMerge(clsx(...))` |
+| 独立的 `combobox` 组件 | 存在于新 bases，但 `radix-*` 风格下它包的是 **Base UI**（`@base-ui/react`），**不是 Radix**（Radix 没有 combobox 原语） |
+| CLI 能否 init Plasmo | ❌ **不能** —— `shadcn init` 报 *"We could not detect a supported framework"*，Plasmo 不在 CLI 的模板清单里。**必须手工写 `components.json`**（社区通行做法） |
+
+> **这反而印证了 D6 的选择**：我们因为 Plasmo 锁了 Tailwind v3，而 legacy `new-york`
+> 正是**唯一**为 Tailwind v3 准备好的风格 —— 两条约束恰好对齐，不需要任何妥协。
+> 代价是该风格已冻结（新组件不再有 v3 版本），少数缺失组件（如 `input-group`）
+> 需要手写 —— 它们本身很简单（纯 div + Input）。
+
+### 实测体积（production build，React 19 + 本项目所需的 16 个组件）
+
+| 构建 | JS raw | JS gzip | CSS raw | CSS gzip |
+|------|--------|---------|---------|---------|
+| React 19 + react-dom 裸装 | 218.55 kB | 68.19 kB | — | — |
+| + `switch`（单个 Radix 组件） | 259.26 kB | 84.04 kB | — | — |
+| **16 个组件，不含 `combobox`** | **415.03 kB** | **132.33 kB** | **72.32 kB** | **11.87 kB** |
+| 16 个组件，**含** `combobox`（Base UI） | 532.43 kB | 172.56 kB | 67.36 kB | 11.07 kB |
+
+| 结论 | 数字 |
+|------|------|
+| Radix + cmdk + shadcn 组件，相对裸 React 的增量 | **+196 kB raw / +64 kB gzip** |
+| **Base UI 的 `combobox` 单独代价** | **+117 kB raw / +40 kB gzip** → **跳过，用 Popover + Command** |
+| 去掉 Geist 字体包（5 个 woff2 子集） | **省 76 kB** → 用系统字体栈 |
+| 弹窗总载荷预估 | **约 180–220 kB gzip**（含 React + 全部组件 + CSS） |
+
+### `radix-ui` 统一包 vs 各个 `@radix-ui/react-*` 包 —— **体积无差异**
+
+A/B 实测：
+
+```
+import { Switch as SwitchPrimitive } from "radix-ui"   → 259.26 kB / 84.04 kB gzip
+import * as SwitchPrimitive from "radix-ui/switch"     → 259.24 kB / 84.03 kB gzip
+```
+
+**完全一致** —— `radix-ui@1.9.1` 声明了 `"sideEffects": false`，Parcel / Rollup / esbuild
+都能把根 barrel 里未用到的 61 个原语摇掉。
+
+> ⚠️ **修正 D16 的表述**：选**各个包**的理由**不是体积**，而是 **shadcn `new-york` 组件源码的
+> import 路径就是 `@radix-ui/react-switch` 等**。统一包是 v4 时代 `radix-*` 风格的产物。
+> 体积上两者等价，选哪个都不影响包体。
+
+### 其它实测结论
+
+| # | 结论 |
+|---|------|
+| 1 | **CSP 安全**：对 `radix-ui` / `cmdk` / `lucide-react` / `cn` 的 dist 全量 grep `new Function` / `eval(` → **零命中**。`cn` 是表驱动的合并引擎，不做代码生成。扩展页 CSP 是 `script-src 'self'; object-src 'self'`；`style-src` **不受限**，所以 Radix Popper 用内联 `transform` 定位没问题 |
+| 2 | **`shadcn` npm 包 MUST 保持 devDependency** —— 它是 Node CLI（依赖 `execa` / `open` / `ora` / `zod` / `ts-morph` / `@babel/*`），绝不能进扩展 bundle。v3 流程下**连 `shadcn/tailwind.css` 都不需要**（那是 v4 的 `@import`） |
+| 3 | **shadcn 没有可排序列表组件** —— 只能用 pointer events 自研（D8） |
+| 4 | **Plasmo#1193**（shadcn Select 在 Firefox 构建下失效）→ 本项目仅支持 Chromium，**无影响** |
+| 5 | **`shadcn` 没有 `new-york` 风格的 `input-group`** → 需手写（纯 div + Input，无第三方依赖） |
+| 6 | **Dark mode 在扩展里无 CSP 障碍** —— 纯 CSS + `matchMedia`，无 `eval`、无远程资源、无清单变更。唯一注意点：`localStorage` 在 `chrome-extension://` 上按 origin 隔离可用 |
+
 ### 已规避的经典坑
 
 | 坑 | 本轮状态 |
@@ -612,10 +676,11 @@ export function cn(...inputs: ClassValue[]) {
 | 7 | 商店列表 MUST 在描述里解释「默认在所有网站生效 + 可按站点关停」（审核与用户知情） |
 | 8 | 扩展详情页 MUST 有权限用途说明 —— 章程附加约束「权限」的要求 |
 
-### 待确认（阻塞发布，不阻塞实现）
+### 已确认（2026-12-20）
 
-> **全站访问权限必须由用户单独点头**（章程原则九：权限声明的增删 MUST 单独确认）。
-> 实现阶段 MUST 在 `quickstart.md` §2.1 留出专项验证步骤，确认安装提示与预期一致。
+> **全站访问权限已由用户单独批准**（章程原则九：权限声明的增删 MUST 单独确认）。
+> 实现阶段仍 MUST 在 `quickstart.md` §2.1 走一遍专项验证，确认实际安装提示与预期一致；
+> 不一致时 MUST 停下并向用户报告。
 
 ---
 
