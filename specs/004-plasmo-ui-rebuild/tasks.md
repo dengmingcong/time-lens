@@ -133,7 +133,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T045 [P] [US2] 创建 `tests/unit/datetime-parse.test.ts`：覆盖「先按当前所选格式解析，失败后再按 ISO 解析」「两种都能解析时当前格式优先」「带 `Z` 或 UTC 偏移的 ISO 按其自带时区理解」「不带时区信息的按**浏览器本地时区**理解」「两种都解析失败返回 null」
+- [X] T045 [P] [US2] 创建 `tests/unit/datetime-parse.test.ts`：覆盖「先按当前所选格式解析，失败后再按 ISO 解析」「两种都能解析时当前格式优先」「带 `Z` 或 UTC 偏移的 ISO 按其自带时区理解」「不带时区信息的按**浏览器本地时区**理解」「两种都解析失败返回 null」
 
 ### Implementation for User Story 2
 
