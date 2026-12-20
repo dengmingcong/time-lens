@@ -230,7 +230,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T079 [P] 创建 `src/tabs/batch.tsx` 的视觉重做：按 shadcn/ui + 同一套令牌 + 英文文案重做批量转换页的 UI（FR-055 要求「按新视觉语言重做」）；MUST **保留** `src/lib/jmespath-batch.ts` 的解析与提取规则不变、**保留**会话状态只在 React 内存、**保留**「切换标签页不丢失粘贴内容」的行为；错误 MUST 继续以**英文内联提示**呈现，MUST NOT 使用 `alert()` / `confirm()`
 - [X] T080 [P] 更新 `src/content/popup-render.ts` 与 `src/content/content.css`：页面内浮层的时区行 MUST 使用与主页**完全一致的完整格式**（`UTC 偏移 + IANA 标识 + 可读地名`），MUST NOT 继续使用 v0.3.0 的「日期时间 + UTC 偏移 + 时区 ID」三段式（FR-052）；浮层 MUST 保持在视口内且**不遮挡**被双击的原始文本；MUST 保留既有的拖动 / 固定 / 复制 / 自动消失行为
 - [X] T081 更新 `src/content/content.css` 的字号层级：页面内浮层的日期时间与偏移 MUST 用 14px 正常样式、UTC 偏移与 IANA 标识 MUST 用较小字号（12px）与较淡颜色（章程 v1.4.0「附加约束 · 日期时间格式」）
-- [ ] T082 更新 `src/shared/storage.ts` 的 `formatUtcOffset` 调用链：`src/content/popup-content.ts` 的 `buildZoneRows` MUST 保持「格式在弹窗创建时定格、时区清单是实时的」的刷新语义（`shouldRefreshOnChange` 只认时区键）
+- [X] T082 更新 `src/shared/storage.ts` 的 `formatUtcOffset` 调用链：`src/content/popup-content.ts` 的 `buildZoneRows` MUST 保持「格式在弹窗创建时定格、时区清单是实时的」的刷新语义（`shouldRefreshOnChange` 只认时区键）
 - [ ] T083 [P] 更新 `README.md` 与扩展描述：全部改为英文；说明「默认在所有网站生效 + 可按站点关停」与权限用途（章程 v1.4.0「附加约束 · 权限」要求在扩展设置中解释权限用途）
 - [ ] T084 更新 `CHANGELOG.md`：新增 v0.4.0 段落，记录用户可见变更 —— 全新英文界面、Plasmo + shadcn/ui 底座、双向转换器、时区清单、用户自维护格式列表、站点默认启用与跨设备同步
 - [ ] T085 运行 `quickstart.md` §1 的静态门禁：`pnpm typecheck`（0 errors）、`pnpm lint`（0 warnings）、`pnpm format:check`、`pnpm test`（全部通过）、`pnpm build`、`pnpm package`；MUST NOT 提交 `build/` 与 `*.zip` 产物
