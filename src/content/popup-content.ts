@@ -1,7 +1,9 @@
 /**
  * 弹窗显示内容的纯逻辑 —— **行生成**与**刷新条件**。
  *
- * 从入口模块（`src/content/index.ts`）抽出，好让这两条规则能被单元测试覆盖：
+ * 契约：contracts/popup-ui.md §3.2；data-model.md §2.1。
+ *
+ * 三条规则：
  *
  * 1. **空时区列表回退**到浏览器本地时区一行（data-model.md §2.1「空列表回退规则」）。
  * 2. **显示格式由调用方传入** —— 弹窗创建时定格（spec.md US5 场景 4：
@@ -11,21 +13,21 @@
  */
 
 import { formatZoneLine } from '../lib/datetime-format';
+import { formatUtcOffsetLabel, getTimezonePlaceName } from '../lib/timezone-format';
 import { STORAGE_KEY_TIMEZONES } from '../shared/constants';
-import type { DateTimeFormatId } from '../shared/types';
 import type { ZoneRow } from './popup-render';
 
 /**
  * 生成弹窗的各行。
  *
  * @param timezones 已配置的时区（可为空 → 回退到浏览器本地时区一行）
- * @param formatId  显示格式 —— **由调用方在弹窗创建时定格传入**
+ * @param pattern   显示格式串 —— **由调用方在弹窗创建时定格传入**
  * @param epochMs   被识别出的时间戳时刻（Unix 毫秒）—— 弹窗显示的是**它**的
  *                  本地时间，MUST NOT 用 `Date.now()` 代替
  */
 export function buildZoneRows(
   timezones: readonly { id: string }[],
-  formatId: DateTimeFormatId,
+  pattern: string,
   epochMs: number,
 ): ZoneRow[] {
   // 回退只发生在渲染层，MUST NOT 写入存储
@@ -36,7 +38,9 @@ export function buildZoneRows(
 
   return ids.map((timezoneId, index) => ({
     timezoneId,
-    ...formatZoneLine(epochMs, timezoneId, formatId),
+    ...formatZoneLine(epochMs, timezoneId, pattern),
+    utcOffsetLabel: formatUtcOffsetLabel(epochMs, timezoneId),
+    placeText: getTimezonePlaceName(timezoneId),
     isPrimary: index === 0,
   }));
 }

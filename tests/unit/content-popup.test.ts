@@ -15,12 +15,16 @@ const ROWS: ZoneRow[] = [
     timezoneId: 'Asia/Shanghai',
     dateTimeText: '2024-01-08 12:00:00',
     offsetText: '+0800',
+    utcOffsetLabel: 'UTC+08:00',
+    placeText: 'Beijing, Shanghai',
     isPrimary: true,
   },
   {
     timezoneId: 'America/New_York',
     dateTimeText: '2024-01-07 23:00:00',
     offsetText: '-0500',
+    utcOffsetLabel: 'UTC-05:00',
+    placeText: 'New York',
   },
 ];
 
@@ -39,7 +43,7 @@ afterEach(() => {
 });
 
 describe('renderZoneRows', () => {
-  it('每行 = 日期时间 + 空格 + 偏移量 + 空格 + 时区 ID', () => {
+  it('每行 = 完整格式标签 + 日期时间 + 偏移量（FR-052）', () => {
     const container = document.createElement('div');
     renderZoneRows(container, ROWS);
 
@@ -47,9 +51,19 @@ describe('renderZoneRows', () => {
     expect(lines).toHaveLength(2);
 
     const time = lines[0]?.querySelector('.tl-time');
-    const zone = lines[0]?.querySelector('.tl-zone');
+    const label = lines[0]?.querySelector('.tl-label');
     expect(time?.textContent).toBe('2024-01-08 12:00:00 +0800');
-    expect(zone?.textContent).toBe('Asia/Shanghai');
+    expect(label?.textContent).toBe('(UTC+08:00) Asia/Shanghai - Beijing, Shanghai');
+  });
+
+  it('标签拆成「UTC 偏移 / IANA 标识 / 可读地名」三段，便于分级字号', () => {
+    const container = document.createElement('div');
+    renderZoneRows(container, ROWS);
+
+    const line = container.querySelector('.tl-row');
+    expect(line?.querySelector('.tl-label-offset')?.textContent).toBe('(UTC+08:00) ');
+    expect(line?.querySelector('.tl-label-zone')?.textContent).toBe('Asia/Shanghai');
+    expect(line?.querySelector('.tl-label-place')?.textContent).toBe(' - Beijing, Shanghai');
   });
 
   it('新识别结果替换旧内容（同一时刻只有一个弹窗）', () => {

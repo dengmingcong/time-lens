@@ -1,8 +1,10 @@
 /**
  * 弹窗内容渲染与定位。
  *
- * 渲染契约：每行 = 「日期时间 + 空格 + 偏移量 + 空格 + 时区 ID」，
- * 其中日期时间与偏移量为 14px 常规色、时区 ID 为 12px 淡灰（FR-003-2）。
+ * 渲染契约（v0.4.0 / FR-052）：每行 = 「完整格式标签 + 本地时间」，
+ * 其中完整格式标签为 `UTC 偏移 + IANA 标识 + 可读地名`
+ * （如 `(UTC+08:00) Asia/Shanghai - Beijing, Shanghai`），
+ * 且 **UTC 偏移与 IANA 标识用 12px 淡色**，本地时间用 14px 常规色。
  *
  * 定位：使用选区矩形的**视口坐标**（`position: fixed` 的坐标系天然一致）；
  * 下方空间不足时翻转到上方，最后统一夹取到视口内。
@@ -12,10 +14,14 @@
 export interface ZoneRow {
   /** IANA 时区 ID。 */
   timezoneId: string;
-  /** 按预设格式化后的本地时间。 */
+  /** 按格式串渲染后的本地时间。 */
   dateTimeText: string;
   /** UTC 偏移量，形如 `+0800`。 */
   offsetText: string;
+  /** UTC 偏移的完整形态，形如 `UTC+08:00`。 */
+  utcOffsetLabel: string;
+  /** 可读地名，形如 `Beijing, Shanghai`。 */
+  placeText: string;
   /** 是否为「主时区」（用户配置中的第一个时区）。 */
   isPrimary?: boolean;
 }
@@ -45,16 +51,36 @@ export function renderZoneRows(container: HTMLElement, rows: ZoneRow[]): void {
     const line = document.createElement('div');
     line.className = 'tl-row';
 
-    const time = document.createElement('span');
-    time.className = 'tl-time';
-    time.textContent = `${row.dateTimeText} ${row.offsetText}`;
+    // 第 1 行：完整格式标签（UTC 偏移 + IANA 标识 + 可读地名）
+    const label = document.createElement('div');
+    label.className = 'tl-label';
+
+    const offset = document.createElement('span');
+    offset.className = 'tl-label-offset';
+    offset.textContent = `(${row.utcOffsetLabel}) `;
 
     const zone = document.createElement('span');
-    zone.className = 'tl-zone';
+    zone.className = 'tl-label-zone';
     zone.textContent = row.timezoneId;
 
-    line.appendChild(time);
-    line.appendChild(zone);
+    const place = document.createElement('span');
+    place.className = 'tl-label-place';
+    place.textContent = ` - ${row.placeText}`;
+
+    label.append(offset, zone, place);
+
+    // 第 2 行：本地时间 + 偏移量
+    const time = document.createElement('div');
+    time.className = 'tl-time';
+    time.textContent = row.dateTimeText;
+
+    const shift = document.createElement('span');
+    shift.className = 'tl-shift';
+    shift.textContent = row.offsetText;
+
+    time.append(' ', shift);
+
+    line.append(label, time);
     container.appendChild(line);
   }
 }

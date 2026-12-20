@@ -4,7 +4,7 @@ import { renderZoneRows } from '../../src/content/popup-render';
 import { parseTimestamp } from '../../src/lib/timestamp';
 import {
   STORAGE_KEY_AUTO_DISMISS,
-  STORAGE_KEY_FORMAT,
+  STORAGE_KEY_DATE_TIME_FORMATS,
   STORAGE_KEY_TIMEZONES,
 } from '../../src/shared/constants';
 
@@ -18,6 +18,11 @@ import {
 /** contracts/datetime-format.md §4 基准瞬时：UTC 2024-01-08T04:00:00Z。 */
 const BASE_EPOCH_MS = Date.UTC(2024, 0, 8, 4, 0, 0);
 
+/** ISO 格式串。 */
+const ISO = 'YYYY-MM-DD HH:mm:ss';
+/** 美式格式串（12 小时制）。 */
+const US = 'MM/DD/YYYY h:mm A';
+
 /** 构造一个最小可用的存储变更对象。 */
 function change(): chrome.storage.StorageChange {
   return { oldValue: undefined, newValue: 'x' };
@@ -27,7 +32,7 @@ describe('buildZoneRows', () => {
   it('已配置 2 个时区 → 2 行，顺序与配置一致', () => {
     const rows = buildZoneRows(
       [{ id: 'Asia/Shanghai' }, { id: 'America/New_York' }],
-      'iso',
+      ISO,
       BASE_EPOCH_MS,
     );
 
@@ -36,18 +41,20 @@ describe('buildZoneRows', () => {
     expect(rows[1]?.timezoneId).toBe('America/New_York');
   });
 
-  it('每行 = 日期时间 + 偏移量 + 时区 ID', () => {
-    const rows = buildZoneRows([{ id: 'Asia/Shanghai' }], 'iso', BASE_EPOCH_MS);
+  it('每行 = 日期时间 + 偏移量 + 完整格式标签（FR-052）', () => {
+    const rows = buildZoneRows([{ id: 'Asia/Shanghai' }], ISO, BASE_EPOCH_MS);
 
     expect(rows[0]?.dateTimeText).toBe('2024-01-08 12:00:00');
     expect(rows[0]?.offsetText).toBe('+0800');
+    expect(rows[0]?.utcOffsetLabel).toBe('UTC+08:00');
+    expect(rows[0]?.placeText).toBe('Beijing, Shanghai');
     expect(rows[0]?.timezoneId).toBe('Asia/Shanghai');
   });
 
   it('只有第一个时区是主时区', () => {
     const rows = buildZoneRows(
       [{ id: 'Asia/Shanghai' }, { id: 'America/New_York' }],
-      'iso',
+      ISO,
       BASE_EPOCH_MS,
     );
 
@@ -58,15 +65,15 @@ describe('buildZoneRows', () => {
   it('空列表回退到浏览器本地时区一行（data-model §2.1）', () => {
     const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-    const rows = buildZoneRows([], 'iso', BASE_EPOCH_MS);
+    const rows = buildZoneRows([], ISO, BASE_EPOCH_MS);
 
     expect(rows).toHaveLength(1);
     expect(rows[0]?.timezoneId).toBe(local);
   });
 
-  it('显示格式由入参决定：iso 与 us 产出不同的时间文本', () => {
-    const iso = buildZoneRows([{ id: 'Asia/Shanghai' }], 'iso', BASE_EPOCH_MS);
-    const us = buildZoneRows([{ id: 'Asia/Shanghai' }], 'us', BASE_EPOCH_MS);
+  it('显示格式由入参决定：两种格式产出不同的时间文本', () => {
+    const iso = buildZoneRows([{ id: 'Asia/Shanghai' }], ISO, BASE_EPOCH_MS);
+    const us = buildZoneRows([{ id: 'Asia/Shanghai' }], US, BASE_EPOCH_MS);
 
     expect(iso[0]?.dateTimeText).toBe('2024-01-08 12:00:00');
     expect(us[0]?.dateTimeText).toBe('01/08/2024 12:00 PM');
@@ -75,9 +82,9 @@ describe('buildZoneRows', () => {
   it('时区列表是活的、格式是调用方给定的：同一列表不同格式各自独立', () => {
     const list = [{ id: 'Asia/Shanghai' }];
 
-    // 模拟「弹窗创建时定格了 iso」与「当前配置已变成 us」两个时刻
-    const captured = buildZoneRows(list, 'iso', BASE_EPOCH_MS);
-    const current = buildZoneRows(list, 'us', BASE_EPOCH_MS);
+    // 模拟「弹窗创建时定格了 ISO」与「当前配置已变成 US」两个时刻
+    const captured = buildZoneRows(list, ISO, BASE_EPOCH_MS);
+    const current = buildZoneRows(list, US, BASE_EPOCH_MS);
 
     expect(captured[0]?.dateTimeText).toBe('2024-01-08 12:00:00');
     expect(current[0]?.dateTimeText).toBe('01/08/2024 12:00 PM');
@@ -90,7 +97,7 @@ describe('shouldRefreshOnChange', () => {
   });
 
   it('显示格式变化 → 不刷新已打开的弹窗（US5 场景 4）', () => {
-    expect(shouldRefreshOnChange({ [STORAGE_KEY_FORMAT]: change() })).toBe(false);
+    expect(shouldRefreshOnChange({ [STORAGE_KEY_DATE_TIME_FORMATS]: change() })).toBe(false);
   });
 
   it('自动消失时长变化 → 不刷新已打开的弹窗', () => {
@@ -105,7 +112,7 @@ describe('shouldRefreshOnChange', () => {
     expect(
       shouldRefreshOnChange({
         [STORAGE_KEY_TIMEZONES]: change(),
-        [STORAGE_KEY_FORMAT]: change(),
+        [STORAGE_KEY_DATE_TIME_FORMATS]: change(),
       }),
     ).toBe(true);
   });
@@ -120,14 +127,14 @@ describe('SC-001 弹窗呈现延迟 —— 扩展自身的贡献部分', () => {
     ];
 
     // 先热身一次（首次调用会构建时区目录缓存，属于一次性成本）
-    renderZoneRows(document.createElement('div'), buildZoneRows(timezones, 'iso', BASE_EPOCH_MS));
+    renderZoneRows(document.createElement('div'), buildZoneRows(timezones, ISO, BASE_EPOCH_MS));
 
     const runs = 20;
     const start = performance.now();
     for (let index = 0; index < runs; index += 1) {
       const parsed = parseTimestamp('1704700800');
       expect(parsed?.epochMs).toBe(1704700800000);
-      const rows = buildZoneRows(timezones, 'iso', BASE_EPOCH_MS);
+      const rows = buildZoneRows(timezones, ISO, BASE_EPOCH_MS);
       renderZoneRows(document.createElement('div'), rows);
     }
     const perRun = (performance.now() - start) / runs;
