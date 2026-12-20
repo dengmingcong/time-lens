@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addTimezone, removeTimezone } from '../../src/popup/timezone-actions';
+import { addTimezone, removeTimezone } from '../../src/components/timezone-actions';
 import { STORAGE_KEY_TIMEZONES } from '../../src/shared/constants';
 import type { TimezoneConfig } from '../../src/shared/types';
 
@@ -112,7 +112,7 @@ describe('addTimezone', () => {
     const result = await addTimezone('Asia/Tokyo');
 
     expect(result.ok).toBe(false);
-    expect(result.error).toBe('最多只能配置 3 个时区，请先删除一个');
+    expect(result.error).toBe('You can keep up to 3 time zones. Remove one first.');
     expect(result.timezones).toHaveLength(3);
   });
 
@@ -141,7 +141,7 @@ describe('addTimezone', () => {
     const result = await addTimezone('Not/AZone');
 
     expect(result.ok).toBe(false);
-    expect(result.error).toBe('无效的时区');
+    expect(result.error).toBe('Invalid timezone.');
     expect(result.timezones).toEqual([]);
   });
 });
