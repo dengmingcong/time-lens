@@ -69,7 +69,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T018 [P] 重写 `src/lib/datetime-format.ts`：`formatDateTime` / `formatZoneLine` 改为委托 T017 的记号引擎；**保留** `formatUtcOffset` 与 `Intl.DateTimeFormat` 实例**按 timezoneId 缓存**的策略（~48µs 构造 / ~3.8µs 热格式化，丢失即劣化）；`formatZoneLine` 改为返回 `{ dateTimeText, offsetText }`（复制文本构成不变，FR-038）
 - [X] T019 删除 `src/lib/format-catalog.ts`（固定 4 预设被「用户自维护的格式列表」取代，FR-018~FR-026）；`src/lib/jmespath-batch.ts` **一字不改**（FR-055 要求批量转换的解析与提取规则 MUST NOT 变化）
 - [X] T020 把 `src/lib/timezone.ts` 迁入（位置不变）：**保留** `isValidTimezoneId` / `getTimezoneDisplayName` / `getUtcOffsetMinutes` / `getTimezoneCatalogItem` / 419 条目录构建器 / 10 条 legacy 映射 / 懒构建缓存；`searchTimezones` 的**签名与返回形状保持不变**（索引扩展在 US3 阶段做，避免阻塞 US1/US2）
-- [ ] T021 新增 `src/lib/timezone-format.ts`：导出完整形式的渲染函数 `(epochMs, timezoneId) → string`，产出 `(UTC+08:00) Asia/Shanghai - Beijing, Shanghai` / `(GMT-05:00) America/New_York (EST/EDT)` 这类文本（FR-037）；「可读地名」取 IANA ID 末段（`Asia/Shanghai` → `Shanghai`），「时区缩写」取 CLDR 短名，取不到时回退为纯偏移量
+- [X] T021 新增 `src/lib/timezone-format.ts`：导出完整形式的渲染函数 `(epochMs, timezoneId) → string`，产出 `(UTC+08:00) Asia/Shanghai - Beijing, Shanghai` / `(GMT-05:00) America/New_York (EST/EDT)` 这类文本（FR-037）；「可读地名」取 IANA ID 末段（`Asia/Shanghai` → `Shanghai`），「时区缩写」取 CLDR 短名，取不到时回退为纯偏移量
 
 ### 2B 存储层（区域感知 + 新键）
 
