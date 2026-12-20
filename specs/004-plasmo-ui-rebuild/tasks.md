@@ -114,7 +114,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 
 ### Implementation for User Story 1
 
-- [ ] T039 [P] [US1] 创建 `src/components/TimezoneRow.tsx`：按 `contracts/popup-ui.md` §3.2（约束 19~26）实现时区行 —— 第 1 行 = 完整格式时区名（用 T021 的渲染函数，FR-037）+ 删除按钮；第 2 行 = 按用户所选格式渲染的时间字符串（`muted-foreground`）+ 复制按钮（`navigator.clipboard.writeText`，契约约束 61）；删除 MUST 为**行内确认**（原地替换该行操作区，MUST NOT 使用弹窗）；行 MUST 支持拖拽手柄 `GripVertical`（**仅手柄可发起拖拽**）；第 1 行 MUST NOT 渲染删除按钮
+- [X] T039 [P] [US1] 创建 `src/components/TimezoneRow.tsx`：按 `contracts/popup-ui.md` §3.2（约束 19~26）实现时区行 —— 第 1 行 = 完整格式时区名（用 T021 的渲染函数，FR-037）+ 删除按钮；第 2 行 = 按用户所选格式渲染的时间字符串（`muted-foreground`）+ 复制按钮（`navigator.clipboard.writeText`，契约约束 61）；删除 MUST 为**行内确认**（原地替换该行操作区，MUST NOT 使用弹窗）；行 MUST 支持拖拽手柄 `GripVertical`（**仅手柄可发起拖拽**）；第 1 行 MUST NOT 渲染删除按钮
 - [ ] T040 [P] [US1] 创建 `src/components/ConverterInput.tsx`：输入框 + 刷新按钮（`RotateCw` 图标）；左模式预填当前时间戳（10 位 + 三位小数，FR-030）；用户粘贴后按 T016 的形态识别结果决定刷新时的形态（FR-031）；解析失败 MUST 显示**英文内联提示**且**不清空输入**（FR-034）；MUST NOT 依赖 `blur` / `focusout` 提交任何数据（契约约束 54）
 - [ ] T041 [US1] 创建 `src/components/ModeToggle.tsx`：分段切换控件（shadcn `ToggleGroup`），左 = `Timestamp`、右 = `Datetime`；当前选中的方向预填对应内容（FR-030 / FR-032）；**两个方向各自独立维护输入**，切换时 MUST NOT 把一个方向的内容带入另一个方向、也 MUST NOT 静默改写对方已输入的内容（FR-035）
 - [ ] T042 [US1] 创建 `src/components/TimezoneList.tsx`：弹性滚动区（`flex: 1 1 auto; min-height: 0; overflow-y: auto`），按 `contracts/popup-ui.md` §1.3 渲染 T039 的时区行；MUST 是弹窗内**唯一**的滚动容器（契约约束 9）
