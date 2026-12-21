@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Check, Search } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -104,15 +104,15 @@ export default function TimezoneCombobox({
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
 
-  /** 搜索态：扁平结果（隐藏 Recent 分组）。 */
+  /** 搜索态：扁平结果（**包含**已添加的时区 —— 它们带对勾）。 */
   const flatResults = useMemo(() => {
     if (!query.trim()) {
       return [];
     }
-    return searchTimezones(query).filter((item) => !listedIds.has(item.id));
-  }, [query, listedIds]);
+    return searchTimezones(query);
+  }, [query]);
 
-  /** 浏览态：Recent + 按洲分组。 */
+  /** 浏览态：已添加（Added）+ 按洲分组（洲分组 MUST NOT 与 Added 重复）。 */
   const groups = useMemo(() => {
     if (query.trim()) {
       return [];
@@ -135,6 +135,17 @@ export default function TimezoneCombobox({
     }));
   }, [query, listedIds]);
 
+  /** 已添加的时区（按清单顺序）—— 单独成组，带对勾。 */
+  const addedItems = useMemo(() => {
+    if (query.trim()) {
+      return [];
+    }
+    const catalog = getTimezoneCatalog();
+    return timezones
+      .map((timezone) => catalog.find((item) => item.id === timezone.id))
+      .filter((item): item is TimezoneCatalogItem => Boolean(item));
+  }, [query, timezones]);
+
   const recentItems = useMemo(() => {
     if (query.trim()) {
       return [];
@@ -147,7 +158,10 @@ export default function TimezoneCombobox({
   }, [recent, query, listedIds]);
 
   const handleSelect = (timezoneId: string): void => {
-    onSelect(timezoneId);
+    // 已添加的时区带对勾且**不可再选** —— 但仍要收起面板。
+    if (!listedIds.has(timezoneId)) {
+      onSelect(timezoneId);
+    }
     setOpen(false);
     setQuery('');
   };
@@ -185,12 +199,28 @@ export default function TimezoneCombobox({
    * 展开态：结果面板（在上） + 搜索输入框（在下），全部在卡片内
    * ------------------------------------------------------------------ */
 
-  const renderItem = (item: TimezoneCatalogItem): React.JSX.Element => (
-    <CommandItem key={item.id} value={item.id} onSelect={() => handleSelect(item.id)}>
-      <span className="truncate">{item.id}</span>
-      <span className="ml-auto truncate text-xs text-muted-foreground">{item.city}</span>
-    </CommandItem>
-  );
+  const renderItem = (item: TimezoneCatalogItem): React.JSX.Element => {
+    const added = listedIds.has(item.id);
+    return (
+      <CommandItem
+        key={item.id}
+        value={item.id}
+        // 已添加的时区**不可再选**（添加是幂等的），但 MUST 继续显示并带对勾。
+        disabled={added}
+        onSelect={() => handleSelect(item.id)}
+        className={added ? 'text-muted-foreground' : undefined}
+      >
+        <span className="truncate">{item.id}</span>
+        <span className="ml-auto truncate text-xs text-muted-foreground">{item.city}</span>
+        {added ? (
+          <Check
+            className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+            aria-label="Already added"
+          />
+        ) : null}
+      </CommandItem>
+    );
+  };
 
   return (
     <div ref={rootRef} className="flex flex-col">
@@ -206,6 +236,10 @@ export default function TimezoneCombobox({
             </>
           ) : (
             <>
+              {addedItems.length > 0 ? (
+                <CommandGroup heading="Added">{addedItems.map(renderItem)}</CommandGroup>
+              ) : null}
+
               {recentItems.length > 0 ? (
                 <CommandGroup heading="Recent">{recentItems.map(renderItem)}</CommandGroup>
               ) : null}
