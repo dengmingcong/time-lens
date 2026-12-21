@@ -23,8 +23,13 @@
  * 未分层的样式优先级高于 `@layer` 里的样式，MUST NOT 被 `style.css` 里
  * `body { @apply bg-background }` 盖掉。
  * （`@layer` 需要同文件里有 `@tailwind base` 指令，这里没有。）
+ *
+ * ⚠️⚠️ 令牌是**裸的 HSL 三元组**（`--muted: 0 0% 96.1%`），
+ * MUST 用 `hsl(var(--muted))` 套上 —— 直接写 `var(--muted)` 是**非法值**，
+ * 整条声明会被丢弃，属性退回 `transparent`（继承值），
+ * 于是画布之外又变回白色（第一版就是这么翻车的）。
  */
 html,
 body {
-  background-color: var(--muted);
+  background-color: hsl(var(--muted));
 }
