@@ -31,8 +31,8 @@ const MAX_ITEMS_PER_CONTINENT = 12;
 /** 浮层与入口之间的间隙（px）。 */
 const PANEL_GAP = 8;
 
-/** 浮层的最小高度（px）—— 主页极矮时的兜底。 */
-const MIN_PANEL_HEIGHT = 160;
+/** 浮层的兜底高度（px）—— 量不出来时（首帧 / 无布局环境）用。 */
+const MIN_PANEL_HEIGHT = 120;
 
 /**
  * 时区组合框 —— 入口在卡片里，**搜索面板浮在入口的上方**。
@@ -52,9 +52,13 @@ const MIN_PANEL_HEIGHT = 160;
  *
  * ## 但也不能「盖住整个主页」
  *
- * 面板 MUST 锚在**入口的上方**（`bottom-full`）、高度有限，
- * 四周 MUST 看得见主页 —— 一张比主页还大的浮层看着像「弹出了弹窗」，
- * 而不是一个下拉。
+ * 面板 MUST 锚在**入口的上方**（`bottom-full`）、**与入口同宽**、高度止于
+ * **头部下方** —— 头部（品牌 + 站点开关 + 齿轮）MUST 仍然看得见。
+ *
+ * 宽度上，业界默认都是「**下拉宽度 = 触发器宽度**」（Radix 的
+ * `--radix-popover-trigger-width`、AntD 的 `dropdownMatchSelectWidth`、
+ * MUI 的 `popperWidth: 'same'`）：浮层比触发器还宽、还顶满整个弹窗时，
+ * 看着就不像「挂在按钮下面的下拉」，而是「主页整个变成了搜索页」。
  *
  * ⚠️ MUST NOT 使用 Radix `Popover` / `Dialog` —— `Dialog` 强制包 `RemoveScroll`，
  * 往 `body` 注入 `overflow:hidden !important` + `margin-right:15px !important` →
@@ -71,15 +75,15 @@ export default function TimezoneCombobox({
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<RecentTimezoneEntry[]>([]);
   /**
-   * 浮层的几何 —— 覆盖主页里入口**上方**的全部空间。
+   * 浮层的高度（px）—— **头部下方 → 入口上方**的那段空间。
    *
-   * `null` = 还没量（首帧）→ 用类名里的兜底值。
+   * `null` = 还没量（首帧）→ 用类名里的兜底高度。
    *
-   * - `height`：入口上边缘 → 画布上边缘（减去间隙）；
-   * - `inset`：入口左边缘 → 画布左边缘（负数）—— 浮层因此与**画布同宽**，
-   *   不会在主页的头部两侧露出两条边。
+   * 宽度**不用量**：浮层用 `inset-x-0`，宽度 = 触发器（入口）的宽度 ——
+   * 业界默认就是「下拉宽度 = 触发器宽度」（Radix `--radix-popover-trigger-width`、
+   * AntD `dropdownMatchSelectWidth`、MUI `popperWidth: 'same'`）。
    */
-  const [panelBox, setPanelBox] = useState<{ height: number; inset: number } | null>(null);
+  const [panelHeight, setPanelHeight] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -100,13 +104,17 @@ export default function TimezoneCombobox({
   }, [open]);
 
   /**
-   * 浮层几何 —— **盖住主页里入口上方的全部空间**。
+   * 浮层的高度 —— **头部下方 → 入口上方**的那段空间。
    *
-   * 弹窗的高度是**内容驱动**的（清单越长弹窗越高），所以这个高度是浮动的：
-   * 写死一个值要么留白、要么盖过主页顶端。
+   * 两个边界：
    *
-   * 展开那一刻量一次：面板正好从**画布顶端**长到入口脚下，把主页**整个盖住**
-   * （入口本身仍在下面，作为锚点与开关），并与画布**同宽**。
+   * - 上边界 = **头部**（品牌 + 站点开关 + 齿轮）的下边缘 + 间隙 ——
+   *   头部 MUST 仍然看得见。浮层一旦比触发器窄、又盖到主页顶端，
+   *   就会把品牌与齿轮切掉一半（齿轮按钮被盖掉右半边 → 看着像坏了）。
+   * - 下边界 = 入口的上边缘 - 间隙（`mb-2` 已经留了这 8px）。
+   *
+   * 弹窗的高度是**内容驱动**的（清单越长弹窗越高），所以这段空间是浮动的：
+   * 写死一个值要么留白、要么盖过头部。
    */
   useLayoutEffect(() => {
     if (!open) {
@@ -118,13 +126,11 @@ export default function TimezoneCombobox({
       return;
     }
     const rootRect = root.getBoundingClientRect();
-    const canvasRect = canvas.getBoundingClientRect();
-    const height = rootRect.top - canvasRect.top - PANEL_GAP;
-    const inset = canvasRect.left - rootRect.left;
-    setPanelBox({
-      height: Math.max(MIN_PANEL_HEIGHT, Math.floor(height)),
-      inset: Math.floor(inset),
-    });
+    const header = canvas.querySelector<HTMLElement>('[data-popup-header]');
+    const top = header ? header.getBoundingClientRect().bottom : canvas.getBoundingClientRect().top;
+    const available = rootRect.top - top - PANEL_GAP * 2;
+    // 量不出来（首帧 / 无布局环境）→ 用兜底高度
+    setPanelHeight(available > 0 ? Math.floor(available) : MIN_PANEL_HEIGHT);
   }, [open]);
 
   // ⌘K / Ctrl+K 聚焦搜索框（契约约束 56）
@@ -231,7 +237,6 @@ export default function TimezoneCombobox({
           <span className="font-mono text-xs tabular-nums text-muted-foreground/80">
             {formatUtcOffsetLabel(now, item.id)}
           </span>
-          <span className="max-w-[72px] truncate text-xs text-muted-foreground">{item.city}</span>
           {added ? (
             <Check
               className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
@@ -274,26 +279,18 @@ export default function TimezoneCombobox({
        * 浮层 —— **锚在入口上方**的搜索面板（契约约束 34-e / 34-f）。
        *
        * 搜索 UI 与主页**不在同一层**：它是一张浮在主页上面的卡片，
-       * 但它**从入口往上长**、高度有限 —— 主页的上半截（头部、站点开关）
-       * MUST 仍然看得见，四周也看得见主页的边缘。
+       * 但它**从入口往上长**，高度止于**头部下方**。
        *
        * - `bottom-full` + `mb-2`：面板的下边缘贴着入口的上边缘（往上长）；
-       * - `inset-x-0`：与入口同宽；
+       * - `inset-x-0`：与**触发器（入口）同宽** —— 业界默认（Radix /
+       *   AntD / MUI 都是「下拉宽度 = 触发器宽度」）；
        * - 定位基准是**入口自己**（根节点 `relative`）；
-       * - 高度固定（240px）：不随结果条数跳动，也不会长过主页。
+       * - 高度按「头部下方 → 入口上方」量出来（写死会留白或盖过头部）。
        */}
       {open ? (
         <div
-          className="absolute bottom-full z-30 mb-2 h-[240px] overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg"
-          style={
-            panelBox
-              ? {
-                  height: `${panelBox.height}px`,
-                  left: `${panelBox.inset}px`,
-                  right: `${panelBox.inset}px`,
-                }
-              : undefined
-          }
+          className="absolute inset-x-0 bottom-full z-30 mb-2 h-[200px] overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg"
+          style={panelHeight ? { height: `${panelHeight}px` } : undefined}
         >
           <Command
             shouldFilter={false}

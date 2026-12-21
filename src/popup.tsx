@@ -472,7 +472,11 @@ export default function Popup(): React.JSX.Element {
         ) : (
           <>
             {/* 头：品牌 + 站点开关（含说明文字） */}
-            <header className="flex shrink-0 flex-col gap-1.5">
+            {/*
+             * `data-popup-header`：时区搜索浮层用它来量「头部下边缘」——
+             * 浮层 MUST 止于头部下方，品牌 / 站点开关 / 齿轮 MUST 仍然看得见。
+             */}
+            <header data-popup-header className="flex shrink-0 flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                   <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
