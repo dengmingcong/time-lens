@@ -74,6 +74,28 @@ describe('格式列表项：两行结构', () => {
     expect(container.querySelector('.lucide-arrow-right')).toBeNull();
   });
 
+  it('「编辑」图标 MUST 在所有行**落在同一条竖线上**', () => {
+    const { container } = renderList();
+
+    const rows = [...container.querySelectorAll('[data-reorder-id]')];
+    expect(rows.length).toBe(2);
+
+    // 每行的操作区 MUST 有**同样多**的槽位（编辑 + 删除位）
+    const slotCounts = rows.map(
+      (row) => row.querySelector('[aria-label^="Edit "]')?.parentElement?.children.length ?? 0,
+    );
+    expect(slotCounts[0]).toBe(slotCounts[1]);
+
+    // 第 1 项 MUST NOT 渲染删除按钮，但 MUST 留一个**同尺寸**的空位
+    // —— 否则它的编辑图标会单独右移 26px，与其它行错开
+    const first = rows[0];
+    expect(first?.querySelector('[aria-label^="Delete "]')).toBeNull();
+    const placeholder = Array.from(first?.querySelectorAll('span[aria-hidden="true"]') ?? []).find(
+      (span) => (span.getAttribute('class') ?? '').includes('h-6 w-6'),
+    );
+    expect(placeholder).toBeDefined();
+  });
+
   it('格式项之间 MUST 有**分隔线**', () => {
     const { container } = renderList();
 
@@ -198,6 +220,13 @@ describe('格式列表项：两行结构', () => {
     const patternInput = container.querySelector('input[aria-label="Format string"]');
     expect(nameInput).not.toBeNull();
     expect(patternInput).not.toBeNull();
+
+    // 两个输入框里的文字 MUST 是 **12px**（`text-xs`，契约 §2.2 的「输入值」档）
+    for (const input of [nameInput, patternInput]) {
+      const tokens = (input?.getAttribute('class') ?? '').split(/\s+/);
+      expect(tokens).toContain('text-xs');
+      expect(tokens).not.toContain('text-sm');
+    }
 
     // 两个输入框 MUST 在**同一行**
     expect(nameInput?.parentElement).toBe(patternInput?.parentElement);
