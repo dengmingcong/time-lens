@@ -51,8 +51,8 @@ export const DEFAULT_AUTO_DISMISS_MS = 5000;
 export const MIN_AUTO_DISMISS_MS = 3000;
 /** 弹窗自动消失时长上限（毫秒）—— v0.4.0 从 10s 放宽到 30s（FR-028）。 */
 export const MAX_AUTO_DISMISS_MS = 30000;
-/** 弹窗自动消失时长的调整步长（毫秒）。 */
-export const AUTO_DISMISS_STEP_MS = 500;
+/** 弹窗自动消失时长的调整步长（毫秒）—— v0.4.1 从 500ms 改为 **1 秒**。 */
+export const AUTO_DISMISS_STEP_MS = 1000;
 /** 格式名称的最大长度。 */
 export const MAX_FORMAT_NAME_LENGTH = 60;
 
