@@ -76,7 +76,7 @@ describe('弹窗画布', () => {
 });
 
 describe('主页结构', () => {
-  it('格式选择框 MUST 在**时区清单之上**', () => {
+  it('格式选择框 MUST 是**时区卡片的头部工具条**（同一张卡片、清单之上）', () => {
     const { container } = renderPopup();
 
     const format = container.querySelector('[aria-label="Date and time format"]');
@@ -84,15 +84,30 @@ describe('主页结构', () => {
     expect(format).not.toBeNull();
     expect(list).not.toBeNull();
 
+    // 两者 MUST 在**同一张卡片**里 —— 格式是这张清单的「工具条」，
+    // 放在卡片外面就与清单看着不相干，还白占一道边框与间隙
+    const card = list?.parentElement;
+    expect(card?.contains(format as Element)).toBe(true);
+
     // DOM 顺序：格式在清单**之前**
-    const formatTop = format?.getBoundingClientRect().top ?? 0;
-    const listTop = list?.getBoundingClientRect().top ?? 0;
-    // jsdom 没有布局 —— 退回到 DOM 顺序判断
     const ordered = [...(container.querySelector('.rounded-2xl')?.children ?? [])].flatMap(
       (child) => Array.from(child.querySelectorAll('*')),
     );
     expect(ordered.indexOf(format as Element)).toBeLessThan(ordered.indexOf(list as Element));
-    expect(formatTop).toBeLessThanOrEqual(listTop);
+  });
+
+  it('「添加时区」的搜索 MUST 在清单**上面**（结果面板要向下展开）', () => {
+    const { container } = renderPopup();
+
+    const list = container.querySelector('[data-reorder-viewport]');
+    const search = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Search a time zone'),
+    );
+    expect(list).not.toBeNull();
+    expect(search).toBeDefined();
+
+    const ordered = Array.from(container.querySelectorAll('*'));
+    expect(ordered.indexOf(search as Element)).toBeLessThan(ordered.indexOf(list as Element));
   });
 
   it('站点状态未读到之前 MUST NOT 渲染开关', async () => {

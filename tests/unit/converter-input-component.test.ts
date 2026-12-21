@@ -40,7 +40,7 @@ describe('ConverterInput', () => {
     expect(document.activeElement).not.toBe(input);
   });
 
-  it('输入框与刷新按钮之间 MUST 有间距（focus 时不挤）', () => {
+  it('刷新按钮 MUST 在**输入框里面**（与输入框同一个边框）', () => {
     const { container } = render(
       createElement(ConverterInput, {
         mode: 'timestamp',
@@ -51,8 +51,20 @@ describe('ConverterInput', () => {
       }),
     );
 
-    const row = container.querySelector('input')?.parentElement;
-    expect(row?.className).toContain('gap-2');
+    const input = container.querySelector('input');
+    const refresh = container.querySelector('[aria-label="Refresh to the current time"]');
+    expect(input).not.toBeNull();
+    expect(refresh).not.toBeNull();
+
+    // 两者 MUST 共用同一个**定位容器**（`relative`）—— 按钮是**画在输入框里**的
+    const frame = input?.parentElement;
+    expect(frame?.getAttribute('class')).toContain('relative');
+    expect(frame?.contains(refresh as HTMLElement)).toBe(true);
+    // 按钮 MUST 是**绝对定位**贴在输入框右端，而不是并排的兄弟节点
+    expect(refresh?.getAttribute('class')).toContain('absolute');
+
+    // 输入框 MUST 给按钮留出位置（文字 MUST NOT 跑到按钮底下）
+    expect(input?.getAttribute('class')).toContain('pr-9');
   });
 });
 

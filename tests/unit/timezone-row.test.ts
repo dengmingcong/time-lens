@@ -97,8 +97,23 @@ describe('两行结构', () => {
   it('时间字符串使用 muted-foreground（契约约束 26）', () => {
     const { container } = renderRow();
 
-    const time = container.querySelector('.text-muted-foreground');
-    expect(time?.textContent).toContain(TIME_TEXT);
+    // 时间字符串是**第 2 行**那个 —— MUST NOT 只按 class 找（删除按钮也用中性色）
+    const time = Array.from(container.querySelectorAll('span')).find(
+      (span) => span.textContent === TIME_TEXT,
+    );
+    expect(time?.getAttribute('class')).toContain('text-muted-foreground');
+  });
+
+  it('删除按钮 MUST NOT 压成「置灰」的样子（半透明 = 看着像禁用）', () => {
+    const { container } = renderRow();
+
+    const remove = container.querySelector('[aria-label="Delete this timezone"]');
+    const className = remove?.getAttribute('class') ?? '';
+    // 中性色，但**满不透明** —— 半透明的中性色看着像「不可点」
+    expect(className).toContain('text-muted-foreground');
+    expect(className).not.toContain('text-muted-foreground/');
+    // 半透明 = 看着像「禁用」（`disabled:opacity-50` 是基类自带的，不算）
+    expect(className).not.toMatch(/\sopacity-/);
   });
 
   it('左侧有拖拽手柄', () => {

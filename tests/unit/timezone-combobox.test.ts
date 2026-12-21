@@ -138,15 +138,33 @@ describe('展开态：内嵌搜索面板', () => {
     const list = container.querySelector('[cmdk-list]');
     expect(list).not.toBeNull();
 
-    // 面板浮在清单之上：绝对定位 + 从下往上长
+    // 面板浮在清单之上：绝对定位 + **向下**长（`top-full`）
     const className = list?.getAttribute('class') ?? '';
     expect(className).toContain('absolute');
-    expect(className).toContain('bottom-full');
+    expect(className).toContain('top-full');
     expect(className).toContain('z-20');
+    // MUST NOT 再往上弹（会盖住清单）
+    expect(className).not.toContain('bottom-full');
 
-    // 定位基准是**组合框自己**（`relative`）—— 面板的下边缘贴住搜索框
+    // 定位基准是**组合框自己**（`relative`）—— 面板的上边缘贴住搜索框
     const root = list?.parentElement;
     expect(root?.getAttribute('class')).toContain('relative');
+  });
+
+  it('面板高度 MUST 按「下方还剩多少空间」算（能有多高就多高）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const list = container.querySelector('[cmdk-list]') as HTMLElement | null;
+    expect(list).not.toBeNull();
+
+    // 面板 MUST 有明确的 `max-height`（而不是内容自适应）
+    const maxHeight = list?.style.maxHeight ?? '';
+    expect(maxHeight).not.toBe('');
+    expect(maxHeight.endsWith('px')).toBe(true);
   });
 
   it('展开后的搜索框 MUST 与收起态入口**同高**（展开不改变卡片高度）', () => {
