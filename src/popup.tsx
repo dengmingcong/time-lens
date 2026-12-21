@@ -455,7 +455,10 @@ export default function Popup(): React.JSX.Element {
        * `rounded-2xl` + `overflow-hidden`：画布的四角被裁成圆角，
        * 卡片不会溢出到圆角外面。
        */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-2xl bg-muted p-3 text-foreground">
+      <div
+        data-popup-canvas
+        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-2xl bg-muted p-3 text-foreground"
+      >
         {view === 'settings' ? (
           <SettingsView
             formats={formats}

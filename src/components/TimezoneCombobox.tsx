@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,12 @@ interface TimezoneComboboxProps {
 
 /** 每个洲在「未搜索」状态下最多展示的条目数（避免一次渲染 400+ 个节点）。 */
 const MAX_ITEMS_PER_CONTINENT = 12;
+
+/** 浮层与入口之间的间隙（px）。 */
+const PANEL_GAP = 8;
+
+/** 浮层的最小高度（px）—— 主页极矮时的兜底。 */
+const MIN_PANEL_HEIGHT = 160;
 
 /**
  * 时区组合框 —— 入口在卡片里，**搜索面板浮在入口的上方**。
@@ -64,6 +70,16 @@ export default function TimezoneCombobox({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<RecentTimezoneEntry[]>([]);
+  /**
+   * 浮层的几何 —— 覆盖主页里入口**上方**的全部空间。
+   *
+   * `null` = 还没量（首帧）→ 用类名里的兜底值。
+   *
+   * - `height`：入口上边缘 → 画布上边缘（减去间隙）；
+   * - `inset`：入口左边缘 → 画布左边缘（负数）—— 浮层因此与**画布同宽**，
+   *   不会在主页的头部两侧露出两条边。
+   */
+  const [panelBox, setPanelBox] = useState<{ height: number; inset: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -81,6 +97,34 @@ export default function TimezoneCombobox({
     void getRecentTimezones().then(setRecent);
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
     return () => window.clearTimeout(timer);
+  }, [open]);
+
+  /**
+   * 浮层几何 —— **盖住主页里入口上方的全部空间**。
+   *
+   * 弹窗的高度是**内容驱动**的（清单越长弹窗越高），所以这个高度是浮动的：
+   * 写死一个值要么留白、要么盖过主页顶端。
+   *
+   * 展开那一刻量一次：面板正好从**画布顶端**长到入口脚下，把主页**整个盖住**
+   * （入口本身仍在下面，作为锚点与开关），并与画布**同宽**。
+   */
+  useLayoutEffect(() => {
+    if (!open) {
+      return;
+    }
+    const root = rootRef.current;
+    const canvas = root?.closest<HTMLElement>('[data-popup-canvas]');
+    if (!root || !canvas) {
+      return;
+    }
+    const rootRect = root.getBoundingClientRect();
+    const canvasRect = canvas.getBoundingClientRect();
+    const height = rootRect.top - canvasRect.top - PANEL_GAP;
+    const inset = canvasRect.left - rootRect.left;
+    setPanelBox({
+      height: Math.max(MIN_PANEL_HEIGHT, Math.floor(height)),
+      inset: Math.floor(inset),
+    });
   }, [open]);
 
   // ⌘K / Ctrl+K 聚焦搜索框（契约约束 56）
@@ -239,16 +283,27 @@ export default function TimezoneCombobox({
        * - 高度固定（240px）：不随结果条数跳动，也不会长过主页。
        */}
       {open ? (
-        <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg">
+        <div
+          className="absolute bottom-full z-30 mb-2 h-[240px] overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg"
+          style={
+            panelBox
+              ? {
+                  height: `${panelBox.height}px`,
+                  left: `${panelBox.inset}px`,
+                  right: `${panelBox.inset}px`,
+                }
+              : undefined
+          }
+        >
           <Command
             shouldFilter={false}
-            className="flex h-[240px] w-full min-h-0 flex-col overflow-hidden"
+            className="flex h-full w-full min-h-0 flex-col overflow-hidden"
           >
             {/*
              * 搜索框 —— 浮层自己的第一行。
              * 高度与收起态的入口按钮一致（32px），两处的手感一样。
              */}
-            <div className="shrink-0 border-b border-border p-2">
+            <div className="shrink-0 border-b border-border p-3">
               <CommandInput
                 ref={inputRef}
                 value={query}
