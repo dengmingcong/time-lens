@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, GripVertical, Pencil, Plus, X } from 'lucide-react';
+import { CornerDownRight, GripVertical, Pencil, Plus, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -25,7 +25,8 @@ interface FormatListProps {
  * 契约约束 44~52：
  *
  * - 每项两行：第 1 行 = 名称 + 编辑 + 删除；第 2 行 = **等宽字体的行内代码样式**
- *   格式串 →（**右箭头**）→ 预览。
+ *   格式串，其下**再起一行**是预览示例，两行左侧用一个**跨两行的转弯箭头**（`↳`）
+ *   把「写什么」与「长什么样」连起来。
  * - 删除 MUST 为**行内确认**，MUST NOT 使用弹窗。
  * - 列表**第 1 项 MUST NOT** 渲染删除按钮（保证至少保留 1 条）。
  * - 底部 MUST 有 `+` 按钮 → 在**末尾**新增一项并**直接进入编辑态**。
@@ -172,12 +173,26 @@ export default function FormatList({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1 pl-5 text-xs text-muted-foreground">
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-card-foreground">
+              {/*
+               * 「格式串 → 示例」占**两行**（契约约束 45-a）：
+               *
+               * - 第 1 行 = 格式串（等宽的行内代码样式）
+               * - 第 2 行 = 实际渲染出来的示例
+               * - 两行**左侧**是一个**跨两行**的 `↳` 转弯箭头 —— 它从第 1 行
+               *   「拐下来」指向第 2 行，把「写什么」和「长什么样」的关系画出来。
+               *
+               * 早先是把两者并排放在一行、用一个 `→` 分隔，格式串一长就把示例
+               * 挤出可视区；而且 `→` 只是「下一个」的意思，看不出「这串会变成那样」。
+               */}
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 pl-5 text-xs">
+                <CornerDownRight
+                  className="row-span-2 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <code className="justify-self-start min-w-0 max-w-full truncate rounded bg-muted px-1 py-0.5 font-mono text-card-foreground">
                   {item.pattern}
                 </code>
-                <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate font-mono">
+                <span className="min-w-0 truncate font-mono text-muted-foreground">
                   {previews.get(item.id) ?? 'invalid format'}
                 </span>
               </div>
