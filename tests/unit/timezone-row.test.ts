@@ -61,6 +61,7 @@ function renderRow(options: RenderOptions = {}): {
       deleting: options.deleting ?? false,
       dragging: false,
       dimmed: false,
+      offset: 0,
       dragHandleProps: DRAG_HANDLE_PROPS,
       onRequestDelete,
       onCancelDelete,
