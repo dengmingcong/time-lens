@@ -13,6 +13,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getTimezoneCatalog, searchTimezones } from '../lib/timezone';
 import type { TimezoneCatalogItem } from '../lib/timezone';
+import { formatUtcOffsetLabel } from '../lib/timezone-format';
 import { getRecentTimezones } from '../shared/recent-storage';
 import { MAX_TIMEZONES } from '../shared/constants';
 import type { RecentTimezoneEntry, TimezoneConfig } from '../shared/types';
@@ -65,6 +66,8 @@ export default function TimezoneCombobox({
 
   const atLimit = timezones.length >= MAX_TIMEZONES;
   const listedIds = useMemo(() => new Set(timezones.map((item) => item.id)), [timezones]);
+  /** 计算 UTC 偏移量的基准时刻 —— 选面板打开时取一次即可。 */
+  const now = useMemo(() => Date.now(), [open]);
 
   // 展开时：清空搜索词、读「最近使用」、聚焦输入框
   useEffect(() => {
@@ -112,16 +115,24 @@ export default function TimezoneCombobox({
     return searchTimezones(query);
   }, [query]);
 
-  /** 浏览态：已添加（Added）+ 按洲分组（洲分组 MUST NOT 与 Added 重复）。 */
+  /**
+   * 浏览态：Recent + 按洲分组。
+   *
+   * ⚠️ **已添加的时区 MUST 留在它本来的洲分组里**（MUST NOT 单独开一个「Added」组）——
+   * 它们在清单里已经有了，选择面板里只需要标出「已添加」，不该被搬到别处。
+   *
+   * 每个洲只展示前 `MAX_ITEMS_PER_CONTINENT` 条 → **已添加的时区 MUST 排在该洲
+   * 分组的最前面**，否则像 `Asia/Tokyo` 这种排在第 20 位的时区会被上限截掉、
+   * 用户根本看不到自己已经加过它。
+   *
+   * `Recent` 组 MUST NOT 与洲分组重复 → 只收**不在清单里**的最近使用项。
+   */
   const groups = useMemo(() => {
     if (query.trim()) {
       return [];
     }
     const byContinent = new Map<string, TimezoneCatalogItem[]>();
     for (const item of getTimezoneCatalog()) {
-      if (listedIds.has(item.id)) {
-        continue;
-      }
       const list = byContinent.get(item.continent);
       if (list) {
         list.push(item);
@@ -129,22 +140,17 @@ export default function TimezoneCombobox({
         byContinent.set(item.continent, [item]);
       }
     }
+    // 已添加的排前面（保证在数量上限内也可见）
+    for (const [continent, items] of byContinent) {
+      const added = items.filter((item) => listedIds.has(item.id));
+      const rest = items.filter((item) => !listedIds.has(item.id));
+      byContinent.set(continent, [...added, ...rest]);
+    }
     return [...byContinent.entries()].map(([continent, items]) => ({
       continent,
       items: items.slice(0, MAX_ITEMS_PER_CONTINENT),
     }));
   }, [query, listedIds]);
-
-  /** 已添加的时区（按清单顺序）—— 单独成组，带对勾。 */
-  const addedItems = useMemo(() => {
-    if (query.trim()) {
-      return [];
-    }
-    const catalog = getTimezoneCatalog();
-    return timezones
-      .map((timezone) => catalog.find((item) => item.id === timezone.id))
-      .filter((item): item is TimezoneCatalogItem => Boolean(item));
-  }, [query, timezones]);
 
   const recentItems = useMemo(() => {
     if (query.trim()) {
@@ -211,13 +217,19 @@ export default function TimezoneCombobox({
         className={added ? 'text-muted-foreground' : undefined}
       >
         <span className="truncate">{item.id}</span>
-        <span className="ml-auto truncate text-xs text-muted-foreground">{item.city}</span>
-        {added ? (
-          <Check
-            className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-            aria-label="Already added"
-          />
-        ) : null}
+        <span className="ml-auto flex shrink-0 items-center gap-1.5">
+          {/* UTC 偏移量 —— 按**当前时刻**计算，夏令时切换时自动变化 */}
+          <span className="font-mono text-xs tabular-nums text-muted-foreground/80">
+            {formatUtcOffsetLabel(now, item.id)}
+          </span>
+          <span className="max-w-[72px] truncate text-xs text-muted-foreground">{item.city}</span>
+          {added ? (
+            <Check
+              className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+              aria-label="Already added"
+            />
+          ) : null}
+        </span>
       </CommandItem>
     );
   };
@@ -236,10 +248,6 @@ export default function TimezoneCombobox({
             </>
           ) : (
             <>
-              {addedItems.length > 0 ? (
-                <CommandGroup heading="Added">{addedItems.map(renderItem)}</CommandGroup>
-              ) : null}
-
               {recentItems.length > 0 ? (
                 <CommandGroup heading="Recent">{recentItems.map(renderItem)}</CommandGroup>
               ) : null}
