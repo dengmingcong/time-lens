@@ -71,13 +71,20 @@ export default function TimezoneList({
 
   return (
     <div className="divide-y divide-border" data-testid="timezone-list">
-      {orderedItems.map((timezone, index) => (
+      {orderedItems.map((timezone) => (
         <TimezoneRow
           key={timezone.id}
           timezoneId={timezone.id}
           label={formatTimezoneLabel(epochMs, timezone.id)}
           timeText={formatDateTime(epochMs, timezone.id, pattern)}
-          isFirst={index === 0}
+          /*
+           * 只剩 1 条时**不可删** —— 清单至少要留 1 条（FR-039）。
+           *
+           * ⚠️ 早先的规则是「**第 1 行**不能删」，那既不是 FR-039 的本意，
+           * 也让「为什么这一行不能删」说不清；现在按**「删掉就没了」**判断，
+           * 按钮**一直渲染**，不可删时禁用 + tooltip 说明原因。
+           */
+          canDelete={orderedItems.length > 1}
           deleting={deletingId === timezone.id}
           dragging={draggingId === timezone.id}
           dimmed={draggingId !== null && draggingId !== timezone.id}

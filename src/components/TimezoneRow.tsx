@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, GripVertical, Minus } from 'lucide-react';
+import { Check, Copy, GripVertical, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { ReorderHandleProps } from '@/components/use-reorder';
 
@@ -15,8 +16,8 @@ interface TimezoneRowProps {
   label: string;
   /** 按用户格式渲染出的时间字符串。 */
   timeText: string;
-  /** 是否为清单的**第 1 行**（第 1 行 MUST NOT 渲染删除按钮）。 */
-  isFirst: boolean;
+  /** 是否**可以**删除（只剩 1 条时不可删 —— 清单至少要留 1 条）。 */
+  canDelete: boolean;
   /** 是否处于「行内删除确认」态。 */
   deleting: boolean;
   /** 正在被拖拽。 */
@@ -40,16 +41,35 @@ interface TimezoneRowProps {
 /**
  * 时区行 —— 两行结构（契约约束 23~30）。
  *
- * - 第 1 行 = 完整格式时区名 + 删除按钮
- * - 第 2 行 = 时间字符串（`muted-foreground`）+ 复制按钮
+ * - 第 1 行 = 时区名
+ * - 第 2 行 = 时间字符串 + **操作区**（复制 / 删除）
  * - 删除 MUST 为**行内确认**（原地替换操作区），MUST NOT 使用弹窗。
  * - 拖拽**仅**由左侧手柄发起（避免与文本选择冲突）。
+ *
+ * ## 操作区为什么在第 2 行
+ *
+ * 复制按钮复制的是**第 2 行的时间串** —— 把它放在时间串旁边，
+ * 用户一眼就知道「复制的是这个」；删除按钮跟在它**后面**（最右），
+ * 破坏性动作排在最后。
+ *
+ * 两个按钮之间留 **8px**（`gap-2`）：NN/g《Dangerous UX: Consequential
+ * Options Close to Benign Options》要求破坏性动作与无害动作**拉开距离**
+ * —— 贴着排容易误点。
+ *
+ * ## 删除按钮为什么一直都在
+ *
+ * 按钮**永远渲染**（只剩 1 条时**禁用 + tooltip 说明**）：
+ * - 布局永远稳定（MUST NOT 靠「少一个按钮」来对齐，MUST NOT 留空位）；
+ * - 「为什么不让我删」有解释，而不是让用户猜。
+ *
+ * ⚠️ 用 `aria-disabled` 而不是 `disabled`：原生 `disabled` 的按钮
+ * **不派发指针事件** → tooltip 弹不出来，用户永远看不到原因。
  */
 export default function TimezoneRow({
   timezoneId,
   label,
   timeText,
-  isFirst,
+  canDelete,
   deleting,
   dragging,
   dimmed,
@@ -105,13 +125,23 @@ export default function TimezoneRow({
       </span>
 
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {/* 第 1 行：完整格式时区名 + 删除按钮 */}
-        <div className="flex items-center justify-between gap-2">
+        {/* 第 1 行：时区名 */}
+        <div className="flex items-center gap-2">
           <span className="truncate text-xs font-semibold text-card-foreground" title={label}>
             {label}
           </span>
+        </div>
+
+        {/* 第 2 行：时间字符串 + 操作区（复制 / 删除） */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate font-mono text-xs tabular-nums text-muted-foreground">
+            {timeText}
+          </span>
 
           {deleting ? (
+            /*
+             * 删除确认 —— **原地替换操作区**（契约约束 28：行内确认，MUST NOT 用弹窗）。
+             */
             <span className="flex shrink-0 items-center gap-1">
               <span className="text-xs text-muted-foreground">Delete this timezone?</span>
               <Button type="button" variant="destructive" size="xs" onClick={onConfirmDelete}>
@@ -121,35 +151,52 @@ export default function TimezoneRow({
                 Cancel
               </Button>
             </span>
-          ) : isFirst ? null : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="h-6 w-6 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              aria-label="Delete this timezone"
-              onClick={onRequestDelete}
-            >
-              <Minus />
-            </Button>
-          )}
-        </div>
+          ) : (
+            <span className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="h-6 w-6 shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
+                aria-label="Copy this time"
+                onClick={handleCopy}
+              >
+                {copied ? <Check className="text-emerald-600 dark:text-emerald-400" /> : <Copy />}
+              </Button>
 
-        {/* 第 2 行：时间字符串 + 复制按钮 */}
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-mono text-xs tabular-nums text-muted-foreground">
-            {timeText}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="h-6 w-6 shrink-0"
-            aria-label="Copy this time"
-            onClick={handleCopy}
-          >
-            {copied ? <Check className="text-emerald-600 dark:text-emerald-400" /> : <Copy />}
-          </Button>
+              {/*
+               * 删除 —— 垃圾桶图标（业界通用的「删除」符号），**排在最后**（最右），
+               * 与复制之间留 8px。破坏性动作 MUST 离无害动作远一点。
+               */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className={cn(
+                      'h-6 w-6 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
+                      // 不可删时**变淡**（不是隐藏）—— 原因由 tooltip 说明
+                      !canDelete && 'opacity-60 hover:bg-transparent hover:text-muted-foreground',
+                    )}
+                    aria-disabled={canDelete ? undefined : true}
+                    aria-label="Delete this timezone"
+                    onClick={() => {
+                      if (!canDelete) {
+                        return;
+                      }
+                      onRequestDelete();
+                    }}
+                  >
+                    <Trash2 />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {canDelete ? 'Remove this time zone' : 'At least one time zone is kept'}
+                </TooltipContent>
+              </Tooltip>
+            </span>
+          )}
         </div>
       </div>
     </div>
