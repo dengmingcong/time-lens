@@ -41,9 +41,17 @@ export default function ConverterInput({
 
   return (
     <div className="flex flex-col gap-1">
-      {/* 输入框与刷新按钮之间留够间距 —— 否则输入框聚焦时
-          （focus ring + offset）会紧贴按钮，显得很挤。 */}
-      <div className="flex items-center gap-2">
+      {/*
+       * 输入框与刷新按钮**在同一个边框里**。
+       *
+       * 刷新做的事是「把输入框里的内容换成当前时刻」—— 它作用于**这个输入框**，
+       * 所以按钮 MUST 待在输入框**内部**（右端），而不是并排在旁边：
+       * 并排时它是个独立的方块，与输入框之间还夹着一道缝，
+       * 看着像另一个控件，而不是「输入框的刷新键」。
+       *
+       * 输入框因此留出 `pr-9`：文字 MUST NOT 跑到按钮底下。
+       */}
+      <div className="relative">
         <Input
           value={value}
           spellCheck={false}
@@ -51,14 +59,14 @@ export default function ConverterInput({
           inputMode={mode === 'timestamp' ? 'numeric' : 'text'}
           placeholder={mode === 'timestamp' ? '1765900000.123' : '2026-12-16 16:13:20'}
           aria-label={mode === 'timestamp' ? 'Unix timestamp' : 'Date and time'}
-          className="h-8 flex-1 font-mono tabular-nums"
+          className="h-8 w-full pl-2.5 pr-9 font-mono tabular-nums"
           onChange={(event) => onChange(event.target.value)}
         />
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon-sm"
-          className="h-8 w-8 shrink-0"
+          className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
           aria-label="Refresh to the current time"
           title="Refresh to the current time"
           onClick={onRefresh}
