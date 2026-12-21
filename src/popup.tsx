@@ -1,7 +1,7 @@
 import './style.css';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Cog } from 'lucide-react';
+import { Clock, Cog } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -368,19 +368,26 @@ export default function Popup(): React.JSX.Element {
           />
         ) : (
           <>
-            {/* 头 */}
-            <header className="flex shrink-0 items-center justify-between gap-2">
+            {/* 头：品牌 + 站点开关（含说明文字） */}
+            <header className="flex shrink-0 flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  TimeLens
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="h-7 w-7"
+                  aria-label="Open settings"
+                  onClick={() => setView('settings')}
+                >
+                  <Cog />
+                </Button>
+              </div>
+
               <SiteSwitch origin={siteOrigin} enabled={siteEnabled} onToggle={handleSiteToggle} />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="h-7 w-7"
-                aria-label="Open settings"
-                onClick={() => setView('settings')}
-              >
-                <Cog />
-              </Button>
             </header>
 
             {/* 输入区（分组 1：转换） */}
@@ -401,7 +408,12 @@ export default function Popup(): React.JSX.Element {
              * 「添加时区」始终固定在卡片底部。
              */}
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-              <div className="min-h-0 flex-1 overflow-y-auto">
+              {/*
+               * 清单区是弹窗内唯一的滚动容器。
+               * `overflow-x-hidden`：拖拽排序时 MUST NOT 冒出横向滚动条
+               *（契约约束 10-a）。
+               */}
+              <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
                 <TimezoneList
                   timezones={timezones}
                   epochMs={epochMs}
