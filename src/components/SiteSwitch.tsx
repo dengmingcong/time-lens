@@ -2,7 +2,6 @@ import { Globe } from 'lucide-react';
 
 import { Switch } from '@/components/ui/switch';
 import { originToHostname } from '@/shared/origin';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface SiteSwitchProps {
   /** 当前站点的 origin；`null` 表示该标签页**不支持**站点开关（如 `chrome://`）。 */
@@ -18,11 +17,9 @@ interface SiteSwitchProps {
  *
  * - MUST 反映**当前站点（origin）**的启用状态。
  * - 旁 MUST 显示当前站点的**域名**（不含协议、端口与路径）。
- * - MUST 有一段**可见的说明文字**（`Convert selected text`）说明这个开关控制的到底是什么 ——
+ * - MUST 有一段**可见的说明文字**说明这个开关控制的到底是什么 ——
  *   裸开关没有上下文，用户看不懂它是干什么的。
  * - 说明文字**可点击**，点击等同于切换开关。
- * - 开关上 hover MUST 出现提示，且提示内容 MUST 说明**悬停后将执行的动作**
- *   （当前为开启态 → `Enable on this page`；当前为关闭态 → `Disable on this page`）。
  *
  * ## 布局：业界通用的「设置行」
  *
@@ -32,7 +29,7 @@ interface SiteSwitchProps {
  * ```text
  * ┌────────────────────────────────────────┐
  * │ 🌐 example.com                [ ●——— ] │  ← 标题（标签） + 右侧控件
- * │   Convert selected text                │  ← 说明（副标题）
+ * │   Show the date & time above …         │  ← 说明（副标题）
  * └────────────────────────────────────────┘
  * ```
  *
@@ -57,8 +54,6 @@ export default function SiteSwitch({
     );
   }
 
-  const actionLabel = enabled ? 'Enable on this page' : 'Disable on this page';
-
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-2.5 py-2 shadow-sm">
       {/*
@@ -66,11 +61,13 @@ export default function SiteSwitch({
        *
        * 整块是一个 `<button>`：点击域名或说明都等同于切换开关（契约约束 12-g）。
        * `aria-pressed` 表达「当前是否生效」，与开关保持同一个状态源。
+       *
+       * ⚠️ 说明文字 hover 时**不画下划线** —— 一条突然冒出来的下划线看着像
+       * 「这里能点链接」，和「这整块是个开关」打架。只留一点点颜色变化。
        */}
       <button
         type="button"
         aria-pressed={enabled}
-        title="Show a popup with the converted date and time above the text you select on this page"
         className="group flex min-w-0 flex-1 flex-col items-start gap-0.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         onClick={() => onToggle(!enabled)}
       >
@@ -78,30 +75,21 @@ export default function SiteSwitch({
           <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="truncate">{originToHostname(origin)}</span>
         </span>
-        <span className="text-xs text-muted-foreground underline-offset-2 group-hover:text-foreground group-hover:underline">
-          Convert selected text
+        <span className="text-xs text-muted-foreground transition-colors group-hover:text-foreground">
+          Show the date &amp; time above selected text
         </span>
       </button>
 
-      <Tooltip>
-        {/*
-         * ⚠️ MUST NOT 直接把 `Switch` 作为 `TooltipTrigger asChild` 的子元素 ——
-         * Radix Tooltip 会把自己的 `data-state="closed"` 合并到子元素上，
-         * **覆盖** Switch 自己的 `data-state="checked|unchecked"`，
-         * 开关于是既不显示开启色也不显示关闭色。
-         * 用一层 `span` 隔开即可。
-         */}
-        <TooltipTrigger asChild>
-          <span className="inline-flex shrink-0">
-            <Switch
-              checked={enabled}
-              aria-label={actionLabel}
-              onCheckedChange={(next) => onToggle(next)}
-            />
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{actionLabel}</TooltipContent>
-      </Tooltip>
+      {/*
+       * 开关本身**不再挂 tooltip** —— 说明文字已经把「开了会怎样」讲清楚了，
+       * hover 时再冒一句「Enable on this page」是重复，而且鼠标划过时的
+       * 提示气泡会挡住内容。状态语义仍由 `aria-label` 保留给读屏软件。
+       */}
+      <Switch
+        checked={enabled}
+        aria-label={enabled ? 'Disable on this page' : 'Enable on this page'}
+        onCheckedChange={(next) => onToggle(next)}
+      />
     </div>
   );
 }
