@@ -72,13 +72,23 @@ export default function FormatList({
   };
 
   return (
-    <div className="flex flex-col gap-1">
-      {/*
-       * 格式项之间用**分隔线**区分（与时区清单一致：`divide-y`）。
-       *
-       * 分隔线画在**项的边框盒**上（`divide-y` 给第 2 项起加一条上边框），
-       * 因此它跟着项一起被拖动 —— 拖动时分隔线始终贴着它上面那一项。
-       */}
+    /*
+     * 结构与主页的**时区卡片**完全一致：
+     *
+     * ```text
+     * ┌──────────────────────────────┐
+     * │ ⠿ ISO 8601              [✎] │  ← 行（divide-y 分隔 + 悬浮淡底色）
+     * │ ──────────────────────────── │
+     * │ ⠿ US Date               [✎][×]│
+     * ├──────────────────────────────┤  ← border-t
+     * │ [+ Add a format             ] │  ← 横跨整行的入口（虚线框）
+     * └──────────────────────────────┘
+     * ```
+     *
+     * 「添加」区与时区卡片里的「添加时区」入口是**同一个样式**
+     * （`border-t` + `p-2` + 虚线 ghost 按钮 + `w-full`）。
+     */
+    <div className="flex flex-col">
       <div className="divide-y divide-border">
         {orderedItems.map((item, index) => (
           <div
@@ -102,15 +112,17 @@ export default function FormatList({
             )}
           >
             {editingId === item.id ? (
-              <FormatEditor
-                initialName={draft?.name ?? item.name}
-                initialPattern={draft?.pattern ?? item.pattern}
-                onSave={(name, pattern) => handleSave(item.id, name, pattern)}
-                onCancel={() => {
-                  setEditingId(null);
-                  setDraft(null);
-                }}
-              />
+              <div className="p-2">
+                <FormatEditor
+                  initialName={draft?.name ?? item.name}
+                  initialPattern={draft?.pattern ?? item.pattern}
+                  onSave={(name, pattern) => handleSave(item.id, name, pattern)}
+                  onCancel={() => {
+                    setEditingId(null);
+                    setDraft(null);
+                  }}
+                />
+              </div>
             ) : (
               <>
                 <span
@@ -219,27 +231,33 @@ export default function FormatList({
       </div>
 
       {editingId === '__new__' && draft ? (
-        <FormatEditor
-          initialName={draft.name}
-          initialPattern={draft.pattern}
-          onSave={(name, pattern) => handleSave(null, name, pattern)}
-          onCancel={() => {
-            setEditingId(null);
-            setDraft(null);
-          }}
-        />
+        <div className="border-t border-border p-2">
+          <FormatEditor
+            initialName={draft.name}
+            initialPattern={draft.pattern}
+            onSave={(name, pattern) => handleSave(null, name, pattern)}
+            onCancel={() => {
+              setEditingId(null);
+              setDraft(null);
+            }}
+          />
+        </div>
       ) : null}
 
-      <div>
+      {/*
+       * 「添加」入口 —— 与主页「添加时区」入口**完全同款**：
+       * 虚线 ghost 按钮 + `w-full`（横跨整行）。
+       */}
+      <div className="border-t border-border p-2">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
-          className="h-8"
+          className="h-8 w-full justify-start gap-2 border border-dashed border-input px-2 text-muted-foreground hover:bg-accent hover:text-foreground"
           onClick={handleCreate}
           aria-label="Add a date & time format"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4 shrink-0" />
           Add a format
         </Button>
       </div>

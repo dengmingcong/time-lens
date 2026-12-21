@@ -68,7 +68,7 @@ export default function SettingsView({
           <h3 className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Date &amp; time format
           </h3>
-          <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
+          <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             <FormatList
               formats={formats}
               onSave={onSaveFormat}
