@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -29,23 +29,32 @@ interface TimezoneComboboxProps {
 const MAX_ITEMS_PER_CONTINENT = 12;
 
 /**
- * 结果面板的最大高度（px）。
+ * 结果面板的最大高度（px）—— **上限**。
  *
- * 弹窗总高只有 ~470px：结果面板 MUST 留得下，同时清单区 MUST NOT 被挤没。
+ * 实际高度由「输入框下方还剩多少空间」决定（见 `panelMaxHeight`），
+ * 这个上限只是防止面板高过弹窗本身。
  */
-const MAX_RESULTS_HEIGHT = 168;
+const MAX_RESULTS_HEIGHT = 260;
+
+/**
+ * 结果面板的最小高度（px）。
+ *
+ * 空间实在不够时（清单只有一行、弹窗被压到最短），
+ * 面板至少留这么高 —— 否则它会缩成一条缝，看不见任何结果。
+ */
+const MIN_RESULTS_HEIGHT = 96;
 
 /**
  * 时区组合框 —— **卡片内嵌的搜索面板**（不是浮层）。
  *
  * 收起态是一个「看起来像搜索框」的虚线按钮；点开后就地变成一个真正的
- * `<input>`，结果列表直接铺在卡片里、输入框之上。
+ * `<input>`，结果列表以**浮层**的形式**向下**铺在输入框的下面。
  *
  * ⚠️ 为什么**不用 Popover**：
  *
  * 1. 弹窗视口只有 400×600，向上弹出的浮层有 381px 高 —— 底部会被裁掉；
  * 2. 搜索框藏在浮层里，用户看不见「添加时区时能搜」这件事；
- * 3. 内嵌后结果面板被卡片的 `overflow: hidden` 裁剪，MUST NOT 溢出视口。
+ * 3. 内嵌后结果面板被卡片**自己**的高度约束住，MUST NOT 溢出视口。
  *
  * ⚠️ MUST NOT 使用 Radix `Select` —— 它**强制**包 `RemoveScroll`，往 `body` 注入
  * `overflow:hidden !important` + `margin-right:15px !important` → 冻结列表滚动、
@@ -61,6 +70,8 @@ export default function TimezoneCombobox({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<RecentTimezoneEntry[]>([]);
+  /** 结果面板的最大高度（px）—— 按「输入框下方还剩多少空间」算出来。 */
+  const [panelMaxHeight, setPanelMaxHeight] = useState(MAX_RESULTS_HEIGHT);
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -78,6 +89,34 @@ export default function TimezoneCombobox({
     void getRecentTimezones().then(setRecent);
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
     return () => window.clearTimeout(timer);
+  }, [open]);
+
+  /**
+   * 面板高度 —— **能有多高就多高**。
+   *
+   * 面板是**向下**展开的（`top-full`），它的高度取决于「输入框下边缘到
+   * 弹窗底部」还剩多少空间。而弹窗的高度是**内容驱动**的（清单长 → 弹窗高），
+   * 所以这个空间是浮动的：写死一个高度，要么在清单长时被裁掉一截，
+   * 要么在清单短时下方留一大片空白。
+   *
+   * 这里在面板展开的那一刻量一次，把剩下的空间**全部**用上。
+   */
+  useLayoutEffect(() => {
+    if (!open) {
+      return;
+    }
+    const input = inputRef.current;
+    if (!input) {
+      return;
+    }
+    const inputBottom = input.getBoundingClientRect().bottom;
+    // 画布底部 = body 底部（body 里只有画布这一个子元素）
+    const canvasBottom = document.body.getBoundingClientRect().bottom;
+    // 画布底部还留着 12px 内边距（`p-3`）—— 面板 MUST NOT 压到那一圈留白上
+    const space = canvasBottom - 12 - inputBottom - 4;
+    setPanelMaxHeight(
+      Math.max(MIN_RESULTS_HEIGHT, Math.min(MAX_RESULTS_HEIGHT, Math.floor(space))),
+    );
   }, [open]);
 
   // ⌘K / Ctrl+K 聚焦搜索框（契约约束 56）
@@ -193,7 +232,7 @@ export default function TimezoneCombobox({
   }
 
   /* ------------------------------------------------------------------ *
-   * 展开态：结果面板（在上） + 搜索输入框（在下），全部在卡片内
+   * 展开态：搜索输入框（在上） + 结果面板（向下展开的浮层）
    * ------------------------------------------------------------------ */
 
   const renderItem = (item: TimezoneCatalogItem): React.JSX.Element => {
@@ -233,17 +272,20 @@ export default function TimezoneCombobox({
        */}
       <Command shouldFilter={false} className="relative h-auto overflow-visible">
         {/*
-         * 结果面板 —— **绝对定位的浮层**。
+         * 结果面板 —— **绝对定位的浮层**，**向下**展开。
          *
-         * - `bottom-full`：面板的**下边缘正好贴住搜索框的上边缘**（从下往上长）；
+         * - `top-full`：面板的**上边缘**正好贴住搜索框的下边缘（往下长）；
          * - `inset-x-0`：与搜索框同宽（两者都在卡片的 `p-2` 里）；
          * - `z-20`：浮在时区清单**之上**（清单仍在下面，只是被盖住）。
          *
          * 面板**不占版面**：卡片的高度在展开前后完全一致，主页不会被顶长。
+         *
+         * ⚠️ 高度 MUST 按「下方还剩多少空间」算（见 `panelMaxHeight`）——
+         * 写死高度要么被裁、要么留白。
          */}
         <CommandList
-          style={{ maxHeight: MAX_RESULTS_HEIGHT }}
-          className="absolute inset-x-0 bottom-full z-20 overflow-y-auto overflow-x-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md"
+          style={{ maxHeight: panelMaxHeight }}
+          className="absolute inset-x-0 top-full z-20 overflow-y-auto overflow-x-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md"
         >
           {query.trim() ? (
             <>
