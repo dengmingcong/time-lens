@@ -33,7 +33,12 @@ import {
 import { addRecentTimezone } from './shared/recent-storage';
 import { getSiteFormatId, setSiteFormatId } from './shared/site-format-storage';
 import { isSiteEnabled } from './shared/site-storage';
-import { getAutoDismissMs, getTimezones, setAutoDismissMs } from './shared/storage';
+import {
+  getAutoDismissMs,
+  ensureDefaultTimezone,
+  getTimezones,
+  setAutoDismissMs,
+} from './shared/storage';
 import { TL_MESSAGES } from './shared/messages';
 import type { DateTimeFormatItem, TimezoneConfig } from './shared/types';
 
@@ -111,7 +116,14 @@ export default function Popup(): React.JSX.Element {
         return;
       }
 
-      setTimezonesState(loadedTimezones);
+      // 首次使用 → 把「本地时区」写成默认时区（用户第一次打开就能看到一个时区）
+      const timezones =
+        loadedTimezones.length > 0 ? loadedTimezones : await ensureDefaultTimezone();
+      if (cancelled) {
+        return;
+      }
+
+      setTimezonesState(timezones);
       setFormats(loadedFormats);
       setAutoDismissMsState(loadedAutoDismiss);
 
@@ -343,7 +355,7 @@ export default function Popup(): React.JSX.Element {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex min-h-0 flex-1 flex-col bg-background text-foreground">
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 bg-muted p-3 text-foreground">
         {view === 'settings' ? (
           <SettingsView
             formats={formats}
@@ -357,7 +369,7 @@ export default function Popup(): React.JSX.Element {
         ) : (
           <>
             {/* 头 */}
-            <header className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+            <header className="flex shrink-0 items-center justify-between gap-2">
               <SiteSwitch origin={siteOrigin} enabled={siteEnabled} onToggle={handleSiteToggle} />
               <Button
                 type="button"
@@ -371,8 +383,8 @@ export default function Popup(): React.JSX.Element {
               </Button>
             </header>
 
-            {/* 输入区 */}
-            <section className="flex shrink-0 flex-col gap-2 px-3 pb-2">
+            {/* 输入区（分组 1：转换） */}
+            <section className="flex shrink-0 flex-col gap-2 rounded-xl border border-border bg-card p-2 shadow-sm">
               <ModeToggle value={mode} onValueChange={handleModeChange} />
               <ConverterInput
                 mode={mode}
@@ -383,27 +395,36 @@ export default function Popup(): React.JSX.Element {
               />
             </section>
 
-            {/* 清单区 —— 弹窗内唯一的滚动容器 */}
-            <section className="flex min-h-0 flex-1 flex-col px-3">
-              <TimezoneList
-                timezones={timezones}
-                epochMs={epochMs}
-                pattern={activePattern}
-                deletingId={deletingId}
-                onReorder={(ids) => void handleReorder(ids)}
-                onRequestDelete={setDeletingId}
-                onCancelDelete={() => setDeletingId(null)}
-                onConfirmDelete={(id) => void handleRemoveTimezone(id)}
-                onCopy={handleCopy}
-              />
+            {/*
+             * 时区清单（分组 2：时区）——
+             * 清单与「添加时区」在**同一个卡片**里；卡片内只有清单区滚动，
+             * 「添加时区」始终固定在卡片底部。
+             */}
+            <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <TimezoneList
+                  timezones={timezones}
+                  epochMs={epochMs}
+                  pattern={activePattern}
+                  deletingId={deletingId}
+                  onReorder={(ids) => void handleReorder(ids)}
+                  onRequestDelete={setDeletingId}
+                  onCancelDelete={() => setDeletingId(null)}
+                  onConfirmDelete={(id) => void handleRemoveTimezone(id)}
+                  onCopy={handleCopy}
+                />
+              </div>
+
+              <div className="shrink-0 border-t border-border p-2">
+                <TimezoneCombobox
+                  timezones={timezones}
+                  onSelect={(id) => void handleAddTimezone(id)}
+                />
+              </div>
             </section>
 
-            {/* 底 */}
-            <footer className="flex shrink-0 flex-col gap-1 px-3 py-2">
-              <TimezoneCombobox
-                timezones={timezones}
-                onSelect={(id) => void handleAddTimezone(id)}
-              />
+            {/* 格式（分组 3：格式） */}
+            <footer className="flex shrink-0 flex-col rounded-xl border border-border bg-card p-2 shadow-sm">
               <FormatCombobox
                 formats={formats}
                 selectedId={selectedFormatId}

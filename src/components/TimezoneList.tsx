@@ -28,10 +28,10 @@ interface TimezoneListProps {
 }
 
 /**
- * 时区清单 —— 弹窗内**唯一**的滚动容器（契约约束 10 / 11）。
+ * 时区清单 —— 弹窗内**唯一**的滚动容器由外层卡片承担（契约约束 10 / 11）。
  *
- * `flex: 1 1 auto` + `min-height: 0` + `overflow-y: auto` 是 flex 子项能收缩并
- * 承接滚动的前提。
+ * 本组件只渲染**行**（外层卡片负责 `flex: 1 1 auto` + `min-height: 0` +
+ * `overflow-y: auto`）；行之间用分隔线区分，不再各自带边框。
  */
 export default function TimezoneList({
   timezones,
@@ -57,17 +57,14 @@ export default function TimezoneList({
 
   if (orderedItems.length === 0) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center px-4 py-6 text-center text-xs text-muted-foreground">
+      <div className="px-3 py-6 text-center text-xs text-muted-foreground">
         No time zones yet — add one below to start converting.
       </div>
     );
   }
 
   return (
-    <div
-      className="flex min-h-0 flex-1 select-none flex-col gap-0.5 overflow-y-auto"
-      data-testid="timezone-list"
-    >
+    <div className="divide-y divide-border" data-testid="timezone-list">
       {orderedItems.map((timezone, index) => (
         <TimezoneRow
           key={timezone.id}

@@ -24,20 +24,20 @@ export default function ModeToggle({ value, onValueChange }: ModeToggleProps): R
           onValueChange(next);
         }
       }}
-      className="h-8 rounded-lg bg-muted p-0.5"
+      className="grid h-8 w-full grid-cols-2 gap-0.5 rounded-lg bg-muted p-0.5"
       aria-label="Input type"
     >
       <ToggleGroupItem
         value="timestamp"
         aria-label="Timestamp"
-        className="h-7 rounded-md px-3 text-xs data-[state=on]:bg-background data-[state=on]:shadow-sm"
+        className="h-7 w-full rounded-md px-3 text-xs data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
       >
         Timestamp
       </ToggleGroupItem>
       <ToggleGroupItem
         value="datetime"
         aria-label="Datetime"
-        className="h-7 rounded-md px-3 text-xs data-[state=on]:bg-background data-[state=on]:shadow-sm"
+        className="h-7 w-full rounded-md px-3 text-xs data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm"
       >
         Datetime
       </ToggleGroupItem>

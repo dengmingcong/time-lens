@@ -71,7 +71,7 @@ export default function TimezoneRow({
     <div
       data-reorder-id={timezoneId}
       className={cn(
-        'flex items-start gap-1 rounded-lg border border-transparent px-1 py-1 transition-opacity',
+        'flex items-start gap-1 px-2 py-2 transition-colors hover:bg-accent/40',
         dragging && 'scale-[1.02] opacity-60',
       )}
     >
@@ -79,7 +79,7 @@ export default function TimezoneRow({
         {...dragHandleProps}
         className={cn(
           dragHandleProps.className,
-          'mt-0.5 flex h-6 w-4 shrink-0 items-center justify-center rounded text-muted-foreground/60 hover:text-muted-foreground',
+          'mt-0.5 flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/60 hover:text-muted-foreground',
         )}
       >
         <GripVertical className="h-4 w-4" aria-hidden="true" />

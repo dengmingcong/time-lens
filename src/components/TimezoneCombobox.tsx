@@ -125,10 +125,10 @@ export default function TimezoneCombobox({
   const trigger = (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="sm"
       disabled={atLimit}
-      className="h-8 w-full justify-between"
+      className="h-8 w-full justify-between border border-dashed border-input px-2 text-muted-foreground hover:bg-accent hover:text-foreground"
       aria-label="Add a time zone"
     >
       <span className="flex items-center gap-1">

@@ -84,13 +84,15 @@ export default function FormatCombobox({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
-          className="h-8 w-full justify-between"
+          className="h-8 w-full justify-between gap-2 px-2 text-muted-foreground hover:bg-accent hover:text-foreground"
           aria-label="Date and time format"
         >
-          <span className="flex min-w-0 flex-col items-start leading-tight">
-            <span className="truncate text-xs">{effective?.name ?? 'No format'}</span>
+          <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
+            <span className="truncate text-xs font-medium text-foreground">
+              {effective?.name ?? 'No format'}
+            </span>
             <span className="truncate font-mono text-[10px] text-muted-foreground">
               {effective?.pattern ?? ''}
             </span>
