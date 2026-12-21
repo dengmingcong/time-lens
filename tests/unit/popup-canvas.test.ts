@@ -63,9 +63,14 @@ describe('弹窗画布', () => {
      * `body` 若是默认白底，就会看到**四个白色的直角**（外侧是浏览器的圆角、
      * 内侧是画布自己的圆角，两段弧之间夹着的白色看着像硬角）。
      * 所以弹窗页面的 `html` / `body` 底色 MUST 与画布同色（`--muted`）。
+     *
+     * ⚠️ 令牌是**裸的 HSL 三元组**，MUST 写成 `hsl(var(--muted))` ——
+     * 直接写 `var(--muted)` 是非法值，声明被丢弃 → 退回 `transparent` → 又变白。
      */
     const css = readFileSync(resolve(process.cwd(), 'src/popup.css'), 'utf8');
 
-    expect(css).toMatch(/html,?\s*body\s*\{[^}]*background-color:\s*var\(--muted\)/);
+    expect(css).toMatch(/html,?\s*body\s*\{[^}]*background-color:\s*hsl\(var\(--muted\)\)/);
+    // 裸写法是非法值，MUST NOT 出现
+    expect(css).not.toMatch(/background-color:\s*var\(--muted\)/);
   });
 });

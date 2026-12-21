@@ -19,6 +19,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const FORMATS: DateTimeFormatItem[] = [
   { id: 'f1', name: 'ISO 8601', pattern: 'YYYY-MM-DD HH:mm:ss', order: 0 },
+  // 第 2 项才会渲染删除按钮（第 1 项 MUST NOT 有删除按钮）
+  { id: 'f2', name: 'US Date', pattern: 'MM/DD/YYYY hh:mm a', order: 1 },
 ];
 
 /** 渲染格式列表。 */
@@ -96,5 +98,28 @@ describe('格式列表项：格式串与示例', () => {
     const list = items[0]?.parentElement;
     expect(list?.className).toContain('divide-y');
     expect(list?.className).toContain('divide-border');
+  });
+
+  it('格式项的**行样式 MUST 与时区行一致**（悬浮底色 / 手柄 / 删除按钮）', () => {
+    const { container } = renderList();
+
+    const row = container.querySelector('[data-reorder-id]');
+    expect(row).not.toBeNull();
+
+    // 行容器：与 `TimezoneRow` 同款 —— 悬浮时一层淡底色
+    const className = row?.getAttribute('class') ?? '';
+    expect(className).toContain('flex items-start gap-1');
+    expect(className).toContain('px-2 py-2');
+    expect(className).toContain('hover:bg-accent/40');
+
+    // 拖拽手柄：行首独立的一个手柄（不是塞在名称行里）
+    const handle = row?.querySelector('[aria-label="Reorder format"]');
+    expect(handle).not.toBeNull();
+    expect(handle?.parentElement).toBe(row);
+
+    // 删除按钮：中性色 + 悬浮转红（与时区行一致）
+    const remove = container.querySelector('[aria-label^="Delete "]');
+    expect(remove?.className).toContain('text-muted-foreground/70');
+    expect(remove?.className).toContain('hover:text-destructive');
   });
 });
