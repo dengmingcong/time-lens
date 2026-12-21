@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FormatList from '../../src/components/FormatList';
@@ -135,5 +135,34 @@ describe('格式列表项：格式串与示例', () => {
     // 与「添加时区」入口同款：虚线 ghost 按钮
     expect(className).toContain('border-dashed');
     expect(className).toContain('justify-start');
+  });
+
+  it('编辑态 MUST 是**贴边的一条带**，输入框与格式名左对齐', () => {
+    const { container } = renderList();
+
+    // 点第 2 项的编辑按钮（第 1 项没有删除按钮，但有编辑按钮）
+    const rows = container.querySelectorAll('[data-reorder-id]');
+    const edit = rows[1]?.querySelector('[aria-label^="Edit "]');
+    act(() => {
+      (edit as HTMLElement | undefined)?.click();
+    });
+
+    const nameInput = container.querySelector('input[aria-label="Format name"]');
+    expect(nameInput).not.toBeNull();
+
+    const band = nameInput?.closest('div');
+    const bandClass = band?.getAttribute('class') ?? '';
+
+    // 编辑态**不是**「卡片里再浮一个盒子」
+    expect(bandClass).not.toContain('rounded');
+    expect(bandClass).not.toContain('border');
+
+    // 输入框与**格式名**左对齐：
+    // 行首手柄 16px + 间距 4px + 行内边距 8px = 28px = `px-7`
+    expect(bandClass).toContain('px-7');
+
+    // 被编辑的行 MUST NOT 再带 `px-2` —— 否则整条编辑带会被缩进 8px、铺不满整行
+    const editingRow = nameInput?.closest('[data-reorder-id]');
+    expect(editingRow?.getAttribute('class')).not.toContain('px-2');
   });
 });
