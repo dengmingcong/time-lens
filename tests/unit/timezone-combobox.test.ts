@@ -182,8 +182,8 @@ describe('展开态：内嵌搜索面板', () => {
     expect(option?.getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('浏览态 MUST NOT 出现「Added」组 —— 已添加的时区留在它本来的洲分组里', () => {
-    const { container } = renderCombobox([zone('Asia/Tokyo')]);
+  it('浏览态 MUST NOT 出现「Added」组', () => {
+    const { container } = renderCombobox([zone('Asia/Aden')]);
 
     act(() => {
       trigger(container)?.click();
@@ -193,26 +193,47 @@ describe('展开态：内嵌搜索面板', () => {
       (heading) => heading.textContent,
     );
     expect(headings).not.toContain('Added');
-
-    // 仍然在「Asia」洲分组里，带对勾
-    const asiaGroup = Array.from(container.querySelectorAll('[cmdk-group]')).find(
-      (group) => group.querySelector('[cmdk-group-heading]')?.textContent === 'Asia',
-    );
-    expect(asiaGroup?.textContent).toContain('Asia/Tokyo');
-    expect(asiaGroup?.querySelector('.lucide-check')).not.toBeNull();
   });
 
-  it('同一时区 MUST NOT 出现两次', () => {
+  it('已添加的时区 MUST 留在洲分组的**自然位置**，MUST NOT 提到最前', () => {
     const { container } = renderCombobox([zone('Asia/Tokyo')]);
 
     act(() => {
       trigger(container)?.click();
     });
 
-    const tokyoCount = Array.from(container.querySelectorAll('[cmdk-item]')).filter((item) =>
-      item.textContent?.includes('Asia/Tokyo'),
+    const asiaGroup = Array.from(container.querySelectorAll('[cmdk-group]')).find(
+      (group) => group.querySelector('[cmdk-group-heading]')?.textContent === 'Asia',
+    );
+    // 自然顺序的第一条仍是 Asia/Aden（目录里的第一条），MUST NOT 变成 Asia/Tokyo
+    expect(asiaGroup?.querySelector('[cmdk-item]')?.textContent).toContain('Asia/Aden');
+  });
+
+  it('自然位置落在洲分组可见范围内时，带对勾', () => {
+    const { container } = renderCombobox([zone('Asia/Aden')]);
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const asiaGroup = Array.from(container.querySelectorAll('[cmdk-group]')).find(
+      (group) => group.querySelector('[cmdk-group-heading]')?.textContent === 'Asia',
+    );
+    expect(asiaGroup?.textContent).toContain('Asia/Aden');
+    expect(asiaGroup?.querySelector('.lucide-check')).not.toBeNull();
+  });
+
+  it('同一时区 MUST NOT 出现两次', () => {
+    const { container } = renderCombobox([zone('Asia/Aden')]);
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const adenCount = Array.from(container.querySelectorAll('[cmdk-item]')).filter((item) =>
+      item.textContent?.includes('Asia/Aden'),
     ).length;
-    expect(tokyoCount).toBe(1);
+    expect(adenCount).toBe(1);
   });
 
   it('候选项 MUST 显示 UTC 偏移量（按当前时刻，夏令时动态）', () => {
