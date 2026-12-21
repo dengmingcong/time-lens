@@ -26,7 +26,7 @@ import {
   STORAGE_KEY_SEARCH_HISTORY,
   STORAGE_KEY_TIMEZONES,
 } from './constants';
-import { getTimezoneDisplayName, isValidTimezoneId } from '../lib/timezone';
+import { getTimezoneDisplayName, isValidTimezoneId, toCanonicalTimezoneId } from '../lib/timezone';
 import type { DateTimeFormatItem, SearchHistoryEntry, TimezoneConfig } from './types';
 
 /** 存储区域。 */
@@ -280,6 +280,47 @@ export async function getTimezones(): Promise<TimezoneConfig[]> {
     return [];
   }
   return normalizeTimezones(raw);
+}
+
+/**
+ * 浏览器所在的时区（canonical ID）。
+ *
+ * 取 `Intl.DateTimeFormat().resolvedOptions().timeZone` 并映射到目录里的
+ * canonical 名（浏览器**可能**返回 legacy 别名，见 `toCanonicalTimezoneId`）。
+ * 目录里没有该时区时回退 `UTC`。
+ */
+export function getBrowserTimezoneId(): string {
+  try {
+    const raw = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return toCanonicalTimezoneId(raw) ?? 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+/**
+ * **首次使用**时把「本地时区」写成默认时区（幂等）。
+ *
+ * 目的：用户第一次打开弹窗就能看到**一个**时区（系统本地时区），而不是空列表。
+ *
+ * - 已有条目 → 原样返回，**不写存储**。
+ * - 没有条目 → 写入本地时区并返回。
+ * - 写入失败 → 抛错（由 UI 层转成英文内联提示）。
+ */
+export async function ensureDefaultTimezone(): Promise<TimezoneConfig[]> {
+  const existing = await getTimezones();
+  if (existing.length > 0) {
+    return existing;
+  }
+
+  const timezoneId = getBrowserTimezoneId();
+  const item: TimezoneConfig = {
+    id: timezoneId,
+    displayName: getTimezoneDisplayName(timezoneId),
+    order: 0,
+  };
+  await setTimezones([item]);
+  return [item];
 }
 
 /** 读取弹窗自动消失时长（毫秒，已夹取到 `[3000, 30000]` 并对齐 500ms 步长）。 */

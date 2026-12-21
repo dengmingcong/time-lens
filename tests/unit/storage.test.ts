@@ -3,7 +3,9 @@ import { setupChromeStorage } from '../helpers/chrome-storage';
 import {
   addSearchHistory,
   clearSearchHistory,
+  ensureDefaultTimezone,
   getAutoDismissMs,
+  getBrowserTimezoneId,
   getSearchHistory,
   getTimezones,
   isValidOrigin,
@@ -15,6 +17,7 @@ import {
   setTimezones,
   writeArea,
 } from '../../src/shared/storage';
+import { isValidTimezoneId } from '../../src/lib/timezone';
 import {
   LEGACY_STORAGE_KEY_ENABLED_SITES,
   LEGACY_STORAGE_KEY_FORMAT,
@@ -106,6 +109,38 @@ describe('时区列表的规范化', () => {
     const timezones = await getTimezones();
 
     expect(timezones[0]?.displayName).toBe('China Standard Time');
+  });
+});
+
+describe('默认时区（本地时区）', () => {
+  it('本地时区 ID 是目录里的 canonical 名', () => {
+    expect(isValidTimezoneId(getBrowserTimezoneId())).toBe(true);
+  });
+
+  it('列表为空时把本地时区写成默认时区', async () => {
+    const mock = setupChromeStorage();
+
+    const timezones = await ensureDefaultTimezone();
+
+    expect(timezones).toHaveLength(1);
+    expect(timezones[0]?.id).toBe(getBrowserTimezoneId());
+    expect(timezones[0]?.order).toBe(0);
+    expect(mock.local.store.get(STORAGE_KEY_TIMEZONES)).toEqual([
+      { id: getBrowserTimezoneId(), displayName: expect.any(String), order: 0 },
+    ]);
+  });
+
+  it('已有条目时原样返回且不写存储（幂等）', async () => {
+    const mock = setupChromeStorage({
+      local: {
+        [STORAGE_KEY_TIMEZONES]: [{ id: 'Europe/London', displayName: 'London', order: 0 }],
+      },
+    });
+
+    const timezones = await ensureDefaultTimezone();
+
+    expect(timezones.map((item) => item.id)).toEqual(['Europe/London']);
+    expect(mock.local.set).not.toHaveBeenCalled();
   });
 });
 

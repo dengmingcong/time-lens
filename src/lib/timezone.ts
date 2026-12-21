@@ -381,6 +381,23 @@ export function isValidTimezoneId(id: unknown): id is string {
   return typeof id === 'string' && CANONICAL_ID_SET.has(id);
 }
 
+/**
+ * 把任意时区名映射到目录里的 **canonical ID**。
+ *
+ * 浏览器本地时区来自 `Intl.DateTimeFormat().resolvedOptions().timeZone` ——
+ * 它**可能返回 legacy 名**（`Asia/Calcutta` / `America/Buenos_Aires` 等），
+ * 而 legacy 名不在目录内（`isValidTimezoneId` 会判为非法）。
+ *
+ * @returns canonical ID；该时区不在目录内时返回 `null`
+ */
+export function toCanonicalTimezoneId(rawId: unknown): string | null {
+  if (typeof rawId !== 'string' || rawId.length === 0) {
+    return null;
+  }
+  const canonical = LEGACY_TO_CANONICAL[rawId] ?? rawId;
+  return CANONICAL_ID_SET.has(canonical) ? canonical : null;
+}
+
 /** 取某个时区的目录条目（用于展示与写入 `TimezoneConfig`）。 */
 export function getTimezoneCatalogItem(timezoneId: string): TimezoneCatalogItem | null {
   if (!isValidTimezoneId(timezoneId)) {
