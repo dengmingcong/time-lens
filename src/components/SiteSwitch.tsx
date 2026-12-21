@@ -8,6 +8,13 @@ interface SiteSwitchProps {
   origin: string | null;
   /** 当前站点是否处于启用态。 */
   enabled: boolean;
+  /**
+   * 站点状态**尚未读取完成**。
+   *
+   * ⚠️ `true` 时 MUST NOT 渲染开关 —— 真实状态到达后开关会**从猜的状态动画过去**
+   * （在已关闭的站点上就是「从开到关」的滑动）。未完成时只渲染一个**同尺寸的占位**。
+   */
+  pending?: boolean;
   /** 切换站点开关。 */
   onToggle: (next: boolean) => void;
 }
@@ -43,8 +50,32 @@ interface SiteSwitchProps {
 export default function SiteSwitch({
   origin,
   enabled,
+  pending = false,
   onToggle,
 }: SiteSwitchProps): React.JSX.Element {
+  /*
+   * 状态读取中 —— 只渲染一个**与真实行同尺寸**的占位。
+   *
+   * ⚠️ 这里 MUST NOT 渲染真的开关：
+   * 开关一旦以「猜的状态」挂载，真实状态到达时就会**动画过去**（从开到关）。
+   * 占位与真实行几何一致 → 状态到达时页面不跳动，开关也一出现就是最终状态。
+   */
+  if (pending) {
+    return (
+      <div
+        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-2.5 py-2 shadow-sm"
+        aria-hidden="true"
+      >
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          <span className="h-3 w-20 rounded-full bg-muted" />
+          <span className="h-3 w-44 rounded-full bg-muted" />
+        </div>
+        {/* 开关的占位：尺寸与真开关一致（`h-5 w-9`），状态到达后不跳位 */}
+        <span className="h-5 w-9 shrink-0 rounded-full bg-muted" />
+      </div>
+    );
+  }
+
   if (!origin) {
     return (
       <div className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 py-2 text-xs text-muted-foreground shadow-sm">
