@@ -67,13 +67,56 @@ import type { DateTimeFormatItem, TimezoneConfig } from './shared/types';
  * ⚠️ MUST NOT 等其它慢 Promise 之后再读 —— `tabs.query` 是异步的；弹窗若在回调
  * 前被销毁，回调永不触发。
  */
-const initialTabPromise: Promise<chrome.tabs.Tab[]> = (() => {
-  try {
-    return chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
-  } catch {
-    return Promise.resolve([]);
+/**
+ * 当前活动标签页 —— **懒加载 + 缓存**。
+ *
+ * 第一次调用时立刻发起查询（弹窗挂载后马上调用），之后复用同一个 Promise。
+ *
+ * ⚠️ MUST NOT 写成模块顶层的常量：那会在**模块求值**时就发起查询 ——
+ * 那一刻 `chrome` 可能还没就绪（单测里就是这样），查询会永远返回空数组，
+ * 于是站点 origin 永远读不出来。
+ */
+let activeTabPromise: Promise<chrome.tabs.Tab[]> | null = null;
+
+function queryActiveTab(): Promise<chrome.tabs.Tab[]> {
+  if (!activeTabPromise) {
+    try {
+      activeTabPromise = chrome.tabs
+        .query({ active: true, currentWindow: true })
+        .catch(() => [] as chrome.tabs.Tab[]);
+    } catch {
+      activeTabPromise = Promise.resolve([]);
+    }
   }
-})();
+  return activeTabPromise;
+}
+
+/**
+ * 读取站点状态（origin + 启用态）。
+ *
+ * ⚠️ 它 MUST **独立于**时区 / 格式的存储读取：
+ * 头部的开关 MUST **尽快落到真实状态**。若它跟着其它存储读取一起回来，
+ * 首帧就会先画一个「猜的状态」（默认「开」），真实状态到达后再动画过去 ——
+ * 在**已关闭**的站点上，用户看到的就是「从开到关」的滑动（实测反馈）。
+ */
+async function loadSiteState(): Promise<{ origin: string | null; enabled: boolean }> {
+  try {
+    const tabs = await queryActiveTab();
+    const origin = extractOrigin(tabs[0]?.url);
+    if (!origin) {
+      // 非 http/https 页面（`chrome://` 等）→ 没有站点开关，视为启用
+      return { origin: null, enabled: true };
+    }
+    try {
+      return { origin, enabled: await isSiteEnabled(origin) };
+    } catch {
+      // 读不出来时按「启用」处理（站点**默认启用**）
+      return { origin, enabled: true };
+    }
+  } catch {
+    return { origin: null, enabled: true };
+  }
+}
 
 export default function Popup(): React.JSX.Element {
   const [view, setView] = useState<'home' | 'settings'>('home');
@@ -96,6 +139,13 @@ export default function Popup(): React.JSX.Element {
 
   const [siteOrigin, setSiteOrigin] = useState<string | null>(null);
   const [siteEnabled, setSiteEnabled] = useState(true);
+  /**
+   * 站点状态是否已读取完成。
+   *
+   * ⚠️ 未完成前 MUST NOT 渲染开关 —— 否则会先画一个「猜的状态」，
+   * 真实状态到达后再动画过去（在已关闭的站点上就是「从开到关」的滑动）。
+   */
+  const [sitePending, setSitePending] = useState(true);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -107,8 +157,17 @@ export default function Popup(): React.JSX.Element {
     let cancelled = false;
 
     void (async () => {
-      const [tabs, loadedTimezones, loadedFormats, loadedAutoDismiss] = await Promise.all([
-        initialTabPromise,
+      // 站点状态**先到先渲染** —— 头部的开关 MUST 尽快落到真实状态，
+      // MUST NOT 等时区 / 格式的存储读取。
+      const site = await loadSiteState();
+      if (cancelled) {
+        return;
+      }
+      setSiteOrigin(site.origin);
+      setSiteEnabled(site.enabled);
+      setSitePending(false);
+
+      const [loadedTimezones, loadedFormats, loadedAutoDismiss] = await Promise.all([
         getTimezones(),
         getDateTimeFormats(),
         getAutoDismissMs(),
@@ -128,23 +187,17 @@ export default function Popup(): React.JSX.Element {
       setFormats(loadedFormats);
       setAutoDismissMsState(loadedAutoDismiss);
 
-      const origin = extractOrigin(tabs[0]?.url);
-      setSiteOrigin(origin);
-
-      if (origin) {
-        const [enabled, rememberedId] = await Promise.all([
-          isSiteEnabled(origin),
-          getSiteFormatId(
-            origin,
+      // 「按站点记住的格式」—— 只在有 origin 时才有意义
+      const remembered = site.origin
+        ? await getSiteFormatId(
+            site.origin,
             loadedFormats.map((item) => item.id),
-          ),
-        ]);
-        if (cancelled) {
-          return;
-        }
-        setSiteEnabled(enabled);
-        setSelectedFormatId(rememberedId);
+          )
+        : null;
+      if (cancelled) {
+        return;
       }
+      setSelectedFormatId(remembered);
     })();
 
     return () => {
@@ -431,7 +484,12 @@ export default function Popup(): React.JSX.Element {
                 </Button>
               </div>
 
-              <SiteSwitch origin={siteOrigin} enabled={siteEnabled} onToggle={handleSiteToggle} />
+              <SiteSwitch
+                origin={siteOrigin}
+                enabled={siteEnabled}
+                pending={sitePending}
+                onToggle={handleSiteToggle}
+              />
             </header>
 
             {/* 输入区（分组 1：转换） */}
@@ -447,21 +505,40 @@ export default function Popup(): React.JSX.Element {
             </section>
 
             {/*
-             * 时区清单（分组 2：时区）——
+             * 格式（分组 2：格式）——
+             * 放在**时区清单之上**：格式是「整张清单用哪种写法」的全局设置，
+             * 放在清单前面才符合「先选格式、再看清单」的阅读顺序；
+             * 放在最底下时它离清单太远，也容易被当成清单的一部分。
+             */}
+            <section className="flex shrink-0 flex-col rounded-xl border border-border bg-card p-2 shadow-sm">
+              <FormatCombobox
+                formats={formats}
+                selectedId={selectedFormatId}
+                onSelect={handleSelectFormat}
+              />
+            </section>
+
+            {/*
+             * 时区清单（分组 3：时区）——
              * 清单与「添加时区」在**同一个卡片**里；卡片内只有清单区滚动，
              * 「添加时区」始终固定在卡片底部。
+             *
+             * ⚠️ 卡片 MUST NOT 用 `overflow-hidden` —— 时区搜索的**结果面板是浮层**
+             * （绝对定位，向上长），清单短的时候它会高过卡片、被裁掉。
+             * 圆角由**清单区自己**（`rounded-t-xl` + `overflow-y: auto`）负责。
              */}
-            <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+            <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
               {/*
                * 清单区是弹窗内唯一的滚动容器。
                * `overflow-x-hidden`：拖拽排序时 MUST NOT 冒出横向滚动条
                *（契约约束 10-a）。
+               * `rounded-t-xl`：卡片的圆角由这里裁（行悬浮底色不会溢出圆角）。
                * `data-reorder-viewport`：拖拽时用来定位「可视区」，
                * 被拖的行 MUST 始终留在可视区内（use-reorder）。
                */}
               <div
                 data-reorder-viewport
-                className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+                className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-t-xl"
               >
                 <TimezoneList
                   timezones={timezones}
@@ -483,15 +560,6 @@ export default function Popup(): React.JSX.Element {
                 />
               </div>
             </section>
-
-            {/* 格式（分组 3：格式） */}
-            <footer className="flex shrink-0 flex-col rounded-xl border border-border bg-card p-2 shadow-sm">
-              <FormatCombobox
-                formats={formats}
-                selectedId={selectedFormatId}
-                onSelect={handleSelectFormat}
-              />
-            </footer>
           </>
         )}
       </div>

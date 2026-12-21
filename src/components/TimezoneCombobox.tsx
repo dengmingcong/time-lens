@@ -226,12 +226,25 @@ export default function TimezoneCombobox({
   };
 
   return (
-    <div ref={rootRef} className="flex flex-col">
-      <Command
-        shouldFilter={false}
-        className="h-auto overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-sm"
-      >
-        <CommandList style={{ maxHeight: MAX_RESULTS_HEIGHT }}>
+    <div ref={rootRef} className="relative flex flex-col">
+      {/*
+       * ⚠️ `relative` 是**结果面板的定位基准** —— 面板是绝对定位的浮层，
+       * MUST NOT 回到文档流里（否则卡片被撑高、主页跟着变长）。
+       */}
+      <Command shouldFilter={false} className="relative h-auto overflow-visible">
+        {/*
+         * 结果面板 —— **绝对定位的浮层**。
+         *
+         * - `bottom-full`：面板的**下边缘正好贴住搜索框的上边缘**（从下往上长）；
+         * - `inset-x-0`：与搜索框同宽（两者都在卡片的 `p-2` 里）；
+         * - `z-20`：浮在时区清单**之上**（清单仍在下面，只是被盖住）。
+         *
+         * 面板**不占版面**：卡片的高度在展开前后完全一致，主页不会被顶长。
+         */}
+        <CommandList
+          style={{ maxHeight: MAX_RESULTS_HEIGHT }}
+          className="absolute inset-x-0 bottom-full z-20 overflow-y-auto overflow-x-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-md"
+        >
           {query.trim() ? (
             <>
               <CommandEmpty>No time zone found.</CommandEmpty>
@@ -252,12 +265,20 @@ export default function TimezoneCombobox({
           )}
         </CommandList>
 
+        {/*
+         * 搜索框 —— 自己带边框与底色（面板已经是浮层了，不再需要外框）。
+         *
+         * ⚠️ 高度 MUST 与收起态的入口按钮**完全一致**（32px）：
+         * 外层包裹有 1px 边框，所以输入框本身是 30px（30 + 2 = 32）——
+         * 展开时卡片高度不变，主页不会「跳」一下。
+         */}
         <CommandInput
           ref={inputRef}
           value={query}
           onValueChange={setQuery}
           placeholder="Search city, region or UTC offset…"
-          wrapperClassName="border-t border-b-0"
+          wrapperClassName="rounded-md border border-border bg-popover px-2 shadow-sm"
+          className="h-[30px] py-1"
           // `Esc` MUST 关闭面板，MUST NOT 关闭弹窗（契约约束 55）
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
