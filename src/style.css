@@ -35,6 +35,9 @@
     --radius: 0.625rem;
     --radius-xl: calc(var(--radius) + 4px);
     --radius-2xl: calc(var(--radius) + 8px);
+
+    /** 弹窗的**高度上限**（契约约束 2）—— `body` 与画布共用同一个值。 */
+    --popup-max-height: 560px;
   }
 
   /**
@@ -112,7 +115,7 @@
   }
 
   body {
-    max-height: 560px;
+    max-height: var(--popup-max-height);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -122,3 +125,22 @@
     -webkit-font-smoothing: antialiased;
   }
 }
+
+/*
+ * 弹窗的**高度上限** —— 一个值，两处用（契约约束 2 / 5）。
+ *
+ * ⚠️ 为什么 `body` 与**画布**都要限高：
+ *
+ * `body` 是 `height: auto` 的 flex 容器 —— 它的主尺寸是**不确定**的，
+ * 于是在 flex 布局里，子项的百分比 `flex-basis`（画布的 `flex-1` = `0%`）
+ * 会退化成「内容尺寸」：画布的高度 = 内容的自然高度（5 个时区时 ≈ 623px）。
+ * `body` 的 `max-height` 只把**结果**裁到 560px，**不参与**中间的布局 ——
+ * 于是画布仍按 623px 排版，内容溢出画布、文档冒出滚动条
+ * （实测：文档滚动高度 623px > 600px 上限，底部的「添加时区」入口被裁掉）。
+ *
+ * 给画布**同样**限高，它的高度就变成 560px 这个**确定值** → 画布内部
+ * 的 flex 布局随之确定 → 清单区（`flex: 1 1 auto` + `min-height: 0` +
+ * `overflow-y: auto`）接管多出来的行，**清单自己滚**（契约约束 10 / 11）。
+ *
+ * 内容不足 560px 时画布仍是它自己的高度 → 弹窗**随内容收缩**（约束 2）。
+ */
