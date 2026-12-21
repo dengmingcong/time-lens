@@ -10,6 +10,7 @@ import '@testing-library/jest-dom/vitest';
  * 2. `ResizeObserver` —— Radix Popper 用它测量浮层尺寸。
  * 3. `matchMedia` —— 深色模式与响应式断点查询。
  * 4. `DOMRect` —— 浮层定位需要构造矩形。
+ * 5. `scrollIntoView` —— cmdk 在选中项变化时调用它滚动可视区域。
  */
 
 /* ------------------------------------------------------------------ *
@@ -59,7 +60,6 @@ if (typeof window.PointerEvent === 'undefined') {
 /* ------------------------------------------------------------------ *
  * ResizeObserver
  * ------------------------------------------------------------------ */
-
 if (typeof globalThis.ResizeObserver === 'undefined') {
   class ResizeObserverPolyfill implements ResizeObserver {
     public constructor(private readonly callback: ResizeObserverCallback) {}
@@ -144,4 +144,14 @@ if (typeof globalThis.DOMRect === 'undefined') {
 
   globalThis.DOMRect = DOMRectPolyfill as unknown as typeof DOMRect;
   window.DOMRect = DOMRectPolyfill as unknown as typeof DOMRect;
+}
+
+/* ------------------------------------------------------------------ *
+ * scrollIntoView
+ * ------------------------------------------------------------------ */
+
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = function scrollIntoView(): void {
+    // 空实现 —— 测试环境不做真实滚动
+  };
 }

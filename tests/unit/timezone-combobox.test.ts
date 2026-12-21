@@ -1,0 +1,233 @@
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import TimezoneCombobox from '../../src/components/TimezoneCombobox';
+import { TooltipProvider } from '../../src/components/ui/tooltip';
+import { setupChromeStorage } from '../helpers/chrome-storage';
+import type { TimezoneConfig } from '../../src/shared/types';
+
+/**
+ * 「添加时区」内嵌搜索面板的单测（research.md D15-b）。
+ *
+ * 覆盖：
+ *
+ * 1. 收起态就是**一个长得像搜索框的入口**（看得见「这里能搜」）；
+ * 2. 点开后是**真正的输入框**，MUST NOT 是浮层（无 dialog / 无 portal 浮层）；
+ * 3. 输入即筛选（城市 / 缩写 / 偏移都能命中）；
+ * 4. 选中结果 → 回调 + 面板收起；
+ * 5. `Esc` 关闭面板，MUST NOT 关闭弹窗；
+ * 6. 满 3 条时入口**保留在原位但禁用**。
+ */
+
+declare global {
+  var IS_REACT_ACT_ENVIRONMENT: boolean;
+}
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+/** 已配置时区（用于去重与「满额禁用」）。 */
+function zone(id: string, order = 0): TimezoneConfig {
+  return { id, displayName: id, order };
+}
+
+/** 渲染组合框。 */
+function renderCombobox(timezones: TimezoneConfig[] = []): {
+  container: HTMLElement;
+  onSelect: ReturnType<typeof vi.fn>;
+} {
+  const onSelect = vi.fn();
+
+  const { container } = render(
+    createElement(TooltipProvider, {
+      delayDuration: 200,
+      children: createElement(TimezoneCombobox, {
+        timezones,
+        onSelect,
+      }),
+    }),
+  );
+
+  return { container, onSelect };
+}
+
+/** 收起态的入口按钮。 */
+function trigger(container: HTMLElement): HTMLButtonElement | null {
+  return (
+    Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Search a time zone'),
+    ) ?? null
+  );
+}
+
+/** 展开后的搜索输入框。 */
+function searchInput(container: HTMLElement): HTMLInputElement | null {
+  return container.querySelector<HTMLInputElement>('input[cmdk-input]');
+}
+
+/** 面板里的候选条目文本。 */
+function optionTexts(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll('[cmdk-item]')).map(
+    (item) => item.textContent ?? '',
+  );
+}
+
+beforeEach(() => {
+  setupChromeStorage();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('收起态', () => {
+  it('入口长得像搜索框：「🔍 Search a time zone to add…」', () => {
+    const { container } = renderCombobox();
+
+    const button = trigger(container);
+    expect(button).not.toBeNull();
+    expect(button?.textContent).toContain('Search a time zone to add');
+    // 放大镜图标 —— 搜索的视觉信号
+    expect(container.querySelector('.lucide-search')).not.toBeNull();
+  });
+
+  it('收起态 MUST NOT 渲染输入框（避免两个搜索框）', () => {
+    const { container } = renderCombobox();
+
+    expect(searchInput(container)).toBeNull();
+  });
+
+  it('满 3 条时入口保留在原位但禁用', () => {
+    const { container } = renderCombobox([
+      zone('Asia/Shanghai'),
+      zone('Europe/London'),
+      zone('UTC'),
+    ]);
+
+    const button = trigger(container);
+    expect(button).not.toBeNull();
+    expect(button?.disabled).toBe(true);
+  });
+});
+
+describe('展开态：内嵌搜索面板', () => {
+  it('点开后出现真正的输入框，且不是浮层', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const input = searchInput(container);
+    expect(input).not.toBeNull();
+    expect(input?.placeholder).toContain('Search');
+
+    // MUST NOT 用 Popover / Dialog 浮层承载（契约约束 31）
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.querySelector('[data-radix-popper-content-wrapper]')).toBeNull();
+  });
+
+  it('输入搜索词即筛选（城市命中）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const input = searchInput(container);
+    act(() => {
+      fireEvent.change(input as HTMLInputElement, { target: { value: 'tokyo' } });
+    });
+
+    const texts = optionTexts(container);
+    expect(texts.some((text) => text.includes('Asia/Tokyo'))).toBe(true);
+  });
+
+  it('输入搜索词即筛选（UTC 偏移命中）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const input = searchInput(container);
+    act(() => {
+      fireEvent.change(input as HTMLInputElement, { target: { value: 'UTC+08:00' } });
+    });
+
+    const texts = optionTexts(container);
+    expect(texts.length).toBeGreaterThan(0);
+    expect(texts.some((text) => text.includes('Asia/Hong_Kong'))).toBe(true);
+  });
+
+  it('已配置的时区 MUST NOT 出现在候选里', () => {
+    const { container } = renderCombobox([zone('Asia/Tokyo')]);
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const input = searchInput(container);
+    act(() => {
+      fireEvent.change(input as HTMLInputElement, { target: { value: 'tokyo' } });
+    });
+
+    expect(optionTexts(container).some((text) => text.includes('Asia/Tokyo'))).toBe(false);
+  });
+
+  it('选中候选 → 回调 + 面板收起', () => {
+    const { container, onSelect } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const input = searchInput(container);
+    act(() => {
+      fireEvent.change(input as HTMLInputElement, { target: { value: 'tokyo' } });
+    });
+
+    const option = Array.from(container.querySelectorAll('[cmdk-item]')).find((item) =>
+      item.textContent?.includes('Asia/Tokyo'),
+    );
+    act(() => {
+      option?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(onSelect).toHaveBeenCalledWith('Asia/Tokyo');
+    expect(searchInput(container)).toBeNull();
+  });
+
+  it('Esc 关闭面板（弹窗本身不受影响）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+    expect(searchInput(container)).not.toBeNull();
+
+    const input = searchInput(container);
+    act(() => {
+      fireEvent.keyDown(input as HTMLInputElement, { key: 'Escape' });
+    });
+
+    expect(searchInput(container)).toBeNull();
+    // 入口仍在原位
+    expect(trigger(container)).not.toBeNull();
+  });
+
+  it('点击面板外部 → 收起', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+    expect(searchInput(container)).not.toBeNull();
+
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    });
+
+    expect(searchInput(container)).toBeNull();
+  });
+});
