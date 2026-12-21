@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createElement } from 'react';
@@ -72,5 +72,41 @@ describe('弹窗画布', () => {
     expect(css).toMatch(/html,?\s*body\s*\{[^}]*background-color:\s*hsl\(var\(--muted\)\)/);
     // 裸写法是非法值，MUST NOT 出现
     expect(css).not.toMatch(/background-color:\s*var\(--muted\)/);
+  });
+});
+
+describe('主页结构', () => {
+  it('格式选择框 MUST 在**时区清单之上**', () => {
+    const { container } = renderPopup();
+
+    const format = container.querySelector('[aria-label="Date and time format"]');
+    const list = container.querySelector('[data-reorder-viewport]');
+    expect(format).not.toBeNull();
+    expect(list).not.toBeNull();
+
+    // DOM 顺序：格式在清单**之前**
+    const formatTop = format?.getBoundingClientRect().top ?? 0;
+    const listTop = list?.getBoundingClientRect().top ?? 0;
+    // jsdom 没有布局 —— 退回到 DOM 顺序判断
+    const ordered = [...(container.querySelector('.rounded-2xl')?.children ?? [])].flatMap(
+      (child) => Array.from(child.querySelectorAll('*')),
+    );
+    expect(ordered.indexOf(format as Element)).toBeLessThan(ordered.indexOf(list as Element));
+    expect(formatTop).toBeLessThanOrEqual(listTop);
+  });
+
+  it('站点状态未读到之前 MUST NOT 渲染开关', async () => {
+    const { container } = renderPopup();
+
+    // 首帧：状态还没读到 —— 没有开关（也就没有「从开到关」的动画）
+    expect(container.querySelector('[role="switch"]')).toBeNull();
+
+    // 状态到达后，开关**直接就是最终状态**
+    await waitFor(() => {
+      expect(container.querySelector('[role="switch"]')).not.toBeNull();
+    });
+    const toggle = container.querySelector('[role="switch"]');
+    expect(toggle?.getAttribute('data-state')).toBe('checked');
+    expect(toggle?.getAttribute('aria-label')).toBe('Disable on this page');
   });
 });

@@ -137,6 +137,37 @@ describe('格式列表项：格式串与示例', () => {
     expect(className).toContain('justify-start');
   });
 
+  it('跨两行的 `↳` 箭头 MUST 在**右侧**，与最右侧的图标对齐', () => {
+    const { container } = renderList();
+
+    const row = container.querySelector('[data-reorder-id]');
+    const arrow = row?.querySelector('.lucide-corner-down-right');
+    expect(arrow).not.toBeNull();
+
+    const className = arrow?.getAttribute('class') ?? '';
+    // 在**第二列**（最右侧），且**跨两行**
+    expect(className).toContain('col-start-2');
+    expect(className).toContain('row-span-2');
+    // MUST NOT 再在左侧
+    expect(className).not.toContain('col-start-1');
+
+    // 网格的列定义：左边是可伸缩的内容列，右边是箭头列
+    const grid = arrow?.parentElement;
+    expect(grid?.getAttribute('class')).toContain('grid-cols-[minmax(0,1fr)_auto]');
+
+    // 箭头 MUST 与**最右侧的图标**（删除 / 编辑）在同一条竖线上
+    // —— 两者都是各自那一行的**最后一个元素**（右对齐）
+    const icons = Array.from(row?.querySelectorAll('button') ?? []).filter((button) =>
+      (button.getAttribute('aria-label') ?? '').match(/^(Edit|Delete) /),
+    );
+    expect(icons.length).toBeGreaterThan(0);
+    const iconRow = icons[icons.length - 1]?.parentElement;
+    expect(iconRow?.lastElementChild?.contains(icons[icons.length - 1] as HTMLElement)).toBe(true);
+    // 名称行是 `justify-between` —— 图标靠右（与箭头同一列）
+    const nameRow = iconRow?.parentElement;
+    expect(nameRow?.getAttribute('class')).toContain('justify-between');
+  });
+
   it('编辑态 MUST 是**贴边的一条带**，输入框与格式名左对齐', () => {
     const { container } = renderList();
 

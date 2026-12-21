@@ -22,12 +22,14 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 function renderSwitch(props: {
   origin: string | null;
   enabled: boolean;
+  pending?: boolean;
   onToggle?: (next: boolean) => void;
 }): { container: HTMLElement } {
   const { container } = render(
     createElement(SiteSwitch, {
       origin: props.origin,
       enabled: props.enabled,
+      pending: props.pending ?? false,
       onToggle: props.onToggle ?? (() => undefined),
     }),
   );
@@ -163,5 +165,21 @@ describe('SiteSwitch', () => {
     const toggle = container.querySelector<HTMLElement>('[role="switch"]');
     expect(toggle).not.toBeNull();
     expect(row?.lastElementChild?.contains(toggle as HTMLElement)).toBe(true);
+  });
+
+  it('状态未读取完成时 MUST NOT 渲染开关（否则会先画一个猜的状态再动画过去）', () => {
+    const { container } = renderSwitch({
+      origin: 'https://example.com',
+      enabled: true,
+      pending: true,
+    });
+
+    // 没有开关 —— 一出现就是最终状态，不会有「从开到关」的滑动
+    expect(container.querySelector('[role="switch"]')).toBeNull();
+
+    // 但**占位**与真实行同尺寸（`h-5 w-9`）→ 状态到达时不跳位
+    const placeholder = container.querySelector('span.h-5');
+    expect(placeholder).not.toBeNull();
+    expect(placeholder?.getAttribute('class')).toContain('w-9');
   });
 });

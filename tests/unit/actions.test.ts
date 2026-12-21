@@ -1,14 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupChromeStorage } from '../helpers/chrome-storage';
 import type { ChromeStorageMock } from '../helpers/chrome-storage';
-import {
-  clearBadge,
-  disableSite,
-  enableSite,
-  getSiteState,
-  refreshBadgeForActiveTab,
-  setBadgeEnabled,
-} from '../../src/background/actions';
+import { clearBadge, disableSite, enableSite, getSiteState } from '../../src/background/actions';
 import { extractOrigin } from '../../src/shared/origin';
 import { STORAGE_KEY_DISABLED_MIRROR, SYNC_KEY_PREFIX } from '../../src/shared/constants';
 import { TL_MESSAGES } from '../../src/shared/messages';
@@ -16,7 +9,7 @@ import { TL_MESSAGES } from '../../src/shared/messages';
 /**
  * 站点启用 / 关停的编排层单测（v0.4.0 语义反转后的版本）。
  *
- * 覆盖：拒绝清单判定、关停 / 恢复的副作用、徽标语义、以及
+ * 覆盖：拒绝清单判定、关停 / 恢复的副作用、「图标上不再有徽标」、以及
  * 「MUST NOT 再查 `chrome.permissions`」这条硬约束。
  */
 
@@ -125,7 +118,8 @@ describe('disableSite —— 标记关闭', () => {
     });
     expect(mock.storage.sync.store.get(`${SYNC_KEY_PREFIX}${ORIGIN}`)).toEqual(expect.any(Number));
     expect(mock.notifiedTabs).toContain(7);
-    expect(mock.badgeText.at(-1)).toBe('');
+    // 图标上不再有徽标 —— 站点状态由弹窗里的开关表达
+    expect(mock.badgeText).toEqual([]);
   });
 
   it('MUST NOT 撤销任何主机权限', async () => {
@@ -187,36 +181,27 @@ describe('enableSite —— 取消关闭', () => {
   });
 });
 
-describe('徽标语义（默认 ON）', () => {
-  it('setBadgeEnabled 写入 ON 与绿色', async () => {
+describe('工具栏图标 MUST NOT 再带徽标', () => {
+  it('关停站点 MUST NOT 写任何徽标文案', async () => {
     const mock = setupChrome();
 
-    await setBadgeEnabled();
+    await disableSite(ORIGIN);
 
-    expect(mock.badgeText.at(-1)).toBe('ON');
-    expect(mock.badgeColors.at(-1)).toBe('#16a34a');
+    expect(mock.badgeText).toEqual([]);
   });
 
-  it('clearBadge 清空文案', async () => {
+  it('恢复站点 MUST NOT 写任何徽标文案', async () => {
+    const mock = setupChrome({ disabled: [ORIGIN] });
+
+    await enableSite(ORIGIN, 7);
+
+    expect(mock.badgeText).toEqual([]);
+  });
+
+  it('clearBadge 清空文案（升级时清掉旧版本留下的 ON）', async () => {
     const mock = setupChrome();
 
     await clearBadge();
-
-    expect(mock.badgeText.at(-1)).toBe('');
-  });
-
-  it('活动标签页未被关闭 → 显示 ON', async () => {
-    const mock = setupChrome();
-
-    await refreshBadgeForActiveTab();
-
-    expect(mock.badgeText.at(-1)).toBe('ON');
-  });
-
-  it('活动标签页被关闭 → 清空徽标', async () => {
-    const mock = setupChrome({ disabled: [ORIGIN] });
-
-    await refreshBadgeForActiveTab();
 
     expect(mock.badgeText.at(-1)).toBe('');
   });

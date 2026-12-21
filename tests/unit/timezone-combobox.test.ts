@@ -128,6 +128,39 @@ describe('展开态：内嵌搜索面板', () => {
     expect(container.querySelector('[data-radix-popper-content-wrapper]')).toBeNull();
   });
 
+  it('结果面板 MUST 是**浮层**（绝对定位）—— MUST NOT 撑高主页', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const list = container.querySelector('[cmdk-list]');
+    expect(list).not.toBeNull();
+
+    // 面板浮在清单之上：绝对定位 + 从下往上长
+    const className = list?.getAttribute('class') ?? '';
+    expect(className).toContain('absolute');
+    expect(className).toContain('bottom-full');
+    expect(className).toContain('z-20');
+
+    // 定位基准是**组合框自己**（`relative`）—— 面板的下边缘贴住搜索框
+    const root = list?.parentElement;
+    expect(root?.getAttribute('class')).toContain('relative');
+  });
+
+  it('展开后的搜索框 MUST 与收起态入口**同高**（展开不改变卡片高度）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const input = searchInput(container);
+    // 输入框本体 30px + 包裹层 1px 上下边框 = 32px（= 收起态按钮的高度）
+    expect(input?.getAttribute('class')).toContain('h-[30px]');
+  });
+
   it('输入框本身 MUST 仍是放大镜 —— 那里才是真的「搜索」', () => {
     const { container } = renderCombobox();
 
