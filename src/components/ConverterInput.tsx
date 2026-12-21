@@ -50,6 +50,11 @@ export default function ConverterInput({
        * 看着像另一个控件，而不是「输入框的刷新键」。
        *
        * 输入框因此留出 `pr-9`：文字 MUST NOT 跑到按钮底下。
+       *
+       * ⚠️ 文字 MUST 用 **12px**（`text-xs`）—— 契约 §2.2 的字号契约把
+       * 「输入值」归在**正文 12px** 那一档（与时间字符串同一档）。
+       * 14px 的时间戳在 32px 高的框里显得过大，抢了清单的戏
+       * （用户反馈：「缩小输入框中文字的大小」）。
        */}
       <div className="relative">
         <Input
@@ -59,7 +64,7 @@ export default function ConverterInput({
           inputMode={mode === 'timestamp' ? 'numeric' : 'text'}
           placeholder={mode === 'timestamp' ? '1765900000.123' : '2026-12-16 16:13:20'}
           aria-label={mode === 'timestamp' ? 'Unix timestamp' : 'Date and time'}
-          className="h-8 w-full pl-2.5 pr-9 font-mono tabular-nums"
+          className="h-8 w-full pl-2.5 pr-9 font-mono text-xs tabular-nums"
           onChange={(event) => onChange(event.target.value)}
         />
         <Button
