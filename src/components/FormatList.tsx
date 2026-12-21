@@ -102,27 +102,29 @@ export default function FormatList({
             className={cn(
               // 行容器 —— 与**时区行**完全一致（`TimezoneRow`）：
               // `flex items-start gap-1 px-2 py-2` + 悬浮时一层淡背景。
-              'relative flex items-start gap-1 px-2 py-2',
+              'relative',
+              // ⚠️ **编辑态整行让位给编辑器**：行不再带 `px-2 py-2`，
+              // 否则编辑带会被行缩进 8px、既铺不满整行，输入框也对不齐格式名。
+              // 编辑器自带 `px-7 py-2`（对齐格式名的左边缘）。
+              editingId !== item.id && 'flex items-start gap-1 px-2 py-2',
               draggingId === item.id
                 ? // 「被拿起来」：浮起来（与时区清单一致）
                   'z-10 rounded-lg bg-accent shadow-lg ring-1 ring-inset ring-foreground/20 transition-none'
                 : 'transition-[color,background-color,border-color,transform] duration-200 ease-out',
               draggingId !== item.id && draggingId !== null && 'opacity-55',
-              draggingId === null && 'hover:bg-accent/40',
+              draggingId === null && editingId !== item.id && 'hover:bg-accent/40',
             )}
           >
             {editingId === item.id ? (
-              <div className="p-2">
-                <FormatEditor
-                  initialName={draft?.name ?? item.name}
-                  initialPattern={draft?.pattern ?? item.pattern}
-                  onSave={(name, pattern) => handleSave(item.id, name, pattern)}
-                  onCancel={() => {
-                    setEditingId(null);
-                    setDraft(null);
-                  }}
-                />
-              </div>
+              <FormatEditor
+                initialName={draft?.name ?? item.name}
+                initialPattern={draft?.pattern ?? item.pattern}
+                onSave={(name, pattern) => handleSave(item.id, name, pattern)}
+                onCancel={() => {
+                  setEditingId(null);
+                  setDraft(null);
+                }}
+              />
             ) : (
               <>
                 <span
@@ -231,7 +233,7 @@ export default function FormatList({
       </div>
 
       {editingId === '__new__' && draft ? (
-        <div className="border-t border-border p-2">
+        <div className="border-t border-border">
           <FormatEditor
             initialName={draft.name}
             initialPattern={draft.pattern}

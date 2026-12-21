@@ -59,7 +59,18 @@ export default function FormatEditor({
   };
 
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 p-2">
+    /*
+     * 编辑态 = **紧贴卡片边缘的一条带**（不是卡片里再浮一个盒子）。
+     *
+     * 清单的行是「贴边」的（行自带 `px-2 py-2`，卡片没有内边距），
+     * 编辑态若是一个带圆角和边框的面板，就会变成「盒子里再套一个盒子」，
+     * 和周围的扁平行完全不像一套东西。
+     *
+     * 所以这里用一条**满宽的浅色带**：
+     * - 上下由清单的分隔线界定；
+     * - 左侧 `px-7`（28px）让输入框与**格式名**左对齐（行首手柄 16px + 间距 4px + 行内边距 8px）。
+     */
+    <div className="flex flex-col gap-1 bg-muted/30 px-7 py-2">
       <Input
         value={name}
         placeholder="Name"
