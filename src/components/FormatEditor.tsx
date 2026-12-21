@@ -23,6 +23,8 @@ interface FormatEditorProps {
  * - 实时预览 MUST 随格式串输入**即时更新**（FR-022）。
  * - 保存前 MUST 校验名称非空且格式串可解析；失败时给出英文内联提示。
  * - MUST NOT 改变该项在列表中的位置（FR-021）。
+ * - ⚠️ 编辑带**只有两行**（第 1 行两个输入框，第 2 行预览 + 按钮）——
+ *   展开编辑时清单 MUST NOT 「跳」一下（契约约束 48-b）。
  */
 export default function FormatEditor({
   initialName,
@@ -69,30 +71,47 @@ export default function FormatEditor({
      * 所以这里用一条**满宽的浅色带**：
      * - 上下由清单的分隔线界定；
      * - 左侧 `px-7`（28px）让输入框与**格式名**左对齐（行首手柄 16px + 间距 4px + 行内边距 8px）。
+     *
+     * ⚠️ 带子**只有两行**（与列表项一样）：
+     * 第 1 行 = 名称输入框 + 格式串输入框，第 2 行 = 预览 + `Cancel` / `Save`。
+     * 三行的话，这条带比清单的一行高出一大截，展开编辑时清单会「跳」一下。
      */
     <div className="flex flex-col gap-1 bg-muted/30 px-7 py-2">
-      <Input
-        value={name}
-        placeholder="Name"
-        aria-label="Format name"
-        className="h-8"
-        onChange={(event) => setName(event.target.value)}
-      />
-      <Input
-        value={pattern}
-        placeholder="YYYY-MM-DD HH:mm:ss"
-        aria-label="Format string"
-        spellCheck={false}
-        autoComplete="off"
-        className="h-8 font-mono"
-        onChange={(event) => setPattern(event.target.value)}
-      />
+      <div className="flex items-center gap-2">
+        <Input
+          value={name}
+          placeholder="Name"
+          aria-label="Format name"
+          className="h-8 min-w-0 flex-1"
+          onChange={(event) => setName(event.target.value)}
+        />
+        <Input
+          value={pattern}
+          placeholder="YYYY-MM-DD HH:mm:ss"
+          aria-label="Format string"
+          spellCheck={false}
+          autoComplete="off"
+          className="h-8 min-w-0 flex-[1.6] font-mono"
+          onChange={(event) => setPattern(event.target.value)}
+        />
+      </div>
 
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">
-        <span>Preview:</span>
-        <span className="font-mono text-foreground">
-          {preview ?? <span className="italic">invalid format</span>}
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-baseline gap-1 text-xs text-muted-foreground">
+          Preview:
+          <span className="truncate font-mono text-foreground">
+            {preview ?? <span className="italic">invalid format</span>}
+          </span>
         </span>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <Button type="button" variant="ghost" size="xs" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button type="button" size="xs" disabled={busy} onClick={() => void handleSave()}>
+            Save
+          </Button>
+        </div>
       </div>
 
       {error ? (
@@ -100,15 +119,6 @@ export default function FormatEditor({
           <AlertDescription className="text-xs">{error}</AlertDescription>
         </Alert>
       ) : null}
-
-      <div className="flex items-center justify-end gap-1">
-        <Button type="button" variant="ghost" size="xs" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="button" size="xs" disabled={busy} onClick={() => void handleSave()}>
-          Save
-        </Button>
-      </div>
     </div>
   );
 }
