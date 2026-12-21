@@ -165,7 +165,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T055 [US3] 创建 `src/components/use-reorder.ts`：基于 **pointer events**（`pointerdown` / `setPointerCapture` / `pointermove` / `pointerup`）的拖拽排序 hook —— MUST NOT 使用 HTML5 `dragstart`（弹窗内会进入浏览器进程的系统级拖拽循环，pointer 离开弹窗即触发销毁，契约约束 26 / research.md D7）；MUST 提供键盘等价路径（手柄聚焦后 `↑`/`↓` 移动，契约约束 53）；手柄 MUST 设 `touch-none`，列表 MUST 设 `select-none`
 - [X] T056 [US3] 扩展 `src/components/TimezoneRow.tsx` 接入 T055：仅左侧 `GripVertical` 手柄可发起拖拽；拖拽中的行降低透明度并轻微放大；松手后 MUST 把新顺序写回 `settings.timezones`（`order` 压紧为 `0..n-1`）
 - [X] T057 [US3] 扩展 `src/components/TimezoneList.tsx` 接入 T054 的组合框（清单底部）；清单 MUST 保持 1~3 条（`MAX_TIMEZONES = 3`），删除到只剩 1 条时 MUST NOT 再提供删除按钮
-- [X] T058 [US3] 更新 `src/popup.tsx`：底部接入 T054 + T057；MUST NOT 出现横向滚动；头部 / 输入区 / 底部 MUST `flex-shrink: 0`，清单区 MUST `flex: 1 1 auto; min-height: 0; overflow-y: auto`
+- [X] T058 [US3] 更新 `src/popup.tsx`：底部接入 T054 + T057；MUST NOT 出现横向滚动；头部 / 输入区 / 底部 MUST `flex-shrink: 0`，清单区 MUST `flex: 1 1 auto; min-height: 0; overflow-y: auto`　——　⚠️ v0.4.0 末轮：**格式下拉移进时区卡片**（头部工具条），搜索入口移到清单**上方**（结果面板向下展开），清单区加 `min-h-[200px]` 给面板留位置；取舍见 research.md D25
 
 **Checkpoint**: 用户故事 3 可独立验收 —— 时区清单可搜索、可添加、可拖动排序、可行内删除、可复制
 
@@ -186,9 +186,9 @@ description: "Task list for Plasmo 底座与全新界面重构"
 
 - [X] T061 [US4] 创建 `src/shared/format-storage.ts`：`settings.dateTimeFormats` 的 CRUD 与规范化 —— MUST 保留**至少 1 条**、MUST 保留**至少 1 条**（FR-019：列表第一项无删除按钮）、`name` 非空且 ≤ 60 字符、`pattern` 非空且 MUST 可被 T017 的记号引擎解析（否则拒绝保存并给英文提示，FR-025）；`order` 写回时压紧为 `0..n-1`；数量**不设上限**
 - [X] T062 [US4] 创建 `src/shared/site-format-storage.ts`：`settings.siteFormat` 的读写 —— key 为 origin、value 为 `DateTimeFormatItem.id`；MUST NOT 进入同步范围（仅本地，data-model.md §2.4）
-- [X] T063 [US4] 创建 `src/components/FormatEditor.tsx`：格式项的**原地编辑态** —— 名称输入框 + 格式串输入框 + **实时预览**（用当前时间渲染，MUST 随输入即时更新，FR-022）+ `Save` + `Cancel`；保存前 MUST 校验名称非空且格式串可解析；`Cancel` MUST 回到修改前的内容；MUST NOT 改变该项在列表中的位置（FR-021）
-- [X] T064 [US4] 创建 `src/components/FormatList.tsx`：格式列表 —— 每项两行结构（第 1 行 = 名称 + 编辑 + 删除，第 2 行 = **等宽字体的行内代码样式**格式串 → **右箭头** → 预览，FR-018）；删除 MUST 为**行内确认**（MUST NOT 使用弹窗，FR-020）；列表**第一项 MUST NOT 渲染删除按钮**；底部 MUST 有 `+` 按钮，点击后在**末尾**新增一项并**直接进入编辑态**（FR-024）；MUST 支持拖动排序且顺序被持久化（FR-023）；列表 MUST NOT 固定高度，超出时在设置视图内部滚动（原型冲突表 #17）
-- [X] T065 [US4] 创建 `src/components/FormatCombobox.tsx`：主页底部的「日期时间格式」下拉 —— MUST 用 Popover + Command 且**支持搜索**（FR-047）；默认 MUST 显示列表中的**第一项**；新增、编辑或删除格式后 MUST **立即反映最新列表**，MUST NOT 需要重启扩展（FR-026）；选中后 MUST 为**当前站点**记住该选择（写 `settings.siteFormat`），下次在同一站点 MUST 继续使用（FR-048）；不同站点的选择 MUST 相互独立（FR-049）；若记忆的格式已被删除 MUST 回退到第一项（FR-051）
+- [X] T063 [US4] 创建 `src/components/FormatEditor.tsx`：格式项的**原地编辑态**（⚠️ v0.4.0 末轮：编辑带**只有两行** —— 两个输入框一行、预览 + 按钮一行） —— 名称输入框 + 格式串输入框 + **实时预览**（用当前时间渲染，MUST 随输入即时更新，FR-022）+ `Save` + `Cancel`；保存前 MUST 校验名称非空且格式串可解析；`Cancel` MUST 回到修改前的内容；MUST NOT 改变该项在列表中的位置（FR-021）
+- [X] T064 [US4] 创建 `src/components/FormatList.tsx`：格式列表 —— 每项两行结构（⚠️ v0.4.0 末轮：第 1 行 = **名称 + 格式串** + 编辑 + 删除，第 2 行 = **预览**；转弯箭头 `↳` 已去掉）；删除 MUST 为**行内确认**（MUST NOT 使用弹窗，FR-020）；列表**第一项 MUST NOT 渲染删除按钮**；底部 MUST 有 `+` 按钮，点击后在**末尾**新增一项并**直接进入编辑态**（FR-024）；MUST 支持拖动排序且顺序被持久化（FR-023）；列表 MUST NOT 固定高度，超出时在设置视图内部滚动（原型冲突表 #17）
+- [X] T065 [US4] 创建 `src/components/FormatCombobox.tsx`：主页的「日期时间格式」下拉（⚠️ v0.4.0 末轮：改为**时区卡片的头部工具条**，标着 `Format`，下拉向下展开） —— MUST 用 Popover + Command 且**支持搜索**（FR-047）；默认 MUST 显示列表中的**第一项**；新增、编辑或删除格式后 MUST **立即反映最新列表**，MUST NOT 需要重启扩展（FR-026）；选中后 MUST 为**当前站点**记住该选择（写 `settings.siteFormat`），下次在同一站点 MUST 继续使用（FR-048）；不同站点的选择 MUST 相互独立（FR-049）；若记忆的格式已被删除 MUST 回退到第一项（FR-051）
 - [X] T066 [US4] 创建 `src/components/SettingsView.tsx`：设置视图 —— MUST 在**同一弹窗内整体覆盖主页**、MUST NOT 新开标签页（FR-016）；含两个区块：`Date & time format`（T064）与 `Auto-dismiss duration`；区块标题 MUST 为**英文**且 14px Bold（FR-002 / 契约约束 38）；顶部 MUST 有返回主页的 `ArrowLeft` 按钮
 - [X] T067 [US4] 创建 `src/components/AutoDismissSlider.tsx`：时长滑块 —— MUST 用 shadcn `Slider`，右侧 MUST **显示当前值**（如 `5s`），范围 `[3000, 30000]` 毫秒（**上限 30 秒**，FR-028），调整 MUST **即时生效**、MUST NOT 需要额外的保存动作（FR-027）
 - [X] T068 [US4] 更新 `src/popup.tsx`：顶部加设置入口按钮（`Cog` 图标）；点击后 MUST 在同一弹窗内切换到 T066 的设置视图；底部接入 T065 的格式下拉；时区清单每行的时间字符串 MUST 按用户当前所选的格式渲染（FR-050）
