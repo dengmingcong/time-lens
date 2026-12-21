@@ -1,6 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '../../src/components/ui/tooltip';
 import FormatList from '../../src/components/FormatList';
 import type { DateTimeFormatItem } from '../../src/shared/types';
 
@@ -26,11 +27,14 @@ const FORMATS: DateTimeFormatItem[] = [
 /** 渲染格式列表。 */
 function renderList(): { container: HTMLElement } {
   const { container } = render(
-    createElement(FormatList, {
-      formats: FORMATS,
-      onSave: async () => undefined,
-      onDelete: async () => undefined,
-      onReorder: () => undefined,
+    createElement(TooltipProvider, {
+      delayDuration: 200,
+      children: createElement(FormatList, {
+        formats: FORMATS,
+        onSave: async () => undefined,
+        onDelete: async () => undefined,
+        onReorder: () => undefined,
+      }),
     }),
   );
   return { container };
@@ -80,20 +84,19 @@ describe('格式列表项：两行结构', () => {
     const rows = [...container.querySelectorAll('[data-reorder-id]')];
     expect(rows.length).toBe(2);
 
-    // 每行的操作区 MUST 有**同样多**的槽位（编辑 + 删除位）
+    // 每行的操作区 MUST 有**同样多**的槽位（编辑 + 删除）
     const slotCounts = rows.map(
       (row) => row.querySelector('[aria-label^="Edit "]')?.parentElement?.children.length ?? 0,
     );
     expect(slotCounts[0]).toBe(slotCounts[1]);
+    expect(slotCounts[0]).toBe(2);
 
-    // 第 1 项 MUST NOT 渲染删除按钮，但 MUST 留一个**同尺寸**的空位
-    // —— 否则它的编辑图标会单独右移 26px，与其它行错开
-    const first = rows[0];
-    expect(first?.querySelector('[aria-label^="Delete "]')).toBeNull();
-    const placeholder = Array.from(first?.querySelectorAll('span[aria-hidden="true"]') ?? []).find(
-      (span) => (span.getAttribute('class') ?? '').includes('h-6 w-6'),
-    );
-    expect(placeholder).toBeDefined();
+    // 删除按钮 MUST **一直渲染** ——
+    // 靠「少一个按钮」来对齐会让第 1 行的编辑图标单独右移 26px；
+    // 靠「留一个空位」来对齐则会在行尾留一段看不见的空白（像少了个按钮）
+    for (const row of rows) {
+      expect(row.querySelector('[aria-label^="Delete "]')).not.toBeNull();
+    }
   });
 
   it('格式项之间 MUST 有**分隔线**', () => {
@@ -131,9 +134,44 @@ describe('格式列表项：两行结构', () => {
     expect(remove?.className).toContain('text-muted-foreground');
     expect(remove?.className).not.toContain('text-muted-foreground/');
     expect(remove?.className).toContain('hover:text-destructive');
-    // 删除图标 MUST 是**减号**（不是叉）
-    expect(remove?.querySelector('.lucide-minus')).not.toBeNull();
+    // 删除图标 MUST 是**垃圾桶**（业界通用的「删除」符号）
+    expect(remove?.querySelector('.lucide-trash-2')).not.toBeNull();
+    expect(remove?.querySelector('.lucide-minus')).toBeNull();
     expect(remove?.querySelector('.lucide-x')).toBeNull();
+  });
+
+  it('删除按钮 MUST 与编辑按钮**拉开距离**（破坏性动作离无害动作远一点）', () => {
+    const { container } = renderList();
+
+    const actions = container.querySelector('[aria-label^="Edit "]')?.parentElement;
+    expect(actions?.getAttribute('class')).toContain('gap-2');
+    // 删除 MUST 排在**最后**（最右）
+    expect(actions?.lastElementChild?.getAttribute('aria-label')).toMatch(/^Delete /);
+  });
+
+  it('只剩 1 条时删除按钮 MUST **禁用 + 说明**（而不是隐藏）', () => {
+    const onDelete = vi.fn();
+    const { container } = render(
+      createElement(TooltipProvider, {
+        delayDuration: 200,
+        children: createElement(FormatList, {
+          formats: [FORMATS[0]],
+          onSave: async () => undefined,
+          onDelete: async () => undefined,
+          onReorder: () => undefined,
+        }),
+      }),
+    );
+
+    const remove = container.querySelector('[aria-label^="Delete "]');
+    expect(remove).not.toBeNull();
+    expect(remove?.getAttribute('aria-disabled')).toBe('true');
+
+    // 不可删时点击 MUST NOT 触发删除
+    act(() => {
+      (remove as HTMLElement | null)?.click();
+    });
+    expect(onDelete).not.toHaveBeenCalled();
   });
 
   it('「添加格式」按钮 MUST **横跨整行**，且与时区清单的入口同款', () => {

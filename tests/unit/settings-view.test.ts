@@ -1,6 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '../../src/components/ui/tooltip';
 import SettingsView from '../../src/components/SettingsView';
 import type { DateTimeFormatItem } from '../../src/shared/types';
 
@@ -24,14 +25,17 @@ const FORMATS: DateTimeFormatItem[] = [
 /** 渲染设置视图。 */
 function renderSettings(): { container: HTMLElement } {
   const { container } = render(
-    createElement(SettingsView, {
-      formats: FORMATS,
-      onSaveFormat: async () => undefined,
-      onDeleteFormat: async () => undefined,
-      onReorderFormats: () => undefined,
-      autoDismissMs: 5000,
-      onAutoDismissChange: () => undefined,
-      onBack: () => undefined,
+    createElement(TooltipProvider, {
+      delayDuration: 200,
+      children: createElement(SettingsView, {
+        formats: FORMATS,
+        onSaveFormat: async () => undefined,
+        onDeleteFormat: async () => undefined,
+        onReorderFormats: () => undefined,
+        autoDismissMs: 5000,
+        onAutoDismissChange: () => undefined,
+        onBack: () => undefined,
+      }),
     }),
   );
   return { container };

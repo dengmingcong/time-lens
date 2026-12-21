@@ -2,6 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { TooltipProvider } from '../../src/components/ui/tooltip';
 import TimezoneList from '../../src/components/TimezoneList';
 import { formatDateTime } from '../../src/lib/datetime-format';
 import type { TimezoneConfig } from '../../src/shared/types';
@@ -42,16 +43,19 @@ function renderList(
   const onCopy = vi.fn();
 
   const { container } = render(
-    createElement(TimezoneList, {
-      timezones,
-      epochMs,
-      pattern: PATTERN,
-      deletingId: null,
-      onReorder: () => undefined,
-      onRequestDelete: () => undefined,
-      onCancelDelete: () => undefined,
-      onConfirmDelete: () => undefined,
-      onCopy,
+    createElement(TooltipProvider, {
+      delayDuration: 200,
+      children: createElement(TimezoneList, {
+        timezones,
+        epochMs,
+        pattern: PATTERN,
+        deletingId: null,
+        onReorder: () => undefined,
+        onRequestDelete: () => undefined,
+        onCancelDelete: () => undefined,
+        onConfirmDelete: () => undefined,
+        onCopy,
+      }),
     }),
   );
 
@@ -100,16 +104,19 @@ describe('时区清单：严格按格式显示', () => {
     expect(container.textContent).toContain('(UTC-05:00)');
 
     const withOffset = render(
-      createElement(TimezoneList, {
-        timezones: [zone('America/New_York')],
-        epochMs: BASE_EPOCH_MS,
-        pattern: 'YYYY-MM-DD HH:mm:ss ZZ',
-        deletingId: null,
-        onReorder: () => undefined,
-        onRequestDelete: () => undefined,
-        onCancelDelete: () => undefined,
-        onConfirmDelete: () => undefined,
-        onCopy: () => undefined,
+      createElement(TooltipProvider, {
+        delayDuration: 200,
+        children: createElement(TimezoneList, {
+          timezones: [zone('America/New_York')],
+          epochMs: BASE_EPOCH_MS,
+          pattern: 'YYYY-MM-DD HH:mm:ss ZZ',
+          deletingId: null,
+          onReorder: () => undefined,
+          onRequestDelete: () => undefined,
+          onCancelDelete: () => undefined,
+          onConfirmDelete: () => undefined,
+          onCopy: () => undefined,
+        }),
       }),
     );
 

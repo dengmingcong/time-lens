@@ -2,6 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TimezoneRow from '../../src/components/TimezoneRow';
+import { TooltipProvider } from '../../src/components/ui/tooltip';
 import type { ReorderHandleProps } from '../../src/components/use-reorder';
 
 /**
@@ -35,7 +36,8 @@ const DRAG_HANDLE_PROPS: ReorderHandleProps = {
 };
 
 interface RenderOptions {
-  isFirst?: boolean;
+  /** 是否**可以**删除（只剩 1 条时为 false）。 */
+  canDelete?: boolean;
   deleting?: boolean;
 }
 
@@ -53,20 +55,23 @@ function renderRow(options: RenderOptions = {}): {
   const onCopy = vi.fn();
 
   const { container } = render(
-    createElement(TimezoneRow, {
-      timezoneId: 'Asia/Shanghai',
-      label: LABEL,
-      timeText: TIME_TEXT,
-      isFirst: options.isFirst ?? false,
-      deleting: options.deleting ?? false,
-      dragging: false,
-      dimmed: false,
-      offset: 0,
-      dragHandleProps: DRAG_HANDLE_PROPS,
-      onRequestDelete,
-      onCancelDelete,
-      onConfirmDelete,
-      onCopy,
+    createElement(TooltipProvider, {
+      delayDuration: 200,
+      children: createElement(TimezoneRow, {
+        timezoneId: 'Asia/Shanghai',
+        label: LABEL,
+        timeText: TIME_TEXT,
+        canDelete: options.canDelete ?? true,
+        deleting: options.deleting ?? false,
+        dragging: false,
+        dimmed: false,
+        offset: 0,
+        dragHandleProps: DRAG_HANDLE_PROPS,
+        onRequestDelete,
+        onCancelDelete,
+        onConfirmDelete,
+        onCopy,
+      }),
     }),
   );
 
@@ -83,7 +88,7 @@ afterEach(() => {
 });
 
 describe('两行结构', () => {
-  it('第 1 行 = 完整格式时区名 + 删除按钮；第 2 行 = 时间字符串 + 复制按钮', () => {
+  it('第 1 行 = 完整格式时区名；第 2 行 = 时间字符串 + 操作区（复制 / 删除）', () => {
     const { container } = renderRow();
 
     const label = container.textContent ?? '';
@@ -91,10 +96,30 @@ describe('两行结构', () => {
     expect(label).toContain(TIME_TEXT);
 
     expect(container.querySelector('[aria-label="Delete this timezone"]')).not.toBeNull();
-    // 删除图标 MUST 是**减号**（不是叉）
-    expect(container.querySelector('.lucide-minus')).not.toBeNull();
+    // 删除图标 MUST 是**垃圾桶**（业界通用的「删除」符号）
+    expect(container.querySelector('.lucide-trash-2')).not.toBeNull();
+    expect(container.querySelector('.lucide-minus')).toBeNull();
     expect(container.querySelector('.lucide-x')).toBeNull();
     expect(container.querySelector('[aria-label="Copy this time"]')).not.toBeNull();
+  });
+
+  it('两个操作按钮 MUST 在**同一行**（时间串那一行），且中间留出间距', () => {
+    const { container } = renderRow();
+
+    const copy = container.querySelector('[aria-label="Copy this time"]');
+    const remove = container.querySelector('[aria-label="Delete this timezone"]');
+
+    // 复制的是**时间串** → 按钮 MUST 与它在同一行
+    const time = Array.from(container.querySelectorAll('span')).find(
+      (span) => span.textContent === TIME_TEXT,
+    );
+    expect(copy?.parentElement?.parentElement).toBe(time?.parentElement);
+
+    // 破坏性动作 MUST 离无害动作远一点（NN/g）：间距 ≥ 6px
+    const actions = copy?.parentElement;
+    expect(actions?.getAttribute('class')).toContain('gap-2');
+    // 删除 MUST 排在**最后**（最右）
+    expect(actions?.lastElementChild?.contains(remove as Node)).toBe(true);
   });
 
   it('时间字符串使用 muted-foreground（契约约束 26）', () => {
@@ -126,17 +151,41 @@ describe('两行结构', () => {
   });
 });
 
-describe('第 1 行没有删除按钮', () => {
-  it('isFirst 为真时不渲染删除按钮', () => {
-    const { container } = renderRow({ isFirst: true });
+describe('只剩一条时不能删', () => {
+  it('删除按钮**一直渲染**（布局永远稳定，MUST NOT 靠少一个按钮来对齐）', () => {
+    const { container } = renderRow({ canDelete: false });
 
-    expect(container.querySelector('[aria-label="Delete this timezone"]')).toBeNull();
+    const remove = container.querySelector('[aria-label="Delete this timezone"]');
+    expect(remove).not.toBeNull();
+    // 不可删时 MUST 标记出来
+    expect(remove?.getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('非首行渲染删除按钮', () => {
-    const { container } = renderRow({ isFirst: false });
+  it('不可删时点击 MUST NOT 触发删除', () => {
+    const { container, onRequestDelete } = renderRow({ canDelete: false });
 
-    expect(container.querySelector('[aria-label="Delete this timezone"]')).not.toBeNull();
+    const remove = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Delete this timezone"]',
+    );
+    act(() => {
+      remove?.click();
+    });
+
+    expect(onRequestDelete).not.toHaveBeenCalled();
+  });
+
+  it('可删时按钮可点（不进确认态，由上层决定）', () => {
+    const { container, onRequestDelete } = renderRow({ canDelete: true });
+
+    const remove = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Delete this timezone"]',
+    );
+    expect(remove?.getAttribute('aria-disabled')).toBeNull();
+
+    act(() => {
+      remove?.click();
+    });
+    expect(onRequestDelete).toHaveBeenCalledTimes(1);
   });
 });
 
