@@ -122,4 +122,18 @@ describe('格式列表项：格式串与示例', () => {
     expect(remove?.className).toContain('text-muted-foreground/70');
     expect(remove?.className).toContain('hover:text-destructive');
   });
+
+  it('「添加格式」按钮 MUST **横跨整行**，且与时区清单的入口同款', () => {
+    const { container } = renderList();
+
+    const add = container.querySelector('[aria-label="Add a date & time format"]');
+    expect(add).not.toBeNull();
+
+    const className = add?.getAttribute('class') ?? '';
+    // 横跨整行
+    expect(className).toContain('w-full');
+    // 与「添加时区」入口同款：虚线 ghost 按钮
+    expect(className).toContain('border-dashed');
+    expect(className).toContain('justify-start');
+  });
 });

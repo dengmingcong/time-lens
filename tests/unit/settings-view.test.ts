@@ -82,4 +82,17 @@ describe('设置视图：分组标题', () => {
       expect(className).toContain('text-muted-foreground');
     }
   });
+
+  it('格式列表的卡片 MUST 与主页的时区卡片同款（**无内边距**，行贴边）', () => {
+    const { container } = renderSettings();
+
+    const card = container.querySelector('[data-reorder-id]')?.closest('section');
+    expect(card).not.toBeNull();
+
+    // 卡片**不自带内边距** —— 行自己带 `px-2 py-2`（与时区卡片一致），
+    // 这样悬浮底色与分隔线才能横跨整张卡片。
+    const className = card?.getAttribute('class') ?? '';
+    expect(className).not.toMatch(/\bp-\d/);
+    expect(className).toContain('overflow-hidden');
+  });
 });
