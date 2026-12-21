@@ -96,7 +96,14 @@ describe('主页结构', () => {
     expect(ordered.indexOf(format as Element)).toBeLessThan(ordered.indexOf(list as Element));
   });
 
-  it('「添加时区」的搜索 MUST 在清单**上面**（结果面板要向下展开）', () => {
+  it('画布 MUST 是**浮层的定位基准**（搜索面板要盖住整个主页）', () => {
+    const { container } = renderPopup();
+
+    const canvas = container.firstElementChild as HTMLElement | null;
+    expect(canvas?.getAttribute('class')).toContain('relative');
+  });
+
+  it('「添加时区」的入口 MUST 留在时区卡片里（清单**下方**）', () => {
     const { container } = renderPopup();
 
     const list = container.querySelector('[data-reorder-viewport]');
@@ -106,8 +113,13 @@ describe('主页结构', () => {
     expect(list).not.toBeNull();
     expect(search).toBeDefined();
 
+    // 两者在**同一张卡片**里
+    const card = list?.parentElement;
+    expect(card?.contains(search as Element)).toBe(true);
+
+    // 入口排在清单**之后**（iOS「添加」在列表底部的写法）
     const ordered = Array.from(container.querySelectorAll('*'));
-    expect(ordered.indexOf(search as Element)).toBeLessThan(ordered.indexOf(list as Element));
+    expect(ordered.indexOf(search as Element)).toBeGreaterThan(ordered.indexOf(list as Element));
   });
 
   it('站点状态未读到之前 MUST NOT 渲染开关', async () => {

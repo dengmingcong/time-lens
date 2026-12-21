@@ -111,8 +111,8 @@ describe('收起态', () => {
   });
 });
 
-describe('展开态：内嵌搜索面板', () => {
-  it('点开后出现真正的输入框，且不是浮层', () => {
+describe('展开态：悬浮在主页上方的搜索面板', () => {
+  it('点开后出现真正的输入框，且不是 Radix 浮层', () => {
     const { container } = renderCombobox();
 
     act(() => {
@@ -123,35 +123,55 @@ describe('展开态：内嵌搜索面板', () => {
     expect(input).not.toBeNull();
     expect(input?.placeholder).toContain('Search');
 
-    // MUST NOT 用 Popover / Dialog 浮层承载（契约约束 31）
+    // MUST NOT 用 Radix 的 Popover / Dialog 承载（契约约束 31：
+    // `Dialog` 强制包 `RemoveScroll`，会改写 `body`）
     expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(container.querySelector('[data-radix-popper-content-wrapper]')).toBeNull();
   });
 
-  it('结果面板 MUST 是**浮层**（绝对定位）—— MUST NOT 撑高主页', () => {
+  it('搜索面板 MUST 是**浮在主页上方**的浮层（盖住整个画布）', () => {
     const { container } = renderCombobox();
 
     act(() => {
       trigger(container)?.click();
     });
 
+    // 浮层 = 绝对定位 + 铺满画布（`inset-0`）+ 在最上层
+    const overlay = Array.from(container.querySelectorAll('div')).find(
+      (div) =>
+        (div.getAttribute('class') ?? '').includes('absolute') &&
+        (div.getAttribute('class') ?? '').includes('inset-0'),
+    );
+    expect(overlay).toBeDefined();
+    expect(overlay?.getAttribute('class')).toContain('z-30');
+
+    // 输入框与结果列表都在这张浮层**里面**
     const list = container.querySelector('[cmdk-list]');
     expect(list).not.toBeNull();
-
-    // 面板浮在清单之上：绝对定位 + **向下**长（`top-full`）
-    const className = list?.getAttribute('class') ?? '';
-    expect(className).toContain('absolute');
-    expect(className).toContain('top-full');
-    expect(className).toContain('z-20');
-    // MUST NOT 再往上弹（会盖住清单）
-    expect(className).not.toContain('bottom-full');
-
-    // 定位基准是**组合框自己**（`relative`）—— 面板的上边缘贴住搜索框
-    const root = list?.parentElement;
-    expect(root?.getAttribute('class')).toContain('relative');
+    expect(overlay?.contains(list as Node)).toBe(true);
+    expect(overlay?.contains(searchInput(container) as Node)).toBe(true);
   });
 
-  it('面板高度 MUST 按「下方还剩多少空间」算（能有多高就多高）', () => {
+  it('浮层 MUST NOT 撑高主页（绝对定位，不占版面）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    // 浮层在文档流之外 → 主页的行数不变
+    const rows = container.querySelectorAll('span');
+    expect(rows.length).toBeGreaterThan(0);
+
+    // 收起态的入口位置 MUST 留着**同高的占位** —— 否则主页会「跳」一下
+    const placeholder = Array.from(container.querySelectorAll('span')).find(
+      (span) => span.getAttribute('aria-hidden') === 'true',
+    );
+    expect(placeholder).toBeDefined();
+    expect(placeholder?.getAttribute('class')).toContain('h-8');
+  });
+
+  it('结果列表 MUST 自己滚动（面板高度固定）', () => {
     const { container } = renderCombobox();
 
     act(() => {
@@ -161,10 +181,12 @@ describe('展开态：内嵌搜索面板', () => {
     const list = container.querySelector('[cmdk-list]') as HTMLElement | null;
     expect(list).not.toBeNull();
 
-    // 面板 MUST 有明确的 `max-height`（而不是内容自适应）
-    const maxHeight = list?.style.maxHeight ?? '';
-    expect(maxHeight).not.toBe('');
-    expect(maxHeight.endsWith('px')).toBe(true);
+    const className = list?.getAttribute('class') ?? '';
+    expect(className).toContain('overflow-y-auto');
+    expect(className).toContain('flex-1');
+    // 面板高度写死（不随结果条数跳动）
+    const panel = list?.parentElement;
+    expect(panel?.getAttribute('class')).toContain('h-[300px]');
   });
 
   it('展开后的搜索框 MUST 与收起态入口**同高**（展开不改变卡片高度）', () => {
@@ -175,8 +197,8 @@ describe('展开态：内嵌搜索面板', () => {
     });
 
     const input = searchInput(container);
-    // 输入框本体 30px + 包裹层 1px 上下边框 = 32px（= 收起态按钮的高度）
-    expect(input?.getAttribute('class')).toContain('h-[30px]');
+    // 输入框 32px（= 收起态入口按钮的高度），两处的手感一样
+    expect(input?.getAttribute('class')).toContain('h-8');
   });
 
   it('输入框本身 MUST 仍是放大镜 —— 那里才是真的「搜索」', () => {
