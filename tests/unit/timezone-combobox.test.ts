@@ -17,7 +17,7 @@ import type { TimezoneConfig } from '../../src/shared/types';
  * 3. 输入即筛选（城市 / 缩写 / 偏移都能命中）；
  * 4. 选中结果 → 回调 + 面板收起；
  * 5. `Esc` 关闭面板，MUST NOT 关闭弹窗；
- * 6. 满 3 条时入口**保留在原位但禁用**。
+ * 6. 满 5 条时入口**保留在原位但禁用**，且有**看得见**的上限说明。
  */
 
 declare global {
@@ -142,16 +142,64 @@ describe('收起态', () => {
     expect(searchInput(container)).toBeNull();
   });
 
-  it('满 3 条时入口保留在原位但禁用', () => {
+  it('满 5 条时入口保留在原位但禁用（`aria-disabled`，不是原生 `disabled`）', () => {
     const { container } = renderCombobox([
       zone('Asia/Shanghai'),
       zone('Europe/London'),
       zone('UTC'),
+      zone('Europe/Paris'),
+      zone('Asia/Tokyo'),
     ]);
 
     const button = trigger(container);
     expect(button).not.toBeNull();
-    expect(button?.disabled).toBe(true);
+    // ⚠️ MUST 用 `aria-disabled` —— 原生 `disabled` 的按钮**不派发指针事件**
+    // → tooltip 弹不出来 → 用户永远看不到原因（契约约束 39）
+    expect(button?.disabled).toBe(false);
+    expect(button?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('满 5 条时 MUST 有**看得见**的上限说明（不 hover 也要知道为什么点不了）', () => {
+    const { container } = renderCombobox([
+      zone('Asia/Shanghai'),
+      zone('Europe/London'),
+      zone('UTC'),
+      zone('Europe/Paris'),
+      zone('Asia/Tokyo'),
+    ]);
+
+    const hint = Array.from(container.querySelectorAll('p')).find((paragraph) =>
+      paragraph.textContent?.includes('time zones used'),
+    );
+    expect(hint).toBeDefined();
+    expect(hint?.textContent).toContain('5 of 5');
+    expect(hint?.textContent).toContain('remove one to add another');
+  });
+
+  it('未满额时 MUST NOT 出现上限说明', () => {
+    const { container } = renderCombobox([zone('Asia/Shanghai')]);
+
+    const hint = Array.from(container.querySelectorAll('p')).find((paragraph) =>
+      paragraph.textContent?.includes('time zones used'),
+    );
+    expect(hint).toBeUndefined();
+  });
+
+  it('满额时点入口 MUST NOT 展开搜索面板（入口留在原位，只是不能用了）', () => {
+    const { container } = renderCombobox([
+      zone('Asia/Shanghai'),
+      zone('Europe/London'),
+      zone('UTC'),
+      zone('Europe/Paris'),
+      zone('Asia/Tokyo'),
+    ]);
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    expect(searchInput(container)).toBeNull();
+    expect(trigger(container)).not.toBeNull();
   });
 });
 

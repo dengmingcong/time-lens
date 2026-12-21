@@ -11,6 +11,7 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import { getTimezoneCatalog, searchTimezones } from '../lib/timezone';
 import type { TimezoneCatalogItem } from '../lib/timezone';
 import { formatUtcOffsetLabel } from '../lib/timezone-format';
@@ -254,15 +255,42 @@ export default function TimezoneCombobox({
        * 入口 —— **始终在位**（浮层浮在它**上面**，不占它的位置）：
        * 主页的高度 MUST NOT 因为浮层打开而变一下。
        */}
+      {/*
+       * 已达上限时：**常驻**一行说明（不 hover 也能看见）。
+       *
+       * ⚠️ 入口按钮早先用的是**原生 `disabled`** → 浏览器**不派发指针事件**
+       * → tooltip 根本弹不出来 → 用户只看到一个突然变灰的按钮，
+       * 完全不知道为什么点不了（用户反馈：「已经添加到最多个数时区后，
+       * 下面的按钮不可按时，需要在合适的地方说明最多只能添加 5 个」）。
+       *
+       * 所以：① 按钮改用 `aria-disabled`（同删除按钮的做法，tooltip 才弹得出来）；
+       *      ② 再加这一行**看得见**的原因 —— 提示不该藏在 hover 里。
+       */}
+      {atLimit ? (
+        <p className="pb-1.5 text-xs leading-tight text-muted-foreground">
+          {timezones.length} of {MAX_TIMEZONES} time zones used — remove one to add another.
+        </p>
+      ) : null}
+
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            disabled={atLimit}
-            className="h-8 w-full justify-start gap-2 border border-dashed border-input px-2 text-muted-foreground hover:bg-accent hover:text-foreground"
-            onClick={() => setOpen((current) => !current)}
+            aria-disabled={atLimit ? true : undefined}
+            className={cn(
+              'h-8 w-full justify-start gap-2 border border-dashed border-input px-2 text-muted-foreground hover:bg-accent hover:text-foreground',
+              atLimit &&
+                'cursor-not-allowed opacity-60 hover:bg-transparent hover:text-muted-foreground',
+            )}
+            onClick={() => {
+              // 已满额 → 不展开面板（入口**留在原位**，只是不能用了）
+              if (atLimit) {
+                return;
+              }
+              setOpen((current) => !current);
+            }}
           >
             <Plus className="h-4 w-4 shrink-0" />
             Search a time zone to add…
