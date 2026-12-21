@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { GripVertical, Pencil, Plus, X } from 'lucide-react';
+import { GripVertical, Minus, Pencil, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -184,7 +184,7 @@ export default function FormatList({
                               aria-label={`Delete ${item.name}`}
                               onClick={() => setDeletingId(item.id)}
                             >
-                              <X />
+                              <Minus />
                             </Button>
                           )}
                         </>
