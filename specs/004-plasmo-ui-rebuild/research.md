@@ -2131,4 +2131,61 @@ setPanelMaxHeight(clamp(space, 96, 260));
 **48-b**（编辑带两行）；改写 **12-i**（格式工具条）、**12-c**、**34 / 34-a**、
 **40-a**、**45-a**、**50-c**；**23-a / 45-b** 补上「删除键满不透明」。
 
+### D26 搜索面板浮到主页上方
+
+用户追问：「时区搜索框不能做成悬浮于主页的上方吗」。
+
+上一轮（D25 ④）把结果面板改成「从搜索框向下展开的浮层」—— 它仍然**长在
+清单卡片里**：面板的高度被清单卡片的高度卡着，想高就得在清单下面留一大片
+空白（当时用 `min-h-[200px]` 换来 207px 的面板）。用户看到的就是一张
+下面空着半截的白卡片，和一个压在清单上的小面板。
+
+#### 换成「浮在主页上方」的一层
+
+于是把搜索 UI 整体抬成**独立的一层**：
+
+```jsx
+{/* 画布是定位基准 */}
+<div className="relative flex … rounded-2xl overflow-hidden …">
+  …
+  <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-foreground/10 p-3">
+    <Command className="flex h-[300px] max-h-full w-full … rounded-xl border bg-card shadow-lg">
+      <div className="shrink-0 border-b border-border p-2">
+        <CommandInput … />
+      </div>
+      <CommandList className="max-h-none min-h-0 flex-1 overflow-y-auto">…</CommandList>
+    </Command>
+  </div>
+</div>
+```
+
+三个要点：
+
+1. **定位基准是画布**（`popup.tsx` 的画布加 `relative`）——
+   浮层 `inset-0` 正好盖住**整个主页**，底下那层蒙一点暗色。
+   中间任何一层都不能再是 `relative`，否则浮层会被「缩」到那一层里。
+2. **入口留在卡片里**（清单下方，iOS「添加」在列表底部的写法），
+   展开时入口的位置留一个**同高的占位**（`h-8`）——
+   浮层是另一层，主页的行高 MUST NOT 变。
+3. **面板高度固定**（300px），结果列表自己滚动 ——
+   面板不随结果条数跳动，弹窗也不跳位。
+
+#### 连带省掉的东西
+
+- `min-h-[200px]` 没了：面板不再需要清单给它腾地方，
+  清单回到「有多长就多长」，主页下面那半截空白也没了
+  （实测：弹窗 508px → 366px，回到内容高度）。
+- 「按剩余空间量高度」的 `useLayoutEffect` 也没了 ——
+  高度是固定的，不用量。
+
+#### 顺带说明：为什么不用 Radix 的 `Popover`
+
+`Popover` 的内容在 **portal** 里（挂在 `body` 下），而画布是**圆角**的 ——
+浮层会露到画布的圆角之外，看起来像「跑到弹窗外面去了」。
+自绘的绝对定位容器没有这个问题，而且 `Dialog` 强制包 `RemoveScroll`
+（会改写 `body` 的 `overflow`）的老问题也一并绕开（契约约束 31）。
+
+实测（真实弹窗）：展开前后弹窗高度**完全不变**（366 → 366）；
+打开 → 搜索 → 选中 → 收起 → 再打开 → 点遮罩 → 收起，全链路通过。
+
 ---
