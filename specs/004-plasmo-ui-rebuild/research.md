@@ -1075,6 +1075,34 @@ let context = (browsers ?? node == null) ? 'browser' : 'node';
 **修复**：`enableSite()` 改为按 origin 查出全部标签页再通知（与 `disableSite()`
 对称），调用方给的 `tabId` 只作补充。
 
+### D13-q ⚠️ `jsx: "preserve"` 会让 **Vitest 冷缓存**下全盘失败
+
+为修 D13-m 期间的「弹窗白屏」，曾把 tsconfig 的 `jsx` 从 `react-jsx` 改成
+`preserve`（Plasmo 基座的值）。**这是误判**：白屏的真凶是 `engines.node`
+（D13-m），与 `jsx` 无关。
+
+代价却是真实的：Vite/esbuild 读 tsconfig 的 `jsx` 来转译 JSX，
+`preserve` 会**原样保留 JSX** → `vite:import-analysis` 报
+「Failed to parse source for import analysis … make sure to not set jsx to preserve」
+→ **所有含 JSX 的测试文件全部失败**。
+
+更隐蔽的是：**当时的门禁是绿的** —— Vite 的转换缓存按文件内容哈希命中，
+缓存里存的是 `jsx: react-jsx` 时期的结果。清掉 `node_modules/.vite` 与
+`node_modules/.vitest-cache` 后才会暴露。
+
+> **结论**：`jsx` 保持 **`react-jsx`**（React 项目的标准做法，TS 与 Vitest 都原生支持）；
+> Plasmo 的构建在 `engines.browsers` 修好之后**不需要** `preserve`。
+> **教训**：门禁必须至少跑一次**冷缓存**，否则「绿灯」可能只是缓存命中。
+
+### D13-r 批量转换页在 Plasmo 迁移中**丢了样式**
+
+`src/tabs/batch.tsx` 迁移时没有 `import '../style.css'` —— 页面能跑、DOM 正常、
+文本正确，但**完全没有样式**（原生 `<textarea>` / `<input>` / 按钮）。
+`pnpm test` 与 `pnpm build` 都不可能发现它，**只有真实浏览器截图能看出来**。
+
+> **教训**：凡是「独立页面」的入口，样式表 MUST 由该入口自己 import ——
+> Plasmo 的每个入口都是独立的 bundle，**不会**共享样式。
+
 ### D13-p 浏览器验证方法（Chrome 158 + CDP，无新增依赖）
 
 本轮用 **Chrome 158（headless=new）+ CDP over WebSocket** 做了真实浏览器验证，
@@ -1092,5 +1120,26 @@ let context = (browsers ?? node == null) ? 'browser' : 'node';
 > 页面内浮层的完整格式、站点关停/重开（含跨设备同步键）、设置视图、
 > 无 `clipboardWrite` 权限下的复制。
 
+## D14. 界面按功能分组重做 + 本地时区默认（用户反馈后的调整）
 
+用户反馈：「布局很难看 —— 切换控件的按钮要大、各占一半；时区列表和添加时区按钮
+应该用一个框框起来；组件按功能分组、组之间要有间隙；整体背景考虑设为灰色」，
+并要求「系统本地时区作为默认时区，用户第一次打开后能看到一个时区」。
 
+| # | 调整 | 实现位置 | 契约 |
+|---|------|----------|------|
+| 1 | 画布改**灰**（`--muted`），内容按功能分成三张**卡片**（`--card`），组间留间隙 | `src/popup.tsx` | popup-ui §3.1 新增约束 12-a |
+| 2 | 模式切换改**两等分**（各占一半） | `src/components/ModeToggle.tsx` | 约束 12-b |
+| 3 | 「时区清单 + 添加时区」合并到**同一张卡片**，清单滚动、添加入口固定底部 | `src/popup.tsx` + `TimezoneList.tsx` | 约束 12-c |
+| 4 | **深色下层级反转**：卡片比画布**更亮**（`--card` 15.5% > `--muted` 11%），否则卡片成「黑洞」 | `src/style.css` | 约束 12-a |
+| 5 | **首次使用写入本地时区为默认时区**（幂等：已有条目不动存储） | `shared/storage.ts` → `ensureDefaultTimezone()` | 约束 12-d、data-model §2.1 |
+| 6 | 批量转换页补回样式导入 | `src/tabs/batch.tsx` | D13-r |
+
+关于第 5 条的**取舍**：
+
+| 方案 | 行为 | 结论 |
+|------|------|------|
+| 只在渲染层回退（不落盘） | 清单为空时显示本地时区；用户一旦添加自己的时区，本地时区**消失** | ❌ 用户会以为「默认时区被吃掉了」 |
+| **首次写入存储**（采用） | 第一次打开写入本地时区 → 它就是清单里的第一条，用户可拖动/替换 | ✅ 「默认时区」名副其实，且与内容脚本的渲染层回退行为一致 |
+
+---
