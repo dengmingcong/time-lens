@@ -157,81 +157,30 @@ export default function FormatList({
                       <span className="min-w-0 truncate text-xs font-semibold text-card-foreground">
                         {item.name}
                       </span>
-                      <code className="min-w-0 shrink truncate rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-card-foreground">
-                        {item.pattern}
-                      </code>
+                      {/*
+                       * 格式串（行内代码样式）在**确认态**下 MUST NOT 渲染 ——
+                       * 确认条比一整行还宽，格式串会把**格式名**挤成「US…」。
+                       * 名字才是「删的是哪一条」的关键信息。
+                       */}
+                      {deletingId === item.id ? null : (
+                        <code className="min-w-0 shrink truncate rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-card-foreground">
+                          {item.pattern}
+                        </code>
+                      )}
                     </div>
 
-                    <span className="flex shrink-0 items-center gap-2">
-                      {deletingId === item.id ? null : (
-                        <>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            className="h-6 w-6 shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
-                            aria-label={`Edit ${item.name}`}
-                            onClick={() => {
-                              setEditingId(item.id);
-                              setDraft(null);
-                            }}
-                          >
-                            <Pencil />
-                          </Button>
-
-                          {/*
-                           * 删除 —— 垃圾桶图标，**排在最后**（最右），
-                           * 与编辑之间留 8px：破坏性动作 MUST 离无害动作远一点
-                           * （NN/g《Dangerous UX: Consequential Options Close to
-                           * Benign Options》）。
-                           *
-                           * 按钮**一直渲染**；只剩 1 条时**禁用 + tooltip 说明**
-                           * —— 布局永远稳定，也不留空位。
-                           */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className={cn(
-                                  'h-6 w-6 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
-                                  !canDelete &&
-                                    'opacity-60 hover:bg-transparent hover:text-muted-foreground',
-                                )}
-                                aria-disabled={canDelete ? undefined : true}
-                                aria-label={`Delete ${item.name}`}
-                                onClick={() => {
-                                  if (!canDelete) {
-                                    return;
-                                  }
-                                  setDeletingId(item.id);
-                                }}
-                              >
-                                <Trash2 />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {canDelete ? `Delete ${item.name}` : 'At least one format is kept'}
-                            </TooltipContent>
-                          </Tooltip>
-                        </>
-                      )}
-                    </span>
-                  </div>
-
-                  {/*
-                   * 第 2 行 = 预览（正常态）或**行内删除确认**（确认态）。
-                   *
-                   * 确认态 MUST 放在第 2 行 —— 第 1 行已经有「名称 + 格式串」，
-                   * 再塞进「Delete this format? + Delete + Cancel」会把整行挤爆。
-                   */}
-                  {deletingId === item.id ? (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-xs text-muted-foreground">
-                        Delete this format?
-                      </span>
+                    {/*
+                     * 操作区 —— 正常态是「[编辑][删除]」，确认态**原地替换**成
+                     * 「Delete this format? + Delete + Cancel」。
+                     *
+                     * ⚠️ 确认态 MUST 与首页的**时区行一致**：确认条出现在**被点的
+                     * 那一行**、**按钮原来的位置**，而不是掉到下一行 ——
+                     * 同一个弹窗里两套确认方式，看着像两个产品（用户反馈：
+                     * 「设置页的删除确认显示在下一行，与首页不一致，改为同一行」）。
+                     */}
+                    {deletingId === item.id ? (
                       <span className="flex shrink-0 items-center gap-1">
+                        <span className="text-xs text-muted-foreground">Delete this format?</span>
                         <Button
                           type="button"
                           variant="destructive"
@@ -252,12 +201,66 @@ export default function FormatList({
                           Cancel
                         </Button>
                       </span>
-                    </div>
-                  ) : (
-                    <span className="truncate font-mono text-xs text-muted-foreground">
-                      {previews.get(item.id) ?? 'invalid format'}
-                    </span>
-                  )}
+                    ) : (
+                      <span className="flex shrink-0 items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="h-6 w-6 shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
+                          aria-label={`Edit ${item.name}`}
+                          onClick={() => {
+                            setEditingId(item.id);
+                            setDraft(null);
+                          }}
+                        >
+                          <Pencil />
+                        </Button>
+
+                        {/*
+                         * 删除 —— 垃圾桶图标，**排在最后**（最右），
+                         * 与编辑之间留 8px：破坏性动作 MUST 离无害动作远一点
+                         * （NN/g《Dangerous UX: Consequential Options Close to
+                         * Benign Options》）。
+                         *
+                         * 按钮**一直渲染**；只剩 1 条时**禁用 + tooltip 说明**
+                         * —— 布局永远稳定，也不留空位。
+                         */}
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className={cn(
+                                'h-6 w-6 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
+                                !canDelete &&
+                                  'opacity-60 hover:bg-transparent hover:text-muted-foreground',
+                              )}
+                              aria-disabled={canDelete ? undefined : true}
+                              aria-label={`Delete ${item.name}`}
+                              onClick={() => {
+                                if (!canDelete) {
+                                  return;
+                                }
+                                setDeletingId(item.id);
+                              }}
+                            >
+                              <Trash2 />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {canDelete ? `Delete ${item.name}` : 'At least one format is kept'}
+                          </TooltipContent>
+                        </Tooltip>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* 第 2 行 = 预览（两行结构不变） */}
+                  <span className="truncate font-mono text-xs text-muted-foreground">
+                    {previews.get(item.id) ?? 'invalid format'}
+                  </span>
                 </div>
               </>
             )}
