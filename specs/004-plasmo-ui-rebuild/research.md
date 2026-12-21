@@ -1368,7 +1368,7 @@ let context = (browsers ?? node == null) ? 'browser' : 'node';
 |------|------|--------|
 | **跟着手指走** | 被拖的行 `translateY(指针位移)` | 1:1 跟手，MUST **无过渡**（有过渡会「追着」手指跑，手感发飘） |
 | **裂开口子** | 落点与原位之间的行整体挪开一个身位（`±step`） | `step` = 相邻两行的间距（行高 + gap），所以设置视图里行高不一致也能对齐 |
-| **浮起来** | 圆角 + `shadow-lg` + 实底色（`bg-accent`）+ 左侧 2px 强调条 | 其余行 `opacity-55` |
+| **浮起来** | 圆角 + `shadow-lg` + 实底色（`bg-accent`） | 其余行 `opacity-55` |
 
 ### D18-a 关键决策：DOM 顺序在拖拽中**不变**
 
@@ -1391,14 +1391,16 @@ let context = (browsers ?? node == null) ? 'browser' : 'node';
 ### D18-c 阴影被裁掉的问题
 
 弹窗卡片是 `overflow: hidden`、清单区是 `overflow-y: auto` →
-**四周的阴影都会被裁掉**。所以「浮起来」靠三样不依赖外部空间的东西：
+**四周的阴影都会被裁掉**。所以「浮起来」靠两样不依赖外部空间的东西：
 
 - 圆角（`rounded-lg`）—— 与其它行的直角形成对比；
-- 上下方向仍可见的 `shadow-lg`（行在容器中间时，上下阴影不被裁）；
-- 左侧 2px 强调条（`before` 伪元素，绝对定位，**不占布局**）。
+- 上下方向仍可见的 `shadow-lg`（行在容器中间时，上下阴影不被裁）。
 
-（曾经试过 `ring-2 ring-inset ring-foreground/70` —— 那看着像「聚焦框」而不是
-「浮起来」，已改成 `ring-1 ring-inset ring-foreground/20` 的轻描边。）
+> 曾经还加过**左侧 2px 强调条**（`before` 伪元素），后来按用户反馈去掉了 ——
+> iOS 的浮起卡片**没有**左侧竖条，那根黑线看着像「选中标记」而不是「拿起来」。
+>
+> （另一个被否掉的方案是 `ring-2 ring-inset ring-foreground/70` ——
+> 那看着像「聚焦框」。现在是 `ring-1 ring-inset ring-foreground/20` 的轻描边。）
 
 ### D18-d 设置视图的格式列表同样受益
 
