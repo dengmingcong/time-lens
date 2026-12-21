@@ -57,25 +57,38 @@ export default function SettingsView({
 
       <div
         data-reorder-viewport
-        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-0.5"
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-0.5"
       >
-        <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
-          <h3 className="text-sm font-bold">Date &amp; time format</h3>
-          <FormatList
-            formats={formats}
-            onSave={onSaveFormat}
-            onDelete={onDeleteFormat}
-            onReorder={onReorderFormats}
-          />
-        </section>
+        {/*
+         * 分组标题在**卡片外面**（契约约束 43-a）——
+         * iPhone「设置」里的写法：上面一行小号灰色的大写标签，下面才是圆角卡片。
+         * 标题待在卡片里时，卡片被内容撑得很挤，标题和第一项挤在一起。
+         */}
+        <div className="flex flex-col gap-1.5">
+          <h3 className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Date &amp; time format
+          </h3>
+          <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
+            <FormatList
+              formats={formats}
+              onSave={onSaveFormat}
+              onDelete={onDeleteFormat}
+              onReorder={onReorderFormats}
+            />
+          </section>
+        </div>
 
-        <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
-          <h3 className="text-sm font-bold">Auto-dismiss duration</h3>
-          <p className="text-xs text-muted-foreground">
-            How long the in-page popup stays before it disappears.
-          </p>
-          <AutoDismissSlider value={autoDismissMs} onValueChange={onAutoDismissChange} />
-        </section>
+        <div className="flex flex-col gap-1.5">
+          <h3 className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Auto-dismiss duration
+          </h3>
+          <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
+            <p className="text-xs text-muted-foreground">
+              How long the in-page popup stays before it disappears.
+            </p>
+            <AutoDismissSlider value={autoDismissMs} onValueChange={onAutoDismissChange} />
+          </section>
+        </div>
       </div>
     </div>
   );
