@@ -207,23 +207,27 @@ export default function FormatList({
                    *
                    * - 第 1 行 = 格式串（等宽的行内代码样式）
                    * - 第 2 行 = 实际渲染出来的示例
-                   * - 两行**左侧**是一个**跨两行**的 `↳` 转弯箭头 —— 它从第 1 行
+                   * - 两行**右侧**是一个**跨两行**的 `↳` 转弯箭头 —— 它从第 1 行
                    *   「拐下来」指向第 2 行，把「写什么」和「长什么样」的关系画出来。
+                   *
+                   * ⚠️ 箭头 MUST 在**右侧**（而不是左侧）：右侧是**操作图标**那一列
+                   * （编辑 / 删除），箭头与它们对齐 → 一列对齐的竖直节奏；
+                   * 放左边时它会跟行首的拖拽手柄抢同一条竖线，看着像手柄的一部分。
                    *
                    * 早先是把两者并排放在一行、用一个 `→` 分隔，格式串一长就把示例
                    * 挤出可视区；而且 `→` 只是「下一个」的意思，看不出「这串会变成那样」。
                    */}
-                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 text-xs">
-                    <CornerDownRight
-                      className="row-span-2 h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <code className="justify-self-start min-w-0 max-w-full truncate rounded bg-muted px-1 py-0.5 font-mono text-card-foreground">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 text-xs">
+                    <code className="col-start-1 row-start-1 justify-self-start min-w-0 max-w-full truncate rounded bg-muted px-1 py-0.5 font-mono text-card-foreground">
                       {item.pattern}
                     </code>
-                    <span className="min-w-0 truncate font-mono text-muted-foreground">
+                    <span className="col-start-1 row-start-2 min-w-0 truncate font-mono text-muted-foreground">
                       {previews.get(item.id) ?? 'invalid format'}
                     </span>
+                    <CornerDownRight
+                      className="col-start-2 row-start-1 row-span-2 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
                   </div>
                 </div>
               </>
