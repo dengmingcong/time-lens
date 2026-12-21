@@ -129,21 +129,23 @@ describe('展开态：悬浮在主页上方的搜索面板', () => {
     expect(container.querySelector('[data-radix-popper-content-wrapper]')).toBeNull();
   });
 
-  it('搜索面板 MUST 是**浮在主页上方**的浮层（盖住整个画布）', () => {
+  it('搜索面板 MUST 是**浮在主页上方**的浮层，且**不超出主页**', () => {
     const { container } = renderCombobox();
 
     act(() => {
       trigger(container)?.click();
     });
 
-    // 浮层 = 绝对定位 + 铺满画布（`inset-0`）+ 在最上层
+    // 浮层 = 绝对定位 + **锚在入口上方**（`bottom-full`）+ 在最上层
     const overlay = Array.from(container.querySelectorAll('div')).find(
       (div) =>
         (div.getAttribute('class') ?? '').includes('absolute') &&
-        (div.getAttribute('class') ?? '').includes('inset-0'),
+        (div.getAttribute('class') ?? '').includes('bottom-full'),
     );
     expect(overlay).toBeDefined();
     expect(overlay?.getAttribute('class')).toContain('z-30');
+    // MUST NOT 再盖住整个主页（那样看着像「弹出了弹窗」）
+    expect(overlay?.getAttribute('class')).not.toContain('inset-0');
 
     // 输入框与结果列表都在这张浮层**里面**
     const list = container.querySelector('[cmdk-list]');
@@ -159,16 +161,9 @@ describe('展开态：悬浮在主页上方的搜索面板', () => {
       trigger(container)?.click();
     });
 
-    // 浮层在文档流之外 → 主页的行数不变
-    const rows = container.querySelectorAll('span');
-    expect(rows.length).toBeGreaterThan(0);
-
-    // 收起态的入口位置 MUST 留着**同高的占位** —— 否则主页会「跳」一下
-    const placeholder = Array.from(container.querySelectorAll('span')).find(
-      (span) => span.getAttribute('aria-hidden') === 'true',
-    );
-    expect(placeholder).toBeDefined();
-    expect(placeholder?.getAttribute('class')).toContain('h-8');
+    // 入口**始终在位**（浮层浮在它上面，不占它的位置）
+    // → 主页的行高不变，MUST NOT「跳」一下
+    expect(trigger(container)).not.toBeNull();
   });
 
   it('结果列表 MUST 自己滚动（面板高度固定）', () => {
@@ -184,9 +179,23 @@ describe('展开态：悬浮在主页上方的搜索面板', () => {
     const className = list?.getAttribute('class') ?? '';
     expect(className).toContain('overflow-y-auto');
     expect(className).toContain('flex-1');
-    // 面板高度写死（不随结果条数跳动）
+    // 面板高度写死（不随结果条数跳动，也不会长过主页）
     const panel = list?.parentElement;
-    expect(panel?.getAttribute('class')).toContain('h-[300px]');
+    expect(panel?.getAttribute('class')).toContain('h-[240px]');
+  });
+
+  it('再点一次入口 MUST 收起浮层（切换）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+    expect(searchInput(container)).not.toBeNull();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+    expect(searchInput(container)).toBeNull();
   });
 
   it('展开后的搜索框 MUST 与收起态入口**同高**（展开不改变卡片高度）', () => {

@@ -96,11 +96,11 @@ describe('主页结构', () => {
     expect(ordered.indexOf(format as Element)).toBeLessThan(ordered.indexOf(list as Element));
   });
 
-  it('画布 MUST 是**浮层的定位基准**（搜索面板要盖住整个主页）', () => {
+  it('画布 MUST NOT 是**浮层的定位基准**（浮层锚在入口上，不该盖满主页）', () => {
     const { container } = renderPopup();
 
     const canvas = container.firstElementChild as HTMLElement | null;
-    expect(canvas?.getAttribute('class')).toContain('relative');
+    expect(canvas?.getAttribute('class')).not.toContain('relative');
   });
 
   it('「添加时区」的入口 MUST 留在时区卡片里（清单**下方**）', () => {
