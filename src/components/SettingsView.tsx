@@ -12,8 +12,8 @@ interface SettingsViewProps {
   onSaveFormat: (input: { id: string | null; name: string; pattern: string }) => Promise<void>;
   /** 删除一条格式。 */
   onDeleteFormat: (id: string) => Promise<void>;
-  /** 重排格式列表。 */
-  onReorderFormats: (orderedIds: string[]) => Promise<void>;
+  /** 重排格式列表（乐观更新：实现方**同步**更新界面，持久化自行处理）。 */
+  onReorderFormats: (orderedIds: string[]) => void | Promise<void>;
   /** 浮层自动消失时长（毫秒）。 */
   autoDismissMs: number;
   /** 调整时长（**即时生效**）。 */

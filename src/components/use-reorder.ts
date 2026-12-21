@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
 /**
@@ -103,6 +103,11 @@ function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
   return next;
 }
 
+/** FLIP 动画时长（ms）—— 与拖拽让位的过渡保持一致。 */
+const FLIP_DURATION_MS = 200;
+/** FLIP 缓动曲线 —— ease-out。 */
+const FLIP_EASING = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+
 /**
  * 拖拽排序 hook。
  *
@@ -116,8 +121,71 @@ export function useReorder<T extends ReorderableItem>(
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const sessionRef = useRef<DragSession | null>(null);
+  /** 上一次渲染时各行的位置（FLIP 的「First」）。 */
+  const prevTopsRef = useRef<Map<string, number>>(new Map());
 
   const itemIds = useMemo(() => items.map((item) => item.id), [items]);
+
+  /**
+   * FLIP（First · Last · Invert · Play）—— 业界通用的「顺序变了要平滑过渡」做法。
+   *
+   * 1. **First**：每次渲染后记录各行的位置；
+   * 2. **Last**：DOM 提交后再测一次；
+   * 3. **Invert**：把差值做成 `transform`，视觉上「没动」；
+   * 4. **Play**：用 Web Animations API 把 transform 动画回 0。
+   *
+   * 放在 `useLayoutEffect` 里 —— React 改完 DOM、浏览器还没绘制时执行，
+   * 所以用户**看不到中间的跳变**，只看到一段平滑的滑入。
+   *
+   * ⚠️ 拖拽过程中 MUST NOT 播这段动画 —— 位置由拖拽逻辑（跟手位移 + 让位）
+   * 接管，否则两者会打架。此时只记录位置。
+   *
+   * 顺带覆盖了**所有**顺序变化：拖拽放下、键盘 `↑`/`↓`、保存失败后的回滚。
+   */
+  useLayoutEffect(() => {
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-reorder-viewport] [data-reorder-id]'),
+    );
+    if (rows.length === 0) {
+      return;
+    }
+
+    const positions = new Map<string, number>();
+    for (const element of rows) {
+      positions.set(element.dataset.reorderId ?? '', element.getBoundingClientRect().top);
+    }
+    const previous = prevTopsRef.current;
+    prevTopsRef.current = positions;
+
+    // 拖拽中：位置由拖拽逻辑接管，只记录不播放
+    if (draggingId) {
+      return;
+    }
+    // 尊重系统的「减少动态效果」设置
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    for (const element of rows) {
+      const id = element.dataset.reorderId ?? '';
+      const before = previous.get(id);
+      const after = positions.get(id);
+      if (before === undefined || after === undefined) {
+        continue;
+      }
+      const delta = before - after;
+      if (Math.abs(delta) < 0.5) {
+        continue;
+      }
+      // 取消上一轮还没播完的动画，避免叠加
+      element.getAnimations?.().forEach((animation) => animation.cancel());
+      element.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], {
+        duration: FLIP_DURATION_MS,
+        easing: FLIP_EASING,
+        fill: 'none',
+      });
+    }
+  });
 
   const commit = useCallback(
     (ordered: T[]) => {

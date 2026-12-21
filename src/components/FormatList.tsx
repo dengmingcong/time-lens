@@ -15,8 +15,8 @@ interface FormatListProps {
   onSave: (input: { id: string | null; name: string; pattern: string }) => Promise<void>;
   /** 删除一条格式。 */
   onDelete: (id: string) => Promise<void>;
-  /** 重排后的新顺序。 */
-  onReorder: (orderedIds: string[]) => Promise<void>;
+  /** 重排后的新顺序（乐观更新：实现方**同步**更新界面，持久化自行处理）。 */
+  onReorder: (orderedIds: string[]) => void | Promise<void>;
 }
 
 /**

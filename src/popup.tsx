@@ -251,9 +251,31 @@ export default function Popup(): React.JSX.Element {
     setDeletingId(null);
   }, []);
 
-  const handleReorder = useCallback(async (orderedIds: string[]) => {
-    const result = await reorderTimezones(orderedIds);
-    setTimezonesState(result.timezones);
+  /**
+   * 重排时区 —— **乐观更新**（业界通行做法，dnd-kit 的 `OptimisticSortingPlugin`）。
+   *
+   * 界面 MUST **立刻**换成新顺序，持久化放到后台。否则松手后要等一次存储往返，
+   * 中间那一帧列表还是旧顺序 → 行会先「弹回」原位、再跳到新位（用户看到的抖动）。
+   */
+  const handleReorder = useCallback((orderedIds: string[]) => {
+    setTimezonesState((current) => {
+      const byId = new Map(current.map((item) => [item.id, item]));
+      const next = orderedIds
+        .map((id) => byId.get(id))
+        .filter((item): item is TimezoneConfig => Boolean(item))
+        .map((item, index) => ({ ...item, order: index }));
+      return next.length === current.length ? next : current;
+    });
+
+    void reorderTimezones(orderedIds)
+      .then((result) => {
+        setTimezonesState(result.timezones);
+      })
+      .catch(async (error: unknown) => {
+        console.warn('[TimeLens] Failed to persist the time zone order', error);
+        // 存失败 → 回滚到存储里的真实顺序（FLIP 会平滑地把行滑回去）
+        setTimezonesState(await getTimezones());
+      });
   }, []);
 
   const handleCopy = useCallback((_timezoneId: string, text: string) => {
@@ -301,9 +323,24 @@ export default function Popup(): React.JSX.Element {
     [selectedFormatId],
   );
 
-  const handleReorderFormats = useCallback(async (orderedIds: string[]) => {
-    const next = await reorderDateTimeFormats(orderedIds);
-    setFormats(next);
+  /** 重排格式 —— 同样**乐观更新**（见 `handleReorder`）。 */
+  const handleReorderFormats = useCallback((orderedIds: string[]) => {
+    setFormats((current) => {
+      const byId = new Map(current.map((item) => [item.id, item]));
+      const next = orderedIds
+        .map((id) => byId.get(id))
+        .filter((item): item is DateTimeFormatItem => Boolean(item));
+      return next.length === current.length ? next : current;
+    });
+
+    void reorderDateTimeFormats(orderedIds)
+      .then((next) => {
+        setFormats(next);
+      })
+      .catch(async (error: unknown) => {
+        console.warn('[TimeLens] Failed to persist the format order', error);
+        setFormats(await getDateTimeFormats());
+      });
   }, []);
 
   const handleSelectFormat = useCallback(
@@ -424,7 +461,7 @@ export default function Popup(): React.JSX.Element {
                   epochMs={epochMs}
                   pattern={activePattern}
                   deletingId={deletingId}
-                  onReorder={(ids) => void handleReorder(ids)}
+                  onReorder={handleReorder}
                   onRequestDelete={setDeletingId}
                   onCancelDelete={() => setDeletingId(null)}
                   onConfirmDelete={(id) => void handleRemoveTimezone(id)}
