@@ -1,3 +1,5 @@
+import '../style.css';
+
 import { useEffect, useMemo, useState } from 'react';
 
 import { extractTimestamps, normalizeTimestampValues, parseJsonInput } from '../lib/jmespath-batch';
@@ -132,7 +134,7 @@ export default function BatchPage(): React.JSX.Element {
   const visible = result ? result.timestamps.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) : [];
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-4xl flex-col gap-4 bg-background p-6 text-foreground">
+    <div className="mx-auto flex min-h-screen max-w-4xl flex-col gap-4 bg-muted p-6 text-foreground">
       <header className="flex flex-col gap-1">
         <h1 className="text-lg font-semibold">TimeLens — Batch conversion</h1>
         <p className="text-sm text-muted-foreground">
