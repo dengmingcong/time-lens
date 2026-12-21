@@ -1633,4 +1633,71 @@ ISO 8601
 - 收起态图标改为断言 `.lucide-plus`，并补一条断言展开态输入框**仍是**放大镜；
 - 浅色 / 深色两套配色都用 CDP 截图复核过。
 
+### D21 画布的「白色直角」—— 圆角不是画布画的，是浏览器裁的
+
+上一轮给画布加了 `rounded-2xl`，用户回了一句：
+
+> 主页画布还是能看到白色的直角，虽然有一个圆角，但很奇怪
+
+#### 白色是从哪来的
+
+先查了 Chrome 的实现（`chrome/browser/ui/views/extensions/extension_popup.cc`）：
+
+```cpp
+void ExtensionPopup::AddedToWidget() {
+  const gfx::RoundedCornersF& radii = GetBubbleFrameView()->GetRoundedCorners();
+  const bool contents_has_rounded_corners =
+      extension_view_->holder()->SetNativeViewCornerRadii(radii);
+  SetBorder(views::CreateEmptyBorder(gfx::Insets::TLBR(
+      contents_has_rounded_corners ? 0 : radii.upper_left(), 0, ...)));
+}
+```
+
+关键点：**弹窗的 WebContents 会被裁成原生气泡的圆角**（macOS 支持，
+Windows/Linux 不支持时会改成上下留边 —— 这就是那个著名的「上下两条白边」问题）。
+
+也就是说：
+
+- 弹窗的**外轮廓**是 Chrome 用**平台自己的**圆角裁出来的；
+- 页面画什么，裁到哪儿为止 —— 画布自己的 `border-radius` **根本看不见**，
+  因为它比平台的圆角大（18px > 平台的 8px 左右），先被裁掉了。
+
+真正露出来的是**画布之外**的那一圈 —— 也就是 `body` 的底色。
+`body` 默认是 `--background`（浅色下 = **白**），于是四个角上出现了
+**白色的直角**：外沿是浏览器的圆角、内沿是画布自己的圆角，两段弧之间
+夹着的白色看着像硬角。
+
+#### 修法
+
+> **画布之外的那一圈 MUST 与画布同色。**
+
+弹窗页面的 `html` / `body` 底色改成 `--muted`（`src/popup.css`，只被
+`src/popup.tsx` 引入，不影响批量页）。改完之后：
+
+- 白色直角消失 —— 那一圈变成灰的，和画布连成一片；
+- 弹窗整体就是**一整块带圆角的灰**（圆角由 Chrome 的原生裁剪提供）。
+
+> 为什么不用「`body` 背景设成透明，让原生圆角露出来」？
+> Chrome 扩展弹窗的 WebContents 底色**不可透明**
+> （StackOverflow 上 2019 年就有人踩过：`background-color: transparent` 不起作用），
+> 而且「透明」在不支持原生圆角的平台上会露出浏览器 UI，更糟。
+> **同色**是唯一在所有平台都成立的做法。
+
+#### 顺带：说明文字与开关提示
+
+- 说明文字 hover 时的那条**下划线**去掉了 —— 它像「这里能点链接」，
+  和「这整块是个开关」打架。现在只留一点点颜色变化。
+- 开关上的 **tooltip 去掉了**：说明文字已经把话说清楚了，hover 时再冒一句
+  「Enable on this page」是重复，还会挡住内容。状态语义仍保留在
+  `aria-label` 上，并且这次写的是「**将执行的动作**」
+  （开启态 → `Disable on this page`）—— 旧代码写的其实是**当前状态**，
+  和它自己的注释相反。
+- 说明文字加长：`Convert selected text` → `Show the date & time above selected text`
+  （旧文案只说「转换选中的文字」，没说转换**之后**长什么样、出现在**哪里**）。
+
+#### 格式列表的分隔线
+
+格式项之间加 `divide-y`（与时区清单一致）。之前「名称 + 格式串 + 示例」
+三块内容挨在一起，扫一眼分不清哪段属于哪一项。
+
 ---
