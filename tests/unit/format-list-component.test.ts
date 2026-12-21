@@ -174,6 +174,52 @@ describe('格式列表项：两行结构', () => {
     expect(onDelete).not.toHaveBeenCalled();
   });
 
+  it('删除确认 MUST 出现在**同一行**（与首页的时区行一致）', () => {
+    const { container } = renderList();
+
+    const row = container.querySelector('[data-reorder-id]');
+    const remove = row?.querySelector('[aria-label^="Delete "]');
+    act(() => {
+      (remove as HTMLElement | null)?.click();
+    });
+
+    // ⚠️ 要找**最内层**那一个（外层的操作区 span 的 textContent 也包含这句话）
+    const confirm = Array.from(row?.querySelectorAll('span') ?? []).find(
+      (span) => span.textContent?.trim() === 'Delete this format?',
+    );
+    const name = Array.from(row?.querySelectorAll('span') ?? []).find((span) =>
+      span.textContent?.includes('ISO 8601'),
+    );
+    expect(confirm).toBeDefined();
+
+    // 确认条 MUST 与**名称同一行**（行 1）—— 不是掉到下一行
+    expect(confirm?.parentElement?.parentElement).toBe(name?.parentElement?.parentElement);
+
+    // 第 2 行仍是**预览**
+    const preview = Array.from(row?.querySelectorAll('span') ?? []).find((span) =>
+      /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(span.textContent ?? ''),
+    );
+    expect(preview).toBeDefined();
+    expect(preview?.parentElement).not.toBe(confirm?.parentElement?.parentElement);
+  });
+
+  it('确认态下 MUST NOT 渲染格式串（否则格式名会被挤没）', () => {
+    const { container } = renderList();
+
+    const row = container.querySelector('[data-reorder-id]');
+    const remove = row?.querySelector('[aria-label^="Delete "]');
+    act(() => {
+      (remove as HTMLElement | null)?.click();
+    });
+
+    expect(row?.querySelector('code')).toBeNull();
+    // 格式名仍然完整可见
+    const name = Array.from(row?.querySelectorAll('span') ?? []).find((span) =>
+      span.textContent?.includes('ISO 8601'),
+    );
+    expect(name?.textContent).toBe('ISO 8601');
+  });
+
   it('「添加格式」按钮 MUST **横跨整行**，且与时区清单的入口同款', () => {
     const { container } = renderList();
 
