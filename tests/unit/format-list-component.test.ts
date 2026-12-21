@@ -1,0 +1,88 @@
+import { cleanup, render } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import FormatList from '../../src/components/FormatList';
+import type { DateTimeFormatItem } from '../../src/shared/types';
+
+/**
+ * 格式列表的结构单测（契约约束 45 / 45-a）。
+ *
+ * 覆盖：格式串与示例 MUST 排在**两行**，两行左侧 MUST 有**跨两行**的转弯箭头
+ * （`↳`），MUST NOT 再用并排的 `→` 右箭头。
+ */
+
+declare global {
+  var IS_REACT_ACT_ENVIRONMENT: boolean;
+}
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+const FORMATS: DateTimeFormatItem[] = [
+  { id: 'f1', name: 'ISO 8601', pattern: 'YYYY-MM-DD HH:mm:ss', order: 0 },
+];
+
+/** 渲染格式列表。 */
+function renderList(): { container: HTMLElement } {
+  const { container } = render(
+    createElement(FormatList, {
+      formats: FORMATS,
+      onSave: async () => undefined,
+      onDelete: async () => undefined,
+      onReorder: () => undefined,
+    }),
+  );
+  return { container };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('格式列表项：格式串与示例', () => {
+  it('格式串与示例 MUST 是**两个独立元素**，示例排在格式串之后', () => {
+    const { container } = renderList();
+
+    const code = container.querySelector('code');
+    expect(code).not.toBeNull();
+    expect(code?.textContent).toContain('YYYY-MM-DD HH:mm:ss');
+
+    // 示例（预览）是**另一个元素**
+    const preview = Array.from(container.querySelectorAll('span')).find((span) =>
+      /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(span.textContent ?? ''),
+    );
+    expect(preview).toBeDefined();
+
+    // 示例 MUST NOT 塞在格式串里（那就是并排一行）
+    expect(code?.contains(preview as Node)).toBe(false);
+
+    // 两者 MUST 同属一个网格容器 —— 各占一格
+    const grid = code?.parentElement;
+    expect(grid).toBe(preview?.parentElement);
+
+    // 示例 MUST 排在格式串**之后**（网格的第 2 行）
+    const cells = Array.from(grid?.children ?? []);
+    expect(cells.indexOf(preview as Element)).toBeGreaterThan(cells.indexOf(code as Element));
+  });
+
+  it('两行左侧 MUST 有**跨两行**的转弯箭头（`↳`）', () => {
+    const { container } = renderList();
+
+    const arrow = container.querySelector('.lucide-corner-down-right');
+    expect(arrow).not.toBeNull();
+
+    // MUST 跨两行 → 在网格里 `row-span-2`
+    expect(arrow?.getAttribute('class')).toContain('row-span-2');
+
+    // 箭头 MUST 与格式串、示例同属一个网格容器
+    const grid = arrow?.parentElement;
+    expect(grid).not.toBeNull();
+    expect(grid?.querySelector('code')).not.toBeNull();
+  });
+
+  it('MUST NOT 再用并排的 `→` 右箭头', () => {
+    const { container } = renderList();
+
+    expect(container.querySelector('.lucide-arrow-right')).toBeNull();
+  });
+});
