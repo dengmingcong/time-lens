@@ -1843,4 +1843,58 @@ iOS「设置」的写法是**分组标签在卡片外面**：
 契约新增约束 **43-a**；单测 `tests/unit/settings-view.test.ts` 断言
 「标题 MUST NOT 是任何 `<section>` 的后代，且 MUST 与卡片是兄弟节点」。
 
+### D23 格式列表 = 时区清单（连卡片一起抄）
+
+用户：「设置页格式列表的样式改成和主页里时区列表的样式一致，
+并且将添加按钮改为横跨页面的按钮」。
+
+上一轮只把**行**抄过去了（分隔线、悬浮底色、行首手柄），但**卡片**和
+**入口**还是另一套 —— 结果是「行像了、壳不像」，看起来仍然别扭。
+
+#### 主页的时区卡片长什么样
+
+```jsx
+// popup.tsx
+<section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+  <div data-reorder-viewport className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+    <TimezoneList />                     {/* divide-y divide-border */}
+  </div>
+  <div className="shrink-0 border-t border-border p-2">
+    <TimezoneCombobox />                 {/* 虚线 ghost + w-full */}
+  </div>
+</section>
+```
+
+三个要点：
+
+1. **卡片自己没有内边距** —— 行自带 `px-2 py-2`；
+2. 所以行的**悬浮底色**与**分隔线**横跨**整张卡片**；
+3. 底部入口是 `border-t` 分隔 + `p-2` + 虚线 ghost + `w-full`。
+
+而设置页的格式卡片当时是 `p-3` + `gap-2` + 一个只占文字宽度的小 outline 按钮。
+行被内缩在卡片里，悬浮底色是一条窄带，分隔线也短一截 —— 同一个弹窗里
+两张「列表」摆在一起，尺寸语言完全不同。
+
+#### 改动
+
+| # | 改动 | 原因 |
+|---|------|------|
+| 1 | 格式卡片去掉 `p-3`，改 `overflow-hidden` | 与时区卡片同款；悬浮底色与分隔线横跨整张卡片 |
+| 2 | 「添加格式」按钮 → `border-t` + `p-2` + **虚线 ghost + `w-full`** | 与「添加时区」入口**逐条同款**，且横跨整行 |
+| 3 | 编辑态补 `p-2` | 卡片没有内边距了，编辑器要自己留出间距 |
+| 4 | 新增项的编辑器同样放进 `border-t` 分隔区 | 与列表和入口分层 |
+
+现在两张卡片并排放，一眼能看出是同一套：
+
+```
+主页时区卡片                 设置页格式卡片
+┌──────────────────┐        ┌──────────────────┐
+│ ⠿ (UTC+08:00) …  │        │ ⠿ ISO 8601       │
+│ ──────────────── │        │ ──────────────── │
+│ [+ Search a time…]│        │ [+ Add a format  ]│
+└──────────────────┘        └──────────────────┘
+```
+
+契约新增 **45-c**（卡片不带内边距）与 **45-d**（入口横跨整行、与时区入口同款）。
+
 ---
