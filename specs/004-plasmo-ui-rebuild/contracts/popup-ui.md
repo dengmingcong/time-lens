@@ -273,6 +273,8 @@ module.exports = {
 | 23-f | 拖拽过程中 DOM 顺序 MUST **保持不变**，位移 MUST 只用 `transform` 表达 | 改 DOM 顺序会让位移量需要减去「新槽位」偏移，逻辑脆弱；而且「让开的口子」必须靠位移实现，才有过渡动画 |
 | 23-g | 放下后 MUST 用 **FLIP**（First · Last · Invert · Play）把行**平滑**送到新位置：DOM 提交后测量差值，用 `transform` 反转，再动画回 0；MUST NOT 瞬移 | 业界通用做法（dnd-kit 的 Sortable Transitions、react-beautiful-dnd 的 drop animation）。「先弹回旧位、再跳到新位」的抖动是瞬移的典型症状 |
 | 23-h | 重排 MUST 采用**乐观更新**：界面**同步**换成新顺序，持久化放到后台；持久化失败 MUST 回滚（回滚同样走 FLIP，平滑复原） | dnd-kit 的 `OptimisticSortingPlugin`。不等存储往返就换顺序，否则中间那一帧还是旧顺序 → 行会先弹回原位再跳过去 |
+| 23-i | 松手时 MUST **先采集**各行的视觉位置、**再关掉**行的 CSS 过渡；FLIP 的「First」 MUST 取自**用户看到的位置** | 行的 `transform` 上挂着 200ms 过渡（拖拽时做「让位」的滑动）。若先关过渡再采集，量到的是「已经跳回原位」的位置 → 差值算成 0 → 行瞬移 → 就是那一���抖动 |
+| 23-j | FLIP MUST **只在顺序真的变了**时才播 | 存储写回后那次 `setState` 会再渲染一次；若此时还播 FLIP，量到的是「动画中途」的位置 → 差值巨大 → 又跳一次 |
 | 24 | 时区名 MUST 使用完整格式 `UTC 偏移 + IANA 标识 + 可读地名`，单行不换行、不截断 | FR-037（澄清裁决） |
 | 25 | 第 1 行的删除按钮 MUST 在**清单第 1 行**隐藏（保证至少保留 1 条） | FR-039 |
 | 26 | 第 2 行的时间字符串 MUST 用 `--muted-foreground` | 澄清裁决（原型两行同为 foreground，改为层级区分） |

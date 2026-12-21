@@ -1484,4 +1484,63 @@ pointerup
 之前是「弹回旧位 → 瞬移」，现在是**一段平滑的滑入** —— 与 dnd-kit /
 react-beautiful-dnd 的放下动画一致。
 
+### D19-e 第一版 FLIP 还是抖 —— 差在「量到的是哪一刻的位置」
+
+D19-c 的实现跑起来后，用户反馈「抖动还是很大」。用 CDP **逐帧**采样行位置
+（`requestAnimationFrame` 里记录 `getBoundingClientRect().top`）才看清真相：
+
+```
+4187  Asia/Shanghai:208  Asia/Tokyo:190.3   ← 松手前：Tokyo 的「让位」过渡还在跑
+4206  Asia/Tokyo:190.3   Asia/Shanghai:208   ← 松手：Tokyo 瞬间跳到 177 ✗
+4221  Asia/Tokyo:188.2   Asia/Shanghai:212.2
+...
+4403  Asia/Tokyo:177     Asia/Shanghai:235
+```
+
+松手那一帧，**Tokyo 从 190.3 瞬间跳到 177** —— 这就是用户看到的那一下。
+两个原因叠在一起：
+
+**① 量到的是「过渡中途」的位置**
+
+行的 `transform` 挂着 200ms 的 CSS 过渡（拖拽时靠它做「让位」的滑动）。
+松手那一刻这套过渡**可能还在跑**。FLIP 在 DOM 提交后立刻量位置，量到的是
+**过渡中途**的值 → 算出的差值是错的 → 播了一段动画 → 位置又不对 → 再来一段。
+
+**② 采集顺序反了**
+
+第一版代码是：
+
+```ts
+freezeTransitions();                  // 先关过渡 → 行瞬间跳回原位
+prevTopsRef.current = capturePositions();   // 后采集 → 量到的是「跳完之后」的位置
+```
+
+于是 FLIP 的「First」= 177（已经跳完的位置），「Last」= 177 → **差值 0**
+→ 不播动画 → 行直接瞬移。
+
+**修法**：
+
+| # | 改动 | 作用 |
+|---|------|------|
+| 1 | **先采集、再冻结** | FLIP 的「First」= 用户真正看到的位置（190.3）→ 差值正确 |
+| 2 | 冻结时 `getAnimations().forEach(cancel)` + `style.transition = 'none'` | 行瞬间归位（用户看不到，因为 FLIP 马上接手），FLIP 量到的是干净的槽位位置 |
+| 3 | FLIP 播完后把过渡还回去 | 拖拽时的「让位」滑动照旧 |
+| 4 | **只在顺序真的变了**时才播 FLIP | 存储写回后那次 `setState` 不再触发一次「差值巨大」的动画 |
+
+修完之后同一段逐帧采样：
+
+```
+4187  Asia/Shanghai:208  Asia/Tokyo:190.3   ← 松手前
+4206  Asia/Tokyo:190.3   Asia/Shanghai:208   ← 松手：**位置没变** ✓
+4220  Asia/Tokyo:188.2   Asia/Shanghai:212.2
+...
+4403  Asia/Tokyo:177     Asia/Shanghai:235   ← 各自滑进新槽位
+```
+
+行从「用户看到的位置」平滑滑进新槽位，全程**没有任何跳变**。
+
+> 教训：FLIP 的正确性取决于**「First」量的是哪一刻**。
+> 只要那一刻的行还在动（过渡未结束、动画未结束），量出来的就是中间值。
+> 顺序变了还要**主动**让行先归位，再由 FLIP 从「用户看到的位置」接手。
+
 ---
