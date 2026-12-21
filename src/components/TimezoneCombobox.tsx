@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Search } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -179,7 +179,7 @@ export default function TimezoneCombobox({
             className="h-8 w-full justify-start gap-2 border border-dashed border-input px-2 text-muted-foreground hover:bg-accent hover:text-foreground"
             onClick={() => setOpen(true)}
           >
-            <Search className="h-4 w-4 shrink-0" />
+            <Plus className="h-4 w-4 shrink-0" />
             Search a time zone to add…
           </Button>
         </TooltipTrigger>
