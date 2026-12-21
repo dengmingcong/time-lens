@@ -1700,4 +1700,103 @@ Windows/Linux 不支持时会改成上下留边 —— 这就是那个著名的�
 格式项之间加 `divide-y`（与时区清单一致）。之前「名称 + 格式串 + 示例」
 三块内容挨在一起，扫一眼分不清哪段属于哪一项。
 
+### D21-b 「白色直角」还在 —— 上一版写的是**非法 CSS**
+
+上一版（`src/popup.css`）写的是：
+
+```css
+html,
+body {
+  background-color: var(--muted);   /* ← 非法值 */
+}
+```
+
+用户回：「现在页面四角还是有白色的直角，在灰色圆角的外侧有一点点白色直角」。
+
+#### 为什么无效
+
+shadcn / Tailwind v3 的色板令牌是**裸的 HSL 三元组**：
+
+```css
+--muted: 0 0% 96.1%;   /* 不是颜色，是「三元组」 */
+```
+
+它只能这样用：
+
+```css
+background-color: hsl(var(--muted));   /* ✅ */
+```
+
+直接写 `background-color: var(--muted)` 展开后是
+`background-color: 0 0% 96.1%` —— **非法值**，整条声明被丢弃，
+属性退回 `unset`（`background-color` 是继承属性）→ **`transparent`**。
+
+于是 `body` / `html` 依然是透明的，画布之外又露出 WebContents 的白底 ——
+白色直角原封不动地回来了。
+
+> 讽刺的是，`style.css` 里 shadcn 生成的规则本来是对的：
+> `body { @apply bg-background }` → `background-color: hsl(var(--background))`。
+> 手写时把它简化成了 `var(--muted)`，反而错了。
+
+#### 怎么发现的
+
+headless 截图里**看不出来**（弹窗页在 tab 里渲染，视口 600px 高，
+画布之外那一圈是「视口背景」，不是「WebContents 底色」，颜色对不上）。
+
+于是直接在**真实弹窗**里查：
+
+```bash
+# 1) 有头 Chrome 起一个实例，加载扩展
+# 2) 从 service worker 调 chrome.action.openPopup()（需要有焦点的窗口）
+# 3) 连到 popup 的 target 上问它
+```
+
+```json
+{
+  "bodyBg":   "rgba(0, 0, 0, 0)",          ← 透明！规则没生效
+  "htmlBg":   "rgba(0, 0, 0, 0)",
+  "canvasBg": "rgb(245, 245, 245)",        ← 画布是灰的
+  "sheets":   [".../tabs/batch.df89bfed.css", ".../popup.96f024a9.css"]
+}
+```
+
+样式表**加载了**、规则**也在**（`html, body { background-color: var(--muted); }`），
+可计算值却是透明的 —— 只能是**值本身非法**。
+
+改成 `hsl(var(--muted))` 之后：
+
+```json
+{
+  "bodyBg":   "rgb(245, 245, 245)",        ← 与画布同色 ✓
+  "htmlBg":   "rgb(245, 245, 245)",
+  "canvasBg": "rgb(245, 245, 245)"
+}
+```
+
+> 教训：**弹窗的问题要在真弹窗里查**。headless 里渲染的是「页面」，
+> 不是「气泡」 —— 底色、裁剪、视口全都对不上。
+
+### D21-c 格式列表的样式：对齐时区清单
+
+用户：「你就参照时区列表的样式就可以了，像分隔线、鼠标悬浮的背景色什么的」。
+
+之前格式列表是**另一套**行样式（`border-transparent` + `hover:border-border`
+的描边效果、手柄塞在名称行里、删除按钮没有红色 hover），
+和时区行（`flex items-start gap-1 px-2 py-2` + `hover:bg-accent/40`、
+手柄独立在行首、删除按钮悬浮转红）完全不是一回事。
+
+现在**逐条照抄** `TimezoneRow`：
+
+| # | 改动 | 原因 |
+|---|------|------|
+| 1 | 行容器 → `relative flex items-start gap-1 px-2 py-2` | 与时区行同一套骨架 |
+| 2 | 悬浮 → `hover:bg-accent/40`（取代 `hover:border-border`） | 描边变底色，和时区行一样；描边在圆角卡片里很跳 |
+| 3 | 手柄挪到**行首**，独立成一个元素（`mt-0.5 h-6 w-4 cursor-grab`） | 与时区行一致；原来手柄在名称行里，缩进层级不同 |
+| 4 | 名称 → `text-xs font-semibold text-card-foreground` | 与时区名的字重 / 颜色一致 |
+| 5 | 删除按钮 → `text-muted-foreground/70 hover:bg-destructive/10 hover:text-destructive` | 与时区行的删除按钮一致（平时中性、悬浮才红） |
+| 6 | 描述区（`↳` + 格式串 + 示例）挪进内容列，去掉 `pl-5` | 现在它与名称**左对齐**，和时区行「第 2 行与第 1 行左对齐」同构 |
+
+拖拽排序照常可用（手柄仍在行首，`data-reorder-id` 仍在行上），
+实测把第 2 项拖到第 3 位成功，清单区也没有横向滚动条。
+
 ---
