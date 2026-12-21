@@ -2365,4 +2365,59 @@ setPanelHeight(available > 0 ? Math.floor(available) : MIN_PANEL_HEIGHT);
 交互全链路仍通过：打开 → 搜索 → 选中（加进清单并收起）→ 再打开 → 点入口切换收起
 → 点外面收起。深浅色都看过。
 
+### D30 一轮三条：输入框字小一号、时区名去掉城市、删除改减号
+
+用户这一轮提了三件事（外加把「删除的叉改为减号」重复强调了一次）。
+
+#### ① 输入框里的文字缩小一号
+
+主页的转换输入框原本是 `text-sm`（14px）。契约 §2.2 的字号契约写得很清楚：
+
+| 层级 | 字号 | 用途 |
+|---|---|---|
+| 正文 | **12px** | 时间字符串、**输入值** |
+
+也就是说「输入值」本来就该是 12px —— 实现里用了 14px，**与自己的契约不一致**。
+改成 `text-xs`（12px）之后，32px 高的框里不再被一串时间戳抢戏，
+输入值与第 2 行的「时间字符串」也回到了同一档。
+
+#### ② 时区名不再显示「可读地名」
+
+清单第 1 行原本是：
+
+```
+(UTC+08:00) Asia/Shanghai - Beijing, Shanghai
+```
+
+`Asia/Shanghai` 里**已经带了城市**，再补一个「Beijing, Shanghai」纯属重复
+（这跟上一轮 D29 里去掉候选行的城市名是同一个道理）。
+
+于是 `formatTimezoneLabel` 回到最简形态：
+
+```ts
+export function formatTimezoneLabel(epochMs: number, timezoneId: string): string {
+  return `(${formatUtcOffsetLabel(epochMs, timezoneId)}) ${timezoneId}`;
+}
+```
+
+`getTimezonePlaceName`（拼「城市, 末段」的那个函数）随之**没有调用方了** ——
+直接删掉，避免留一个没人用的导出。
+
+**页面内浮层同步**：它渲染的是同一个标签（`(UTC+08:00) Asia/Shanghai`），
+所以 `ZoneRow.placeText` 与 `.tl-label-place` 一起删掉 ——
+契约里「主页与页面内浮层使用同一套格式」这条要求的就是一致。
+
+**搜索框**跟着改：提示语从「Search city, region or UTC offset…」改成
+「**Search time zone or UTC offset…**」—— 候选行里已经不显示城市了，
+提示语不该再承诺一个看不到的东西。
+**搜索能力本身没变**：输入 `Beijing` 仍然命中 `Asia/Shanghai`
+（`searchText` 里含城市与缩写），只是不再宣传它。
+
+#### ③ 删除的叉改成减号
+
+`TimezoneRow` 与 `FormatList` 的删除按钮都从 `X` 换成 `Minus`。
+
+语义上更贴：叉 = 「关闭 / 取消」，减号 = 「从清单里移除」——
+iOS 列表里的移除符号就是减号（iOS 照片 App 的「移除」角标）。
+
 ---
