@@ -81,14 +81,15 @@ afterEach(() => {
 });
 
 describe('收起态', () => {
-  it('入口长得像搜索框：「🔍 Search a time zone to add…」', () => {
+  it('入口长得像搜索框：「+ Search a time zone to add…」', () => {
     const { container } = renderCombobox();
 
     const button = trigger(container);
     expect(button).not.toBeNull();
     expect(button?.textContent).toContain('Search a time zone to add');
-    // 放大镜图标 —— 搜索的视觉信号
-    expect(container.querySelector('.lucide-search')).not.toBeNull();
+    // 加号图标 —— 这一步的语义是「**添加**」，不是「搜索」
+    expect(container.querySelector('.lucide-plus')).not.toBeNull();
+    expect(container.querySelector('.lucide-search')).toBeNull();
   });
 
   it('收起态 MUST NOT 渲染输入框（避免两个搜索框）', () => {
@@ -125,6 +126,17 @@ describe('展开态：内嵌搜索面板', () => {
     // MUST NOT 用 Popover / Dialog 浮层承载（契约约束 31）
     expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(container.querySelector('[data-radix-popper-content-wrapper]')).toBeNull();
+  });
+
+  it('输入框本身 MUST 仍是放大镜 —— 那里才是真的「搜索」', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    // 收起态的入口是「添加」（加号），展开后的输入框才是「搜索」（放大镜）
+    expect(container.querySelector('.lucide-search')).not.toBeNull();
   });
 
   it('输入搜索词即筛选（城市命中）', () => {

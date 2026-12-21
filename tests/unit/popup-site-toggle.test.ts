@@ -48,6 +48,47 @@ describe('SiteSwitch', () => {
     expect(container.textContent).toContain('example.com');
   });
 
+  it('布局 MUST 是业界的「设置行」：域名在上、说明在下、开关右对齐', () => {
+    const { container } = render(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(SiteSwitch, {
+          origin: 'https://example.com',
+          enabled: true,
+          onToggle: () => undefined,
+        }),
+      ),
+    );
+
+    // 域名与说明在**同一个按钮**里上下叠放（不是一个挤在一行的三元组）
+    const label = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Convert selected text'),
+    );
+    expect(label).not.toBeUndefined();
+
+    const hostname = Array.from(container.querySelectorAll('span')).find((span) =>
+      span.textContent?.trim().startsWith('example.com'),
+    );
+    expect(hostname).not.toBeUndefined();
+
+    // 说明文字 MUST 在域名的**下面**（DOM 顺序 + 视觉顺序都是「先上后下」）
+    const children = Array.from(label?.children ?? []);
+    const hostnameIndex = children.findIndex((child) => child.textContent?.includes('example.com'));
+    const descriptionIndex = children.findIndex((child) =>
+      child.textContent?.includes('Convert selected text'),
+    );
+    expect(hostnameIndex).toBeGreaterThanOrEqual(0);
+    expect(descriptionIndex).toBeGreaterThan(hostnameIndex);
+
+    // 开关 MUST 在行的**最右边**（`justify-between` 的两端）
+    const row = label?.parentElement;
+    expect(row?.className).toContain('justify-between');
+    const toggle = container.querySelector<HTMLElement>('[role="switch"]');
+    expect(toggle).not.toBeNull();
+    expect(row?.lastElementChild?.contains(toggle as HTMLElement)).toBe(true);
+  });
+
   it('当前为开启态时提示动作为「Enable on this page」', () => {
     const { container } = render(
       createElement(
