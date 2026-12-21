@@ -46,17 +46,19 @@ import type { DateTimeFormatItem, TimezoneConfig } from './shared/types';
 /**
  * 弹窗主页 —— Plasmo 文件约定（`src/popup.tsx`）。
  *
- * 四段式布局（契约 §1.3）：
+ * 布局（契约 §1.3）：
  *
  * ```text
  * ┌────────────────────────────────┐
  * │ 头  · 域名 + 站点开关 + 齿轮   │  flex-shrink: 0
  * ├────────────────────────────────┤
- * │ 输入区 · 模式切换 + 输入框+刷新 │  flex-shrink: 0
+ * │ 输入区 · 模式切换 + 输入框     │  flex-shrink: 0
+ * │         （刷新键在输入框**内**）│
  * ├────────────────────────────────┤
- * │ 清单区 · 时区行（可拖动）      │  flex: 1 1 auto; overflow-y: auto
- * ├────────────────────────────────┤
- * │ 底  · 添加时区组合框 + 格式下拉 │  flex-shrink: 0
+ * │ 时区卡片                       │  flex: 1 1 auto; min-height: 0
+ * │  ├ 格式工具条（清单用哪种写法）│
+ * │  ├ 搜索（添加时区）            │
+ * │  └ 清单区 · 时区行（可拖动）   │  overflow-y: auto
  * └────────────────────────────────┘
  * ```
  */
@@ -505,40 +507,52 @@ export default function Popup(): React.JSX.Element {
             </section>
 
             {/*
-             * 格式（分组 2：格式）——
-             * 放在**时区清单之上**：格式是「整张清单用哪种写法」的全局设置，
-             * 放在清单前面才符合「先选格式、再看清单」的阅读顺序；
-             * 放在最底下时它离清单太远，也容易被当成清单的一部分。
-             */}
-            <section className="flex shrink-0 flex-col rounded-xl border border-border bg-card p-2 shadow-sm">
-              <FormatCombobox
-                formats={formats}
-                selectedId={selectedFormatId}
-                onSelect={handleSelectFormat}
-              />
-            </section>
-
-            {/*
-             * 时区清单（分组 3：时区）——
-             * 清单与「添加时区」在**同一个卡片**里；卡片内只有清单区滚动，
-             * 「添加时区」始终固定在卡片底部。
+             * 时区卡片（分组 2：时区）——
+             * 卡片里从上到下是：**格式工具条** → **搜索（添加时区）** → **清单**。
+             *
+             * ⚠️ 格式选择器 MUST 待在**这张卡片里面**、清单**上面**：
+             * 格式是「整张清单用哪种写法」的全局设置，做成卡片**头部**的工具条，
+             * 它与下面这张清单就是「设置 ↔ 内容」的关系；
+             * 放在卡片外面（另起一张卡片）会显得与清单无关，还白占一道边框与间隙。
+             *
+             * ⚠️ 搜索入口 MUST 在清单**上面** —— 它的结果面板要**向下**展开
+             * （契约约束 34-a），面板落在清单这一侧才有地方展开。
              *
              * ⚠️ 卡片 MUST NOT 用 `overflow-hidden` —— 时区搜索的**结果面板是浮层**
-             * （绝对定位，向上长），清单短的时候它会高过卡片、被裁掉。
+             * （绝对定位），清单短的时候它会高过卡片、被裁掉。
              * 圆角由**清单区自己**（`rounded-t-xl` + `overflow-y: auto`）负责。
              */}
             <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
+              {/* 格式工具条 —— 卡片的头部 */}
+              <div className="shrink-0 border-b border-border">
+                <FormatCombobox
+                  formats={formats}
+                  selectedId={selectedFormatId}
+                  onSelect={handleSelectFormat}
+                />
+              </div>
+
+              {/* 搜索（添加时区）—— 固定在清单上方 */}
+              <div className="shrink-0 border-b border-border p-2">
+                <TimezoneCombobox
+                  timezones={timezones}
+                  onSelect={(id) => void handleAddTimezone(id)}
+                />
+              </div>
+
               {/*
                * 清单区是弹窗内唯一的滚动容器。
                * `overflow-x-hidden`：拖拽排序时 MUST NOT 冒出横向滚动条
                *（契约约束 10-a）。
                * `rounded-t-xl`：卡片的圆角由这里裁（行悬浮底色不会溢出圆角）。
+               * `min-h-[200px]`：清单再短也留出这么高 —— 下方的搜索结果面板
+               * 要**向下**展开，它得落在清单这一侧才放得下。
                * `data-reorder-viewport`：拖拽时用来定位「可视区」，
                * 被拖的行 MUST 始终留在可视区内（use-reorder）。
                */}
               <div
                 data-reorder-viewport
-                className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-t-xl"
+                className="min-h-[200px] flex-1 overflow-x-hidden overflow-y-auto rounded-t-xl"
               >
                 <TimezoneList
                   timezones={timezones}
@@ -550,13 +564,6 @@ export default function Popup(): React.JSX.Element {
                   onCancelDelete={() => setDeletingId(null)}
                   onConfirmDelete={(id) => void handleRemoveTimezone(id)}
                   onCopy={handleCopy}
-                />
-              </div>
-
-              <div className="shrink-0 border-t border-border p-2">
-                <TimezoneCombobox
-                  timezones={timezones}
-                  onSelect={(id) => void handleAddTimezone(id)}
                 />
               </div>
             </section>

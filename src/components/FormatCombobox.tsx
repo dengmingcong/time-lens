@@ -23,7 +23,7 @@ interface FormatComboboxProps {
 }
 
 /**
- * 主页底部的「日期时间格式」下拉。
+ * 主页「日期时间格式」下拉 —— **时区卡片的头部工具条**（契约约束 12-i）。
  *
  * - MUST 用 **Popover + Command** 且**支持搜索**（FR-047）。
  * - 默认 MUST 显示列表中的**第一项**。
@@ -82,26 +82,39 @@ export default function FormatCombobox({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
+        {/*
+         * 触发器 = **时区卡片的头部工具条**（契约约束 12-i）。
+         *
+         * 格式是「整张清单用哪种写法」的**全局**设置，所以它 MUST 待在
+         * 清单卡片**里面**、清单**上面**：
+         *
+         * - 放在清单**外面**（自成一张卡片）→ 与清单看着是两张不相干的东西，
+         *   还白占一道边框与间隙；
+         * - 放在清单**下面** → 离清单太远，更看不出关系；
+         * - 放进卡片**头部** → 它就是这张清单的「工具条」，一眼就知道
+         *   「下面这些时间都按这个格式写」。
+         *
+         * 工具条上写着 `Format` —— 光看一个格式名，用户未必反应过来它是干嘛的。
+         */}
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="h-8 w-full justify-between gap-2 px-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="h-9 w-full justify-start gap-2 rounded-none px-3 hover:bg-accent/60 hover:text-foreground"
           aria-label="Date and time format"
         >
-          <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
-            <span className="truncate text-xs font-medium text-foreground">
-              {effective?.name ?? 'No format'}
-            </span>
-            <span className="truncate font-mono text-[10px] text-muted-foreground">
-              {effective?.pattern ?? ''}
-            </span>
+          <span className="shrink-0 text-xs font-medium text-muted-foreground">Format</span>
+          <span className="min-w-0 truncate text-xs font-medium text-foreground">
+            {effective?.name ?? 'No format'}
+          </span>
+          <span className="ml-auto min-w-0 truncate font-mono text-[10px] text-muted-foreground">
+            {effective?.pattern ?? ''}
           </span>
           <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
         </Button>
       </PopoverTrigger>
       {/*
-       * 下拉**向下**展开 —— 格式选择框现在位于时区清单**之上**，
+       * 下拉**向下**展开 —— 触发器是清单卡片的头部工具条，
        * 下拉挂在它下面才符合「选择器 → 选项」的阅读顺序；
        * 向上展开会盖住上面的转换输入区。
        */}
