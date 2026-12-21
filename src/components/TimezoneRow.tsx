@@ -89,10 +89,8 @@ export default function TimezoneRow({
         // 变换会让行**比容器宽**，清单区随即冒出横向滚动条（契约约束 10-a）。
         // 「被拿起来」的视觉 MUST 用**不改变尺寸**的手段表达：
         //   ① 阴影 + 圆角 + 实底色（像一张浮起来的卡片）
-        //   ② 左侧强调条（`before` 伪元素，不占布局）
-        //   ③ 其余行变暗
-        dragging &&
-          'z-10 rounded-lg bg-accent shadow-lg ring-1 ring-inset ring-foreground/20 before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary before:content-[""]',
+        //   ② 其余行变暗
+        dragging && 'z-10 rounded-lg bg-accent shadow-lg ring-1 ring-inset ring-foreground/20',
         !dragging && dimmed && 'opacity-55',
       )}
     >

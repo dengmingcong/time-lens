@@ -84,8 +84,8 @@ export default function FormatList({
           className={cn(
             'relative',
             draggingId === item.id
-              ? // 「被拿起来」：浮起来 + 左侧强调条（与时区清单一致）
-                'z-10 rounded-lg bg-accent shadow-lg ring-1 ring-inset ring-foreground/20 before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-primary before:content-[""] transition-none'
+              ? // 「被拿起来」：浮起来（与时区清单一致）
+                'z-10 rounded-lg bg-accent shadow-lg ring-1 ring-inset ring-foreground/20 transition-none'
               : 'transition-[color,background-color,border-color,transform] duration-200 ease-out',
             draggingId !== null && draggingId !== item.id && 'opacity-55',
           )}
