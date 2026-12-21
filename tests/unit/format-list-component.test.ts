@@ -329,7 +329,8 @@ describe('格式列表项：两行结构', () => {
     }
 
     // 两个输入框 MUST 在**同一行**
-    expect(nameInput?.parentElement).toBe(patternInput?.parentElement);
+    // （格式串输入框多包了一层 —— 里面躺着「帮助」按钮）
+    expect(nameInput?.parentElement).toBe(patternInput?.parentElement?.parentElement);
 
     // 预览与 Save / Cancel MUST 在**同一行**（第 2 行）
     const preview = Array.from(container.querySelectorAll('span')).find((span) =>

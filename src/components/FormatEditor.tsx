@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import FormatTokenHelp from '@/components/FormatTokenHelp';
 import { formatByPattern, getLocalTimezoneId } from '../lib/format-parser';
 
 interface FormatEditorProps {
@@ -66,6 +67,16 @@ export default function FormatEditor({
     }
   }, [pattern]);
 
+  /**
+   * 从帮助浮窗里挑一个常用整串 → **写进格式串输入框**。
+   *
+   * 挑完把焦点还回输入框：用户接着就能改（不必再点一次）。
+   */
+  const handlePickPattern = (next: string): void => {
+    setPattern(next);
+    window.setTimeout(() => patternRef.current?.focus(), 0);
+  };
+
   const handleSave = async (): Promise<void> => {
     setBusy(true);
     setError(null);
@@ -110,16 +121,24 @@ export default function FormatEditor({
           className="h-8 min-w-0 flex-1 text-xs"
           onChange={(event) => setName(event.target.value)}
         />
-        <Input
-          ref={patternRef}
-          value={pattern}
-          placeholder="YYYY-MM-DD HH:mm:ss"
-          aria-label="Format string"
-          spellCheck={false}
-          autoComplete="off"
-          className="h-8 min-w-0 flex-[1.6] font-mono text-xs"
-          onChange={(event) => setPattern(event.target.value)}
-        />
+        {/*
+         * 格式串输入框 —— 外包一层 `relative`，让「帮助」按钮能**待在框里**
+         * （与转换输入框里的刷新键同款：它作用于**这个**输入框，契约约束 50-c）。
+         * 输入框留出 `pr-8`：文字 MUST NOT 跑到按钮底下。
+         */}
+        <div className="relative flex min-w-0 flex-[1.6]">
+          <Input
+            ref={patternRef}
+            value={pattern}
+            placeholder="YYYY-MM-DD HH:mm:ss"
+            aria-label="Format string"
+            spellCheck={false}
+            autoComplete="off"
+            className="h-8 w-full pr-8 font-mono text-xs"
+            onChange={(event) => setPattern(event.target.value)}
+          />
+          <FormatTokenHelp onPick={handlePickPattern} />
+        </div>
       </div>
 
       <div className="flex items-center justify-between gap-2">
