@@ -373,7 +373,7 @@ export default function Popup(): React.JSX.Element {
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                   <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                  TimeLens
+                  Time Lens
                 </span>
                 <Button
                   type="button"

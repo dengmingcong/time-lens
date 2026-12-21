@@ -136,7 +136,7 @@ export default function BatchPage(): React.JSX.Element {
   return (
     <div className="mx-auto flex min-h-screen max-w-4xl flex-col gap-4 bg-muted p-6 text-foreground">
       <header className="flex flex-col gap-1">
-        <h1 className="text-lg font-semibold">TimeLens — Batch conversion</h1>
+        <h1 className="text-lg font-semibold">Time Lens — Batch conversion</h1>
         <p className="text-sm text-muted-foreground">
           Paste JSON, provide one JMESPath expression, and see every timestamp converted to the
           local time of each time zone you follow.

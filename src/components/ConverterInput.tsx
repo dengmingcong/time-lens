@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { RotateCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -33,18 +32,12 @@ export default function ConverterInput({
   onRefresh,
   error,
 }: ConverterInputProps): React.JSX.Element {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const isFirstRender = useRef(true);
-
-  // 弹窗打开时 MUST NOT 自动聚焦输入框 —— 用户自己点击后再选中。
-  // 但**切换方向**时 SHOULD 聚焦（那是用户的明确操作，输入内容也换了）。
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    inputRef.current?.focus();
-  }, [mode]);
+  /*
+   * ⚠️ MUST NOT 自动聚焦输入框 ——
+   * 弹窗打开时不要选中，**切换方向时也不要选中**（契约约束 50-b）。
+   * 用户想「看一眼 / 复制一下」时，整段被选中反而碍事；
+   * 需要输入时用户自己点一下即可。
+   */
 
   return (
     <div className="flex flex-col gap-1">
@@ -52,7 +45,6 @@ export default function ConverterInput({
           （focus ring + offset）会紧贴按钮，显得很挤。 */}
       <div className="flex items-center gap-2">
         <Input
-          ref={inputRef}
           value={value}
           spellCheck={false}
           autoComplete="off"

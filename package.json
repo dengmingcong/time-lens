@@ -1,7 +1,7 @@
 {
   "name": "timelens",
   "version": "0.4.0",
-  "displayName": "TimeLens",
+  "displayName": "Time Lens",
   "private": true,
   "type": "module",
   "description": "Double-click or select a timestamp on any page to see it in the time zones you follow.",
