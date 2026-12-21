@@ -305,7 +305,7 @@ export default function TimezoneCombobox({
                 ref={inputRef}
                 value={query}
                 onValueChange={setQuery}
-                placeholder="Search city, region or UTC offset…"
+                placeholder="Search time zone or UTC offset…"
                 wrapperClassName="rounded-md border border-border bg-background px-2 shadow-sm"
                 className="h-8 py-1"
                 // `Esc` MUST 关闭浮层，MUST NOT 关闭弹窗（契约约束 55）
