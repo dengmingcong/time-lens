@@ -2188,4 +2188,57 @@ setPanelMaxHeight(clamp(space, 96, 260));
 实测（真实弹窗）：展开前后弹窗高度**完全不变**（366 → 366）；
 打开 → 搜索 → 选中 → 收起 → 再打开 → 点遮罩 → 收起，全链路通过。
 
+### D27 搜索面板改成**锚在入口上方**（D26 的第二版）
+
+用户先追问：「时区搜索框不能做成悬浮于主页的上方吗」，随后又补了一句
+「搜索框的弹窗不能超出主页的大小吗」。
+
+#### 第一版：盖住整个主页的浮层
+
+先把搜索 UI 整体抬成**独立的一层**（`absolute inset-0` 的遮罩 + 一张 300px 的卡片）：
+
+- 定位基准改成**画布**（`popup.tsx` 的画布加 `relative`）；
+- 入口的位置留一个**同高的占位** —— 浮层是另一层，主页的行高不能变。
+
+结果：弹窗回到内容高度（508 → 366px），结果区 247px，比原先的 168px 高。
+
+#### 但它「比主页还大」
+
+用户接着说「不能超出主页的大小」。实测确实别扭：300px 的卡片浮在 366px 的
+主页里，盖掉了 82% —— 主页只剩顶部一条缝露着，看着像**弹出了弹窗**，
+而不是主页里的一个下拉。
+
+#### 第二版：锚在入口上方
+
+问过用户想要哪一种，选了「**缩小并锚在搜索框上方**」：
+
+```jsx
+<div ref={rootRef} className="relative flex flex-col">
+  <Button …>Search a time zone to add…</Button>   {/* 入口始终在位 */}
+  {open ? (
+    <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-xl border bg-card shadow-lg">
+      <Command className="flex h-[240px] w-full min-h-0 flex-col overflow-hidden">
+        <div className="shrink-0 border-b border-border p-2"><CommandInput … /></div>
+        <CommandList className="max-h-none min-h-0 flex-1 overflow-y-auto">…</CommandList>
+      </Command>
+    </div>
+  ) : null}
+</div>
+```
+
+要点：
+
+1. **锚在入口上方**（`bottom-full` + `mb-2`）：面板的下边缘贴着入口的上边缘，
+   往上长；宽度与入口相同（`inset-x-0`）。
+2. **高度固定 240px**：不随结果条数跳动，也不会长过主页
+   （入口上方到画布顶部只有 ~300px）。
+3. **入口始终在位**：浮层浮在它上面，不占它的位置 → 主页的行高天然不变，
+   第一版那个「占位」也省掉了。
+4. **画布不再需要 `relative`** —— 定位基准回到入口自己。
+
+实测（真实弹窗）：浮层 top 63 / bottom 305，画布 0~366 → **完全落在主页内**
+（`panelInside: true`）；展开前后弹窗高度不变（366 → 366）；
+打开 → 搜索 → 选中 → 收起 → 再打开 → 点入口（切换）→ 收起 → 点外面 → 收起，
+全链路通过。
+
 ---
