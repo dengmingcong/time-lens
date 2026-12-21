@@ -182,7 +182,7 @@ describe('展开态：内嵌搜索面板', () => {
     expect(option?.getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('已配置的时区在浏览态单独成组（Added），带对勾', () => {
+  it('浏览态 MUST NOT 出现「Added」组 —— 已添加的时区留在它本来的洲分组里', () => {
     const { container } = renderCombobox([zone('Asia/Tokyo')]);
 
     act(() => {
@@ -192,16 +192,17 @@ describe('展开态：内嵌搜索面板', () => {
     const headings = Array.from(container.querySelectorAll('[cmdk-group-heading]')).map(
       (heading) => heading.textContent,
     );
-    expect(headings).toContain('Added');
+    expect(headings).not.toContain('Added');
 
-    const addedGroup = Array.from(container.querySelectorAll('[cmdk-group]')).find(
-      (group) => group.querySelector('[cmdk-group-heading]')?.textContent === 'Added',
+    // 仍然在「Asia」洲分组里，带对勾
+    const asiaGroup = Array.from(container.querySelectorAll('[cmdk-group]')).find(
+      (group) => group.querySelector('[cmdk-group-heading]')?.textContent === 'Asia',
     );
-    expect(addedGroup?.textContent).toContain('Asia/Tokyo');
-    expect(addedGroup?.querySelector('.lucide-check')).not.toBeNull();
+    expect(asiaGroup?.textContent).toContain('Asia/Tokyo');
+    expect(asiaGroup?.querySelector('.lucide-check')).not.toBeNull();
   });
 
-  it('同一时区 MUST NOT 出现两次（Added 组与洲分组不重复）', () => {
+  it('同一时区 MUST NOT 出现两次', () => {
     const { container } = renderCombobox([zone('Asia/Tokyo')]);
 
     act(() => {
@@ -212,6 +213,25 @@ describe('展开态：内嵌搜索面板', () => {
       item.textContent?.includes('Asia/Tokyo'),
     ).length;
     expect(tokyoCount).toBe(1);
+  });
+
+  it('候选项 MUST 显示 UTC 偏移量（按当前时刻，夏令时动态）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const input = searchInput(container);
+    act(() => {
+      fireEvent.change(input as HTMLInputElement, { target: { value: 'tokyo' } });
+    });
+
+    const option = Array.from(container.querySelectorAll('[cmdk-item]')).find((item) =>
+      item.textContent?.includes('Asia/Tokyo'),
+    );
+    // 东京常年 +09:00
+    expect(option?.textContent).toContain('UTC+09:00');
   });
 
   it('选中候选 → 回调 + 面板收起', () => {

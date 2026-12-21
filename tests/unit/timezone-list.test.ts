@@ -3,17 +3,17 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import TimezoneList from '../../src/components/TimezoneList';
-import { formatZoneLine } from '../../src/lib/datetime-format';
+import { formatDateTime } from '../../src/lib/datetime-format';
 import type { TimezoneConfig } from '../../src/shared/types';
 
 /**
- * 时区清单的显示与复制一致性单测（用户反馈第 7 / 9 条）。
+ * 时区清单的显示与复制一致性单测（用户反馈第 6 / 9 条）。
  *
- * 背景：原先列表第 2 行只显示 `2026-12-20 23:57:31`，而「复制」写入剪贴板的是
- * `2026-12-20 23:57:31 -0500` —— 显示与复制**不一致**，用户会以为粘贴后被改了。
+ * 背景：第 2 行 MUST **严格按用户选中的格式**渲染 —— 不得额外拼接 UTC 偏移量。
+ * 偏移量是「时区搜索框列表」里要展示的东西，不是清单行要拼上去的东西。
+ * 需要偏移量时，用户可以在自己的格式串里写 `Z`（`-0500`）或 `ZZ`（`-05:00`）。
  *
- * 现在：第 2 行 MUST 与复制内容**逐字一致**（日期时间 + 空格 + UTC 偏移），
- * 且偏移量按**当前时刻**计算（夏令时切换时自动变化）。
+ * 同时，第 2 行显示的内容 MUST 与「复制」写入剪贴板的内容**逐字一致**。
  */
 
 declare global {
@@ -62,43 +62,47 @@ afterEach(() => {
   cleanup();
 });
 
-describe('时区清单：显示与复制一致', () => {
-  it('第 2 行显示的内容 = 复制写入剪贴板的内容', () => {
+describe('时区清单：严格按格式显示', () => {
+  it('第 2 行 = 用户格式的渲染结果，MUST NOT 额外拼接 UTC 偏移量', () => {
+    const { container } = renderList([zone('America/New_York')]);
+
+    const expected = formatDateTime(BASE_EPOCH_MS, 'America/New_York', PATTERN);
+    expect(container.textContent).toContain(expected);
+    // 偏移量 MUST NOT 出现在第 2 行（它只属于时区名那一行与选择面板）
+    expect(container.textContent).not.toContain(`${expected} -0500`);
+  });
+
+  it('第 2 行显示的内容 = 复制写入剪贴板的内容（所见即所得）', () => {
     const { container, onCopy } = renderList([zone('America/New_York')]);
 
-    const expected = formatZoneLine(BASE_EPOCH_MS, 'America/New_York', PATTERN);
-    expect(container.textContent).toContain(`${expected.dateTimeText} ${expected.offsetText}`);
+    const expected = formatDateTime(BASE_EPOCH_MS, 'America/New_York', PATTERN);
 
-    // 点击复制 → 回调的内容与显示**逐字一致**
     const copyButton = container.querySelector<HTMLButtonElement>('[aria-label="Copy this time"]');
     act(() => {
       copyButton?.click();
     });
 
-    expect(onCopy).toHaveBeenCalledWith(
-      'America/New_York',
-      `${expected.dateTimeText} ${expected.offsetText}`,
-    );
+    expect(onCopy).toHaveBeenCalledWith('America/New_York', expected);
   });
 
-  it('第 2 行 MUST 带 UTC 偏移量', () => {
-    const { container } = renderList([zone('America/New_York')]);
-
-    // 2024-01-08 → 纽约为 EST = -0500
-    expect(container.textContent).toContain('-0500');
-  });
-
-  it('偏移量 MUST 随时刻变化（夏令时）', () => {
-    const winter = renderList([zone('America/New_York')], Date.UTC(2024, 0, 8, 4, 0, 0));
-    const summer = renderList([zone('America/New_York')], Date.UTC(2024, 6, 8, 4, 0, 0));
-
-    expect(winter.container.textContent).toContain('-0500');
-    expect(summer.container.textContent).toContain('-0400');
-  });
-
-  it('时区名那一行仍带 `(UTC±HH:MM)` 形式的偏移量', () => {
-    const { container } = renderList([zone('America/New_York')]);
-
+  it('用户在格式串里写 `ZZ` 时，偏移量由格式决定', () => {
+    const { container } = renderList([zone('America/New_York')], BASE_EPOCH_MS);
     expect(container.textContent).toContain('(UTC-05:00)');
+
+    const withOffset = render(
+      createElement(TimezoneList, {
+        timezones: [zone('America/New_York')],
+        epochMs: BASE_EPOCH_MS,
+        pattern: 'YYYY-MM-DD HH:mm:ss ZZ',
+        deletingId: null,
+        onReorder: () => undefined,
+        onRequestDelete: () => undefined,
+        onCancelDelete: () => undefined,
+        onConfirmDelete: () => undefined,
+        onCopy: () => undefined,
+      }),
+    );
+
+    expect(withOffset.container.textContent).toContain('2024-01-07 23:00:00 -05:00');
   });
 });

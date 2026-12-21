@@ -9,8 +9,8 @@ import ModeToggle from '../../src/components/ModeToggle';
  * 转换器输入区与模式切换的单测（用户反馈第 3 / 4 / 5 条）。
  *
  * - 弹窗打开时 MUST **不**自动聚焦输入框（用户自己点击后再选中）；
- * - 切换方向时 SHOULD 聚焦（那是用户的明确操作）；
- * - 模式按钮 MUST 用「说清是哪种时间」的文案。
+ * - 切换方向时同样 MUST NOT 聚焦；
+ * - 模式按钮 MUST 用「说清是哪种时间」的文案，且首字母大写。
  */
 
 declare global {
@@ -66,14 +66,14 @@ describe('ModeToggle', () => {
     );
 
     const text = container.textContent ?? '';
-    expect(text).toContain('Unix time');
-    expect(text).toContain('Date & time');
+    expect(text).toContain('Unix Time');
+    expect(text).toContain('Date & Time');
     // 旧文案 MUST NOT 再出现
     expect(text).not.toContain('Timestamp');
     expect(text).not.toContain('Datetime');
   });
 
-  it('切换方向时输入框 SHOULD 获得焦点', () => {
+  it('切换方向时输入框 MUST NOT 获得焦点', () => {
     const { container, rerender } = render(
       createElement(ConverterInput, {
         mode: 'timestamp',
@@ -99,6 +99,6 @@ describe('ModeToggle', () => {
       );
     });
 
-    expect(document.activeElement).toBe(input);
+    expect(document.activeElement).not.toBe(input);
   });
 });

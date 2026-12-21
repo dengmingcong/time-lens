@@ -133,7 +133,7 @@ describe('SiteSwitch', () => {
       ),
     );
 
-    expect(container.textContent).toContain('Convert dates');
+    expect(container.textContent).toContain('Convert selected text');
   });
 
   it('点击说明文字等同于切换开关', () => {
@@ -151,7 +151,7 @@ describe('SiteSwitch', () => {
     );
 
     const label = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Convert dates'),
+      button.textContent?.includes('Convert selected text'),
     );
     expect(label).not.toBeUndefined();
 

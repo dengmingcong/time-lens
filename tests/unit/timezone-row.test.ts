@@ -60,6 +60,7 @@ function renderRow(options: RenderOptions = {}): {
       isFirst: options.isFirst ?? false,
       deleting: options.deleting ?? false,
       dragging: false,
+      dimmed: false,
       dragHandleProps: DRAG_HANDLE_PROPS,
       onRequestDelete,
       onCancelDelete,
