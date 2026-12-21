@@ -47,7 +47,8 @@ describe('buildZoneRows', () => {
     expect(rows[0]?.dateTimeText).toBe('2024-01-08 12:00:00');
     expect(rows[0]?.offsetText).toBe('+0800');
     expect(rows[0]?.utcOffsetLabel).toBe('UTC+08:00');
-    expect(rows[0]?.placeText).toBe('Beijing, Shanghai');
+    // MUST NOT 再带「可读地名」—— IANA 标识里已经带了城市
+    expect(rows[0]).not.toHaveProperty('placeText');
     expect(rows[0]?.timezoneId).toBe('Asia/Shanghai');
   });
 

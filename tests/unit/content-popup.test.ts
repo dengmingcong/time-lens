@@ -16,7 +16,6 @@ const ROWS: ZoneRow[] = [
     dateTimeText: '2024-01-08 12:00:00',
     offsetText: '+0800',
     utcOffsetLabel: 'UTC+08:00',
-    placeText: 'Beijing, Shanghai',
     isPrimary: true,
   },
   {
@@ -24,7 +23,6 @@ const ROWS: ZoneRow[] = [
     dateTimeText: '2024-01-07 23:00:00',
     offsetText: '-0500',
     utcOffsetLabel: 'UTC-05:00',
-    placeText: 'New York',
   },
 ];
 
@@ -53,7 +51,7 @@ describe('renderZoneRows', () => {
     const time = lines[0]?.querySelector('.tl-time');
     const label = lines[0]?.querySelector('.tl-label');
     expect(time?.textContent).toBe('2024-01-08 12:00:00 +0800');
-    expect(label?.textContent).toBe('(UTC+08:00) Asia/Shanghai - Beijing, Shanghai');
+    expect(label?.textContent).toBe('(UTC+08:00) Asia/Shanghai');
   });
 
   it('标签拆成「UTC 偏移 / IANA 标识 / 可读地名」三段，便于分级字号', () => {
@@ -63,7 +61,8 @@ describe('renderZoneRows', () => {
     const line = container.querySelector('.tl-row');
     expect(line?.querySelector('.tl-label-offset')?.textContent).toBe('(UTC+08:00) ');
     expect(line?.querySelector('.tl-label-zone')?.textContent).toBe('Asia/Shanghai');
-    expect(line?.querySelector('.tl-label-place')?.textContent).toBe(' - Beijing, Shanghai');
+    // MUST NOT 再显示「可读地名」—— IANA 标识里已经带了城市
+    expect(line?.querySelector('.tl-label-place')).toBeNull();
   });
 
   it('新识别结果替换旧内容（同一时刻只有一个弹窗）', () => {

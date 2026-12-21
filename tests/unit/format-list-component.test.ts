@@ -109,6 +109,9 @@ describe('格式列表项：两行结构', () => {
     expect(remove?.className).toContain('text-muted-foreground');
     expect(remove?.className).not.toContain('text-muted-foreground/');
     expect(remove?.className).toContain('hover:text-destructive');
+    // 删除图标 MUST 是**减号**（不是叉）
+    expect(remove?.querySelector('.lucide-minus')).not.toBeNull();
+    expect(remove?.querySelector('.lucide-x')).toBeNull();
   });
 
   it('「添加格式」按钮 MUST **横跨整行**，且与时区清单的入口同款', () => {

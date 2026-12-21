@@ -66,6 +66,25 @@ describe('ConverterInput', () => {
     // 输入框 MUST 给按钮留出位置（文字 MUST NOT 跑到按钮底下）
     expect(input?.getAttribute('class')).toContain('pr-9');
   });
+
+  it('输入框里的文字 MUST 是 **12px**（`text-xs`，契约 §2.2 的「正文」档）', () => {
+    const { container } = render(
+      createElement(ConverterInput, {
+        mode: 'timestamp',
+        value: '1704686400.123',
+        onChange: () => undefined,
+        onRefresh: () => undefined,
+        error: null,
+      }),
+    );
+
+    const input = container.querySelector('input');
+    const tokens = (input?.getAttribute('class') ?? '').split(/\s+/);
+    expect(tokens).toContain('text-xs');
+    // MUST NOT 再用 14px（`text-sm`）—— 时间戳在 32px 高的框里显得过大
+    // （注意 `file:text-sm` 是「选文件时的字号」，与输入值无关）
+    expect(tokens).not.toContain('text-sm');
+  });
 });
 
 describe('ModeToggle', () => {

@@ -63,6 +63,16 @@ afterEach(() => {
 });
 
 describe('时区清单：严格按格式显示', () => {
+  it('第 1 行 MUST NOT 再显示「可读地名」（IANA 标识里已经带了城市）', () => {
+    const { container } = renderList([zone('Asia/Shanghai')]);
+
+    const text = container.textContent ?? '';
+    expect(text).toContain('(UTC+08:00) Asia/Shanghai');
+    // 旧的 `- Beijing, Shanghai` 尾巴 MUST NOT 再出现
+    expect(text).not.toContain('Beijing');
+    expect(text).not.toContain('- Shanghai');
+  });
+
   it('第 2 行 = 用户格式的渲染结果，MUST NOT 额外拼接 UTC 偏移量', () => {
     const { container } = renderList([zone('America/New_York')]);
 

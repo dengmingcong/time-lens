@@ -361,6 +361,17 @@ describe('展开态：悬浮在主页上方的搜索面板', () => {
     expect(option?.getAttribute('aria-disabled')).toBe('true');
   });
 
+  it('搜索框的提示 MUST 与「不再显示城市名」一致', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const input = searchInput(container);
+    expect(input?.getAttribute('placeholder')).toBe('Search time zone or UTC offset…');
+  });
+
   it('时区行 MUST NOT 再重复城市名（id 里已经带了城市）', () => {
     const { container } = renderCombobox();
 

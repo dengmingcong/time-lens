@@ -17,7 +17,7 @@ declare global {
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const LABEL = '(UTC+08:00) Asia/Shanghai - Beijing, Shanghai';
+const LABEL = '(UTC+08:00) Asia/Shanghai';
 const TIME_TEXT = '2024-01-08 12:00:00';
 
 /** 构造一个可用的拖拽手柄 props。 */
@@ -91,6 +91,9 @@ describe('两行结构', () => {
     expect(label).toContain(TIME_TEXT);
 
     expect(container.querySelector('[aria-label="Delete this timezone"]')).not.toBeNull();
+    // 删除图标 MUST 是**减号**（不是叉）
+    expect(container.querySelector('.lucide-minus')).not.toBeNull();
+    expect(container.querySelector('.lucide-x')).toBeNull();
     expect(container.querySelector('[aria-label="Copy this time"]')).not.toBeNull();
   });
 
