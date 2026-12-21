@@ -175,7 +175,15 @@ export default function FormatList({
                           >
                             <Pencil />
                           </Button>
-                          {index === 0 ? null : (
+                          {index === 0 ? (
+                            /*
+                             * 第 1 项**不渲染删除按钮**（约束 46：至少保留 1 条），
+                             * 但 MUST 留一个**同尺寸的空位**——
+                             * 否则第 1 行的「编辑」图标会单独右移 26px，
+                             * 与其它行的编辑图标**不在同一条竖线上**。
+                             */
+                            <span aria-hidden="true" className="h-6 w-6 shrink-0" />
+                          ) : (
                             <Button
                               type="button"
                               variant="ghost"
