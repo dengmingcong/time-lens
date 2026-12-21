@@ -55,7 +55,10 @@ export default function SettingsView({
         <h2 className="text-sm font-medium">Settings</h2>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-0.5">
+      <div
+        data-reorder-viewport
+        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-0.5"
+      >
         <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3 shadow-sm">
           <h3 className="text-sm font-bold">Date &amp; time format</h3>
           <FormatList

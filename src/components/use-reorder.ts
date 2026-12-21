@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
 /**
@@ -14,6 +14,21 @@ import type { KeyboardEvent, PointerEvent } from 'react';
  *
  * pointer events 路径不进入该循环，还能顺带得到**键盘等价路径**（手柄聚焦后
  * `↑` / `↓` 移动）—— 契约约束 58。
+ *
+ * ## 「被拿起来」的交互（iPhone 式）
+ *
+ * 拖拽 MUST 做到「手一碰就把它从列表里拿起来」：
+ *
+ * 1. **被拖的行跟着手指走**（`translateY` = 指针位移）；
+ * 2. **其余行让开**，在落点处**裂开一个口子**（iOS 的空位效果）；
+ * 3. 被拖的行**浮起来**（圆角 + 内描边 + 实底色 + 层级），其余行变暗。
+ *
+ * ⚠️ 关键约束：DOM 顺序在拖拽过程中**保持不变**，只用 `transform` 做位移。
+ * 若改 DOM 顺序，位移量就要减去「新槽位」的偏移，逻辑会碎；而且
+ * 「让开的口子」必须靠位移实现，才有过渡动画。
+ *
+ * ⚠️ 位移 MUST NOT 改变元素的**尺寸**（`scale` 之类）—— 那会让行比滚动容器宽，
+ * 立刻冒出横向滚动条（契约约束 10-a / 23-c）。
  */
 
 export interface ReorderableItem {
@@ -38,14 +53,44 @@ export interface ReorderHandleProps {
 
 /** `useReorder` 的返回值。 */
 export interface UseReorderResult<T extends ReorderableItem> {
-  /** 按当前顺序排列的条目（拖拽过程中是**预览顺序**）。 */
+  /** 按当前顺序排列的条目（拖拽过程中顺序**不变**，位移靠 transform）。 */
   orderedItems: T[];
   /** 正在被拖拽的条目 ID。 */
   draggingId: string | null;
   /** 取某个条目的手柄 props。 */
   getHandleProps: (id: string) => ReorderHandleProps;
-  /** 键盘等价路径：上移 / 下移一条。 */
-  moveByKeyboard: (id: string, delta: number) => void;
+  /** 拖拽中某个条目的**视觉位移**（px）—— 0 表示不动。 */
+  getItemOffset: (id: string) => number;
+}
+
+/** 一次拖拽会话里，每个条目在视口中的原始位置。 */
+interface RowBox {
+  id: string;
+  top: number;
+  height: number;
+}
+
+/** 拖拽会话的内部状态。 */
+interface DragSession {
+  id: string;
+  pointerId: number;
+  /** 指针按下时的 Y。 */
+  startY: number;
+  /** 各条目的原始位置（视口坐标）。 */
+  rows: RowBox[];
+  /** 可视区（滚动容器）的上下边界（视口坐标）。 */
+  viewportTop: number;
+  viewportBottom: number;
+}
+
+/** 拖拽中的实时状态（会驱动重渲染）。 */
+interface DragState {
+  /** 被拖条目的位移量（px）。 */
+  dy: number;
+  /** 落点索引（相对于原始顺序）。 */
+  targetIndex: number;
+  /** 相邻条目之间的距离（行高 + 间距），让位时整体挪动这么多。 */
+  step: number;
 }
 
 function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
@@ -69,34 +114,10 @@ export function useReorder<T extends ReorderableItem>(
   onReorder: (orderedIds: string[]) => void,
 ): UseReorderResult<T> {
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [previewIds, setPreviewIds] = useState<string[] | null>(null);
-  const dragRef = useRef<{ id: string; pointerId: number } | null>(null);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const sessionRef = useRef<DragSession | null>(null);
 
   const itemIds = useMemo(() => items.map((item) => item.id), [items]);
-
-  // 未在拖拽时，跟随外部顺序
-  useEffect(() => {
-    if (!draggingId) {
-      setPreviewIds(null);
-    }
-  }, [draggingId, itemIds]);
-
-  const orderedItems = useMemo(() => {
-    if (!previewIds) {
-      return [...items];
-    }
-    const byId = new Map(items.map((item) => [item.id, item]));
-    const ordered: T[] = [];
-    for (const id of previewIds) {
-      const item = byId.get(id);
-      if (item) {
-        ordered.push(item);
-        byId.delete(id);
-      }
-    }
-    ordered.push(...byId.values());
-    return ordered;
-  }, [items, previewIds]);
 
   const commit = useCallback(
     (ordered: T[]) => {
@@ -136,63 +157,105 @@ export function useReorder<T extends ReorderableItem>(
         event.preventDefault();
         event.stopPropagation();
         event.currentTarget.setPointerCapture(event.pointerId);
-        dragRef.current = { id, pointerId: event.pointerId };
+
+        const handle = event.currentTarget;
+        const viewport = handle.closest<HTMLElement>('[data-reorder-viewport]');
+        const viewportRect = viewport?.getBoundingClientRect();
+        const rows: RowBox[] = viewport
+          ? Array.from(viewport.querySelectorAll<HTMLElement>('[data-reorder-id]')).map(
+              (element) => {
+                const rect = element.getBoundingClientRect();
+                return { id: element.dataset.reorderId ?? '', top: rect.top, height: rect.height };
+              },
+            )
+          : [];
+
+        const index = rows.findIndex((row) => row.id === id);
+        const next = rows[index + 1];
+        const step = next ? next.top - rows[index].top : (rows[index]?.height ?? 0);
+
+        sessionRef.current = {
+          id,
+          pointerId: event.pointerId,
+          startY: event.clientY,
+          rows,
+          viewportTop: viewportRect?.top ?? Number.NEGATIVE_INFINITY,
+          viewportBottom: viewportRect?.bottom ?? Number.POSITIVE_INFINITY,
+        };
         setDraggingId(id);
-        setPreviewIds(items.map((item) => item.id));
+        setDrag({ dy: 0, targetIndex: index < 0 ? 0 : index, step });
       },
       onPointerMove: (event: PointerEvent<HTMLElement>) => {
-        const drag = dragRef.current;
-        if (!drag || drag.id !== id) {
+        const session = sessionRef.current;
+        if (!session || session.id !== id) {
           return;
         }
         event.preventDefault();
 
-        const target = document.elementFromPoint(event.clientX, event.clientY);
-        const row = target?.closest('[data-reorder-id]');
-        const overId = row?.getAttribute('data-reorder-id');
-        if (!overId || overId === drag.id) {
+        const row = session.rows.find((item) => item.id === id);
+        if (!row) {
           return;
         }
 
-        setPreviewIds((current) => {
-          const ids = current ?? items.map((item) => item.id);
-          const from = ids.indexOf(drag.id);
-          const to = ids.indexOf(overId);
-          if (from < 0 || to < 0) {
-            return ids;
-          }
-          return moveItem(ids, from, to);
-        });
+        // 被拖的行 MUST 始终留在可视区内（iOS 拖到边缘也会被挡住）
+        const raw = event.clientY - session.startY;
+        const dy = Math.min(
+          session.viewportBottom - (row.top + row.height),
+          Math.max(session.viewportTop - row.top, raw),
+        );
+
+        // 落点 = 被拖行的中心落在哪个（原始）槽位
+        const center = row.top + row.height / 2 + dy;
+        let targetIndex = session.rows.findIndex(
+          (item) => center >= item.top && center < item.top + item.height,
+        );
+        if (targetIndex < 0) {
+          targetIndex =
+            center < (session.rows[0]?.top ?? 0) ? 0 : Math.max(0, session.rows.length - 1);
+        }
+
+        setDrag((current) =>
+          current && current.dy === dy && current.targetIndex === targetIndex
+            ? current
+            : { dy, targetIndex, step: current?.step ?? 0 },
+        );
       },
       onPointerUp: (event: PointerEvent<HTMLElement>) => {
-        const drag = dragRef.current;
-        if (!drag || drag.id !== id) {
+        const session = sessionRef.current;
+        if (!session || session.id !== id) {
           return;
         }
         event.preventDefault();
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
           event.currentTarget.releasePointerCapture(event.pointerId);
         }
-        dragRef.current = null;
+        sessionRef.current = null;
+
+        const from = itemIds.indexOf(id);
+        const to = drag?.targetIndex ?? from;
         setDraggingId(null);
-        setPreviewIds((current) => {
-          const ids = current ?? items.map((item) => item.id);
+        setDrag(null);
+
+        if (from >= 0 && to >= 0 && from !== to) {
           const byId = new Map(items.map((item) => [item.id, item]));
-          commit(ids.map((itemId) => byId.get(itemId)).filter((item): item is T => Boolean(item)));
-          return null;
-        });
+          commit(
+            moveItem(itemIds, from, to)
+              .map((itemId) => byId.get(itemId))
+              .filter((item): item is T => Boolean(item)),
+          );
+        }
       },
       onPointerCancel: (event: PointerEvent<HTMLElement>) => {
-        const drag = dragRef.current;
-        if (!drag || drag.id !== id) {
+        const session = sessionRef.current;
+        if (!session || session.id !== id) {
           return;
         }
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
           event.currentTarget.releasePointerCapture(event.pointerId);
         }
-        dragRef.current = null;
+        sessionRef.current = null;
         setDraggingId(null);
-        setPreviewIds(null);
+        setDrag(null);
       },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         if (event.key === 'ArrowUp') {
@@ -211,8 +274,42 @@ export function useReorder<T extends ReorderableItem>(
       'aria-label': 'Reorder time zone',
       'aria-roledescription': 'Sortable item',
     }),
-    [items, commit, moveByKeyboard],
+    [itemIds, items, commit, moveByKeyboard, drag],
   );
 
-  return { orderedItems, draggingId, getHandleProps, moveByKeyboard };
+  /**
+   * 某个条目在拖拽过程中的位移量。
+   *
+   * - 被拖的行：跟着手指走（`dy`）；
+   * - 落点与原位**之间**的行：整体挪开一个身位（`step`），裂出口子；
+   * - 其余行：不动。
+   */
+  const getItemOffset = useCallback(
+    (itemId: string): number => {
+      if (!draggingId || !drag) {
+        return 0;
+      }
+      if (itemId === draggingId) {
+        return drag.dy;
+      }
+      const from = itemIds.indexOf(draggingId);
+      const to = drag.targetIndex;
+      const index = itemIds.indexOf(itemId);
+      if (from < 0 || to < 0 || index < 0) {
+        return 0;
+      }
+      // 往下拖：中间的行整体上移一个身位
+      if (to > from && index > from && index <= to) {
+        return -drag.step;
+      }
+      // 往上拖：中间的行整体下移一个身位
+      if (to < from && index >= to && index < from) {
+        return drag.step;
+      }
+      return 0;
+    },
+    [draggingId, drag, itemIds],
+  );
+
+  return { orderedItems: [...items], draggingId, getHandleProps, getItemOffset };
 }

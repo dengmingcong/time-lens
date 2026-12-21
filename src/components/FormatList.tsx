@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, GripVertical, Pencil, Plus, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { formatByPattern, getLocalTimezoneId } from '../lib/format-parser';
 import FormatEditor from '@/components/FormatEditor';
 import { useReorder } from '@/components/use-reorder';
@@ -40,7 +41,7 @@ export default function FormatList({
   const [draft, setDraft] = useState<{ name: string; pattern: string } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const { orderedItems, draggingId, getHandleProps } = useReorder(formats, (ids) => {
+  const { orderedItems, draggingId, getHandleProps, getItemOffset } = useReorder(formats, (ids) => {
     void onReorder(ids);
   });
 
@@ -75,7 +76,19 @@ export default function FormatList({
         <div
           key={item.id}
           data-reorder-id={item.id}
-          className={draggingId === item.id ? 'opacity-60' : undefined}
+          style={
+            getItemOffset(item.id) !== 0
+              ? { transform: `translateY(${getItemOffset(item.id)}px)` }
+              : undefined
+          }
+          className={cn(
+            'relative',
+            draggingId === item.id
+              ? // 「被拿起来」：浮起来 + 左侧强调条（与时区清单一致）
+                'z-10 rounded-lg bg-accent shadow-lg ring-1 ring-inset ring-foreground/20 before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-primary before:content-[""] transition-none'
+              : 'transition-[color,background-color,border-color,transform] duration-200 ease-out',
+            draggingId !== null && draggingId !== item.id && 'opacity-55',
+          )}
         >
           {editingId === item.id ? (
             <FormatEditor

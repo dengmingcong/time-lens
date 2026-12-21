@@ -412,8 +412,13 @@ export default function Popup(): React.JSX.Element {
                * 清单区是弹窗内唯一的滚动容器。
                * `overflow-x-hidden`：拖拽排序时 MUST NOT 冒出横向滚动条
                *（契约约束 10-a）。
+               * `data-reorder-viewport`：拖拽时用来定位「可视区」，
+               * 被拖的行 MUST 始终留在可视区内（use-reorder）。
                */}
-              <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+              <div
+                data-reorder-viewport
+                className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+              >
                 <TimezoneList
                   timezones={timezones}
                   epochMs={epochMs}

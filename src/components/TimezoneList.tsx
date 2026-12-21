@@ -48,7 +48,10 @@ export default function TimezoneList({
   onConfirmDelete,
   onCopy,
 }: TimezoneListProps): React.JSX.Element {
-  const { orderedItems, draggingId, getHandleProps } = useReorder(timezones, onReorder);
+  const { orderedItems, draggingId, getHandleProps, getItemOffset } = useReorder(
+    timezones,
+    onReorder,
+  );
 
   const handleCopy = useCallback(
     (timezoneId: string) => {
@@ -78,6 +81,7 @@ export default function TimezoneList({
           deleting={deletingId === timezone.id}
           dragging={draggingId === timezone.id}
           dimmed={draggingId !== null && draggingId !== timezone.id}
+          offset={getItemOffset(timezone.id)}
           dragHandleProps={getHandleProps(timezone.id)}
           onRequestDelete={() => onRequestDelete(timezone.id)}
           onCancelDelete={onCancelDelete}

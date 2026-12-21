@@ -23,6 +23,8 @@ interface TimezoneRowProps {
   dragging: boolean;
   /** 是否处于「有行正在被拖拽」的状态（其余行变暗，让被拖的那行更突出）。 */
   dimmed: boolean;
+  /** 拖拽过程中的视觉位移（px）—— 0 表示不动。 */
+  offset: number;
   /** 拖拽手柄的 props（仅手柄可发起拖拽）。 */
   dragHandleProps: ReorderHandleProps;
   /** 进入行内删除确认态。 */
@@ -51,6 +53,7 @@ export default function TimezoneRow({
   deleting,
   dragging,
   dimmed,
+  offset,
   dragHandleProps,
   onRequestDelete,
   onCancelDelete,
@@ -73,16 +76,23 @@ export default function TimezoneRow({
   return (
     <div
       data-reorder-id={timezoneId}
+      style={offset !== 0 ? { transform: `translateY(${offset}px)` } : undefined}
       className={cn(
-        'relative flex items-start gap-1 px-2 py-2 transition-colors hover:bg-accent/40',
+        'relative flex items-start gap-1 px-2 py-2',
+        // 位移要有过渡（让位的行「滑开」），但被拖的行 MUST NOT 有过渡
+        // —— 否则它会「追着」手指跑，手感发飘。
+        dragging
+          ? 'transition-none'
+          : 'transition-[color,background-color,border-color,transform] duration-200 ease-out',
+        !dragging && !dimmed && 'hover:bg-accent/40',
         // ⚠️ MUST NOT 用 `scale` 之类的变换做「拖起来」的效果 ——
         // 变换会让行**比容器宽**，清单区随即冒出横向滚动条（契约约束 10-a）。
         // 「被拿起来」的视觉 MUST 用**不改变尺寸**的手段表达：
-        //   ① 左侧 2px 的强调条（`before` 伪元素，不占布局）
-        //   ② 行底色变实
+        //   ① 阴影 + 圆角 + 实底色（像一张浮起来的卡片）
+        //   ② 左侧强调条（`before` 伪元素，不占布局）
         //   ③ 其余行变暗
         dragging &&
-          'z-10 bg-accent before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary before:content-[""]',
+          'z-10 rounded-lg bg-accent shadow-lg ring-1 ring-inset ring-foreground/20 before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary before:content-[""]',
         !dragging && dimmed && 'opacity-55',
       )}
     >
