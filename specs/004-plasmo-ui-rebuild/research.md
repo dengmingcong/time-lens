@@ -1408,4 +1408,80 @@ let context = (browsers ?? node == null) ? 'browser' : 'node';
 两处都要接上新的 `getItemOffset(id)` —— 格式列表的行高会随编辑态变化，
 所以让位距离用**相邻两行的间距**（`next.top - current.top`）而不是行高。
 
+## D19. 放下时的抖动 —— 按业界通行做法修（FLIP + 乐观更新）
+
+用户反馈：「拖动一个时区，放下之后，这条时区上面的那一条会有很大的抖动」，
+并要求「搜索一下业界通用的做法，按照业界的做法来做」。
+
+### D19-a 抖动的根因：两次渲染
+
+拖拽实现是「DOM 顺序不变 + 位移」，但**放下**时的流程是：
+
+```
+pointerup
+  ├─ ① 清掉拖拽位移（draggingId = null、drag = null）→ 渲染 A
+  ├─ ② await reorderTimezones(...)（一次存储往返）→ 渲染 B（新顺序）
+```
+
+- **渲染 A**：位移被清零、但顺序还是旧的 → 所有行**弹回旧位置**（CSS transition 还会
+  把这个「弹回」演成 200ms 的动画，肉眼看到的就是「抖一下」）；
+- **渲染 B**：顺序终于变了 → DOM 顺序变化 → 行**瞬移**到新位置（布局变化无法用
+  transition 过渡）。
+
+于是用户看到：弹回 → 瞬移 → 再弹一下。这正是「很大的抖动」。
+
+### D19-b 业界怎么做（检索结论）
+
+| 来源 | 做法 |
+|------|------|
+| **dnd-kit**（`OptimisticSortingPlugin`） | 拖拽中**立即**改 DOM 顺序，界面不等框架重渲染 —— 乐观排序 |
+| **dnd-kit**（Sortable Transitions） | 顺序变化用 **FLIP**（First · Last · Invert · Play）做布局过渡，默认 250ms `cubic-bezier(0.25, 1, 0.5, 1)`，并尊重 `prefers-reduced-motion` |
+| **dnd-kit**（Drop Animations） | 放下的瞬间，被拖的元素用 **WAAPI**（`element.animate()`）从拖拽位置**动画到最终位置** |
+| **react-beautiful-dnd** | 「At no point is an item instantly moved anywhere」—— 任何位置变化都要有过渡；让位用 CSS transition，放下用带物理感的动画 |
+| **FLIP 原始出处**（Paul Lewis / Google） | 先量位置 → 改 DOM → 再量 → 用 `transform` 反转 → 动画回 0；放在 `useLayoutEffect` 里，浏览器绘制前完成，用户看不到跳变 |
+
+结论就两条：**乐观更新** + **FLIP**。
+
+### D19-c 落地
+
+**① 乐观更新**（`src/popup.tsx`）：`handleReorder` / `handleReorderFormats` 改成
+先同步更新界面 state、再后台持久化；持久化失败则回滚到存储里的真实顺序。
+
+```
+pointerup
+  ├─ ① 清掉拖拽位移 + 同步换新顺序 → **一次**渲染
+  └─ ② 后台写存储（失败 → 回滚，同样走 FLIP）
+```
+
+**② FLIP**（`src/components/use-reorder.ts`）：在 `useLayoutEffect` 里
+
+1. **First** —— 每次渲染后记录各行的 `getBoundingClientRect().top`；
+2. **Last** —— DOM 提交后再测一次；
+3. **Invert** —— 差值做成 `transform`（视觉上「没动」）；
+4. **Play** —— 用 **Web Animations API**（`element.animate()`）把 transform 动画回 0。
+
+选 WAAPI 而不是「内联 transform + CSS transition」的原因：
+
+- WAAPI 走合成器、不触发布局，且**优先级高于内联样式** → 弹窗每秒刷新一次时间
+  也不会打断动画；
+- 用 `fill: 'none'` → 动画结束后自动交还给内联样式，不会「赖着」影响下一次拖拽
+  （`fill: 'both'` 会让动画长期生效、把下一次拖拽的位移吃掉）。
+
+**③ 拖拽中 MUST NOT 播 FLIP** —— 那时位置由拖拽逻辑（跟手位移 + 让位）接管，
+两者会打架。所以拖拽期间只记录位置、不播放。
+
+**④ 尊重 `prefers-reduced-motion`** —— 系统开了「减少动态效果」就跳过动画。
+
+### D19-d 效果实测
+
+真实指针拖拽后采样：
+
+| 时刻 | 上方那行（Tokyo）的位置 | 说明 |
+|------|------------------------|------|
+| 拖拽中 | 177 | 被「让位」逻辑推到上面 |
+| 放下瞬间 | 57 → 127 → 158 → 175 → **177** | **FLIP 动画**，平滑滑到最终槽位 |
+
+之前是「弹回旧位 → 瞬移」，现在是**一段平滑的滑入** —— 与 dnd-kit /
+react-beautiful-dnd 的放下动画一致。
+
 ---
