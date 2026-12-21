@@ -21,6 +21,8 @@ interface TimezoneRowProps {
   deleting: boolean;
   /** 正在被拖拽。 */
   dragging: boolean;
+  /** 是否处于「有行正在被拖拽」的状态（其余行变暗，让被拖的那行更突出）。 */
+  dimmed: boolean;
   /** 拖拽手柄的 props（仅手柄可发起拖拽）。 */
   dragHandleProps: ReorderHandleProps;
   /** 进入行内删除确认态。 */
@@ -48,6 +50,7 @@ export default function TimezoneRow({
   isFirst,
   deleting,
   dragging,
+  dimmed,
   dragHandleProps,
   onRequestDelete,
   onCancelDelete,
@@ -71,10 +74,16 @@ export default function TimezoneRow({
     <div
       data-reorder-id={timezoneId}
       className={cn(
-        'flex items-start gap-1 px-2 py-2 transition-colors hover:bg-accent/40',
+        'relative flex items-start gap-1 px-2 py-2 transition-colors hover:bg-accent/40',
         // ⚠️ MUST NOT 用 `scale` 之类的变换做「拖起来」的效果 ——
         // 变换会让行**比容器宽**，清单区随即冒出横向滚动条（契约约束 10-a）。
-        dragging && 'opacity-60',
+        // 「被拿起来」的视觉 MUST 用**不改变尺寸**的手段表达：
+        //   ① 左侧 2px 的强调条（`before` 伪元素，不占布局）
+        //   ② 行底色变实
+        //   ③ 其余行变暗
+        dragging &&
+          'z-10 bg-accent before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary before:content-[""]',
+        !dragging && dimmed && 'opacity-55',
       )}
     >
       <span

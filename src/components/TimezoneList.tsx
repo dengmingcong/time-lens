@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { formatZoneLine } from '@/lib/datetime-format';
+import { formatDateTime } from '@/lib/datetime-format';
 import { formatTimezoneLabel } from '@/lib/timezone-format';
 import TimezoneRow from '@/components/TimezoneRow';
 import { useReorder } from '@/components/use-reorder';
@@ -33,9 +33,9 @@ interface TimezoneListProps {
  * 本组件只渲染**行**（外层卡片负责 `flex: 1 1 auto` + `min-height: 0` +
  * `overflow-y: auto`）；行之间用分隔线区分，不再各自带边框。
  *
- * ⚠️ 第 2 行显示的内容 MUST 与「复制」写入剪贴板的内容**逐字一致**
- * （`日期时间 + ' ' + UTC 偏移`）—— 偏移量按**当前时刻**计算，
- * 因此夏令时切换时会自动变化（契约约束 23-b）。
+ * ⚠️ 第 2 行 MUST **严格按用户选中的格式**渲染（契约约束 23-b）——
+ * 不得额外拼接 UTC 偏移量。需要偏移量时，用户可以在自己的格式串里
+ * 写 `Z`（`-0500`）或 `ZZ`（`-05:00`）。
  */
 export default function TimezoneList({
   timezones,
@@ -52,8 +52,8 @@ export default function TimezoneList({
 
   const handleCopy = useCallback(
     (timezoneId: string) => {
-      const { dateTimeText, offsetText } = formatZoneLine(epochMs, timezoneId, pattern);
-      onCopy(timezoneId, `${dateTimeText} ${offsetText}`);
+      // 复制的内容 = 列表里显示的内容（所见即所得）
+      onCopy(timezoneId, formatDateTime(epochMs, timezoneId, pattern));
     },
     [epochMs, pattern, onCopy],
   );
@@ -68,25 +68,23 @@ export default function TimezoneList({
 
   return (
     <div className="divide-y divide-border" data-testid="timezone-list">
-      {orderedItems.map((timezone, index) => {
-        const { dateTimeText, offsetText } = formatZoneLine(epochMs, timezone.id, pattern);
-        return (
-          <TimezoneRow
-            key={timezone.id}
-            timezoneId={timezone.id}
-            label={formatTimezoneLabel(epochMs, timezone.id)}
-            timeText={`${dateTimeText} ${offsetText}`}
-            isFirst={index === 0}
-            deleting={deletingId === timezone.id}
-            dragging={draggingId === timezone.id}
-            dragHandleProps={getHandleProps(timezone.id)}
-            onRequestDelete={() => onRequestDelete(timezone.id)}
-            onCancelDelete={onCancelDelete}
-            onConfirmDelete={() => onConfirmDelete(timezone.id)}
-            onCopy={() => handleCopy(timezone.id)}
-          />
-        );
-      })}
+      {orderedItems.map((timezone, index) => (
+        <TimezoneRow
+          key={timezone.id}
+          timezoneId={timezone.id}
+          label={formatTimezoneLabel(epochMs, timezone.id)}
+          timeText={formatDateTime(epochMs, timezone.id, pattern)}
+          isFirst={index === 0}
+          deleting={deletingId === timezone.id}
+          dragging={draggingId === timezone.id}
+          dimmed={draggingId !== null && draggingId !== timezone.id}
+          dragHandleProps={getHandleProps(timezone.id)}
+          onRequestDelete={() => onRequestDelete(timezone.id)}
+          onCancelDelete={onCancelDelete}
+          onConfirmDelete={() => onConfirmDelete(timezone.id)}
+          onCopy={() => handleCopy(timezone.id)}
+        />
+      ))}
     </div>
   );
 }
