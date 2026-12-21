@@ -179,9 +179,12 @@ describe('展开态：悬浮在主页上方的搜索面板', () => {
     const className = list?.getAttribute('class') ?? '';
     expect(className).toContain('overflow-y-auto');
     expect(className).toContain('flex-1');
-    // 面板高度写死（不随结果条数跳动，也不会长过主页）
-    const panel = list?.parentElement;
+
+    // 面板有**兜底高度**（量出来之前用它），并且会按「入口上方还剩多少空间」调整
+    const panel = list?.parentElement?.parentElement;
     expect(panel?.getAttribute('class')).toContain('h-[240px]');
+    // 面板内部铺满（`h-full`）
+    expect(list?.parentElement?.getAttribute('class')).toContain('h-full');
   });
 
   it('再点一次入口 MUST 收起浮层（切换）', () => {
