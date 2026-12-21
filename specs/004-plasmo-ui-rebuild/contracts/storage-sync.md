@@ -170,7 +170,7 @@ async function isSiteEnabled(origin: string): Promise<boolean> {
 | 22 | 站点是否启用 MUST **只**由拒绝清单决定，MUST NOT 再查 `chrome.permissions` | 本轮不再逐站点申请/撤销主机权限 |
 | 23 | `chrome.permissions.contains()` MUST NOT 参与判定 | 拒绝清单是唯一真相 |
 | 24 | `syncEnabledSitesWithPermissions()`（存储 ↔ 权限双向对账）MUST **删除** | 没有逐站点权限可对账 |
-| 25 | 徽标语义 MUST 反转：默认显示 `ON`，仅当该 origin 在拒绝清单里时清空 | 与「默认启用」一致 |
+| 25 | 工具栏图标 MUST **不再带徽标** —— 站点状态只由弹窗里的开关表达；扩展升级时 MUST 清一次旧徽标（`chrome.action.setBadgeText` 是**持久化**的，不清会一直留在旧用户的图标上） | 图标上的绿色 `ON` 是 v0.4.0 之前的「本页已启用」标记；现在同一信息就在弹窗第一行，徽标是重复的，而且它在被关闭的站点上会消失 —— 用户反而要多看一处才知道状态 |
 | 26 | 关闭站点 MUST NOT 撤销任何主机权限（MUST NOT 调 `permissions.remove`） | 全站权限是声明式的，不存在单站点授权 |
 | 27 | `chrome.permissions.request` MUST 从 UI 中移除 | 不再有需要用户手势的权限请求 |
 
