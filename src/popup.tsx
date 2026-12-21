@@ -392,7 +392,13 @@ export default function Popup(): React.JSX.Element {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 bg-muted p-3 text-foreground">
+      {/*
+       * 弹窗**画布** —— 整块带圆角（契约约束 12-h）。
+       *
+       * `rounded-2xl` + `overflow-hidden`：画布的四角被裁成圆角，
+       * 卡片不会溢出到圆角外面。
+       */}
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-2xl bg-muted p-3 text-foreground">
         {view === 'settings' ? (
           <SettingsView
             formats={formats}
