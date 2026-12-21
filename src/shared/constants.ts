@@ -39,8 +39,13 @@ export const LEGACY_STORAGE_KEY_ENABLED_SITES = 'enabledSites';
  * 限额与默认值
  * ------------------------------------------------------------------ */
 
-/** 时区配置条数上限（FR-004）。 */
-export const MAX_TIMEZONES = 3;
+/**
+ * 时区配置条数上限（FR-004）。
+ *
+ * v0.4.0 沿用 v0.3.0 的 **3** 条；本轮（用户反馈）放宽到 **5** 条 ——
+ * 章程「附加约束 · 时区配置」的「最多 3 个」同步修订为「最多 5 个」。
+ */
+export const MAX_TIMEZONES = 5;
 /** 搜索历史条数上限（FR-006）。 */
 export const MAX_SEARCH_HISTORY = 10;
 /** Recent 分组的条数上限（FR-042）。 */

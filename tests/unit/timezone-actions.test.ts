@@ -7,7 +7,7 @@ import type { TimezoneConfig } from '../../src/shared/types';
  * 弹窗时区写入链路的单测。
  *
  * 覆盖 spec.md US2 场景 1/3/4 与 data-model.md §2.1 的验证规则：
- * 上限 3 项、同 id 幂等、删除后 order 压紧、非法 id 被拒绝。
+ * 上限 5 项、同 id 幂等、删除后 order 压紧、非法 id 被拒绝。
  */
 
 type ChangeListener = (
@@ -100,20 +100,38 @@ describe('addTimezone', () => {
     expect(result.timezones.map((timezone) => timezone.order)).toEqual([0, 1, 2]);
   });
 
-  it('第 4 个时区被拒绝，并给出中文提示', async () => {
+  it('第 6 个时区被拒绝，并给出英文提示（上限 5 条）', async () => {
     setupChrome({
       [STORAGE_KEY_TIMEZONES]: [
         { id: 'Asia/Shanghai', displayName: 'China Standard Time', order: 0 },
         { id: 'America/New_York', displayName: 'Eastern Standard Time', order: 1 },
         { id: 'Europe/London', displayName: 'Greenwich Mean Time', order: 2 },
+        { id: 'Europe/Paris', displayName: 'Central European Time', order: 3 },
+        { id: 'Asia/Tokyo', displayName: 'Japan Standard Time', order: 4 },
+      ],
+    });
+
+    const result = await addTimezone('Australia/Sydney');
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe('You can keep up to 5 time zones. Remove one first.');
+    expect(result.timezones).toHaveLength(5);
+  });
+
+  it('第 5 个时区仍可添加（上限是 5，不是 3）', async () => {
+    setupChrome({
+      [STORAGE_KEY_TIMEZONES]: [
+        { id: 'Asia/Shanghai', displayName: 'China Standard Time', order: 0 },
+        { id: 'America/New_York', displayName: 'Eastern Standard Time', order: 1 },
+        { id: 'Europe/London', displayName: 'Greenwich Mean Time', order: 2 },
+        { id: 'Europe/Paris', displayName: 'Central European Time', order: 3 },
       ],
     });
 
     const result = await addTimezone('Asia/Tokyo');
 
-    expect(result.ok).toBe(false);
-    expect(result.error).toBe('You can keep up to 3 time zones. Remove one first.');
-    expect(result.timezones).toHaveLength(3);
+    expect(result.ok).toBe(true);
+    expect(result.timezones).toHaveLength(5);
   });
 
   it('同 id 重复添加是幂等的：不新增、不改顺序', async () => {
