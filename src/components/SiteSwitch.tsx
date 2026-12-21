@@ -49,16 +49,19 @@ export default function SiteSwitch({
 
       {/*
        * 说明文字 —— 点击等同于切换开关。
-       * 用 `aria-pressed` 表达「当前是否生效」，并与开关保持同一个状态源。
+       *
+       * 文案 MUST 说清这个开关到底控制什么：**在页面上选中文字时，
+       * 是否在选中文字上方弹出转换日期的浮窗**。
+       * 用 `aria-pressed` 表达「当前是否生效」，与开关保持同一个状态源。
        */}
       <button
         type="button"
         aria-pressed={enabled}
-        title="Convert dates on this page"
+        title="Show a popup with the converted date and time above the text you select on this page"
         className="shrink-0 rounded text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         onClick={() => onToggle(!enabled)}
       >
-        Convert dates
+        Convert selected text
       </button>
 
       <Tooltip>
