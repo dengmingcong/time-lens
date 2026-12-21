@@ -29,7 +29,7 @@
 
 | 键 | 类型 | 默认 | 上限 / 值域 |
 |----|------|------|-----------|
-| `settings.timezones` | `TimezoneConfig[]` | `[]` | **1–3** 条 |
+| `settings.timezones` | `TimezoneConfig[]` | `[]` | **1–5** 条 |
 | `settings.dateTimeFormats` | `DateTimeFormatItem[]` | 1 条内置项（`YYYY-MM-DD HH:mm:ss`） | 至少 1 条，不设上限 |
 | `settings.autoDismissMs` | `number` | `5000` | `[3000, 30000]`，500ms 对齐 |
 | `settings.searchHistory` | `SearchHistoryEntry[]` | `[]` | 10 条 |

@@ -29,9 +29,11 @@ datetime mode.
 
 ### Your time-zone list
 
-- Up to **3 time zones**, searched by a wide range of keywords: IANA id, city, country,
+- Up to **5 time zones**, searched by a wide range of keywords: IANA id, city, country,
   CLDR short name, time-zone abbreviation (`CST`) and UTC offset (`+8`, `GMT+8`,
   `UTC+08:00`).
+- When the list is full, a line above the search box says so — you always know why the
+  box is greyed out.
 - Results are grouped by continent, and the three most recently used time zones appear
   under a **Recent** group. Searching switches to a flat, duplicate-free list.
 - **Drag to reorder** with the grip handle (or with `↑` / `↓` when the handle has focus).
@@ -48,6 +50,10 @@ datetime mode.
 
 Supported tokens: `YYYY` `YY` `MM` `M` `DD` `D` `HH` `H` `hh` `h` `mm` `m` `ss` `s` `SSS`
 `A` `a` `Z` `ZZ`.
+
+Not sure how to write one? The question-mark button inside the format-string field opens a
+cheat sheet: a table of every token (what it does, what it renders) plus ready-made formats
+— click one and it drops straight into the field.
 
 ### On-page overlay
 

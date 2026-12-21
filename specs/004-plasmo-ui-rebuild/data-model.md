@@ -64,7 +64,7 @@
 
 | 规则 | 实现位置 | 变更 |
 |------|---------|------|
-| **保留 1–3 条** | `MAX_TIMEZONES` + `addTimezone` | 上限 3 已确认（澄清裁决）；「至少 1 条」由删除按钮在首行隐藏保证 |
+| **保留 1–5 条** | `MAX_TIMEZONES` + `addTimezone` | 上限由 3 放宽到 **5**（2026-12-21 用户反馈；章程 v1.5.0）；「至少 1 条」由删除按钮在首行隐藏保证 |
 | **首次使用写入「本地时区」为默认时区** | `ensureDefaultTimezone` | 🆕 用户第一次打开弹窗即看到**一个**时区（浏览器本地时区）；列表已有条目时**不写存储**（幂等） |
 | 同 ID 幂等（不新增、不改顺序） | `addTimezone` | 不变 |
 | 删除后 `order` 重新压紧为 `0..n-1` | `removeTimezone` | 不变 |
@@ -274,7 +274,7 @@ epochMs ──► formatZoneLine(epochMs, tzId, pattern)
 |---|------|------|
 | 1 | 时间戳识别：10 位 / 13 位 / 10 位+小数，仅单一连续数字序列，静默失败 | `lib/timestamp.ts`（**不改**） |
 | 2 | 时间戳范围：`0 ≤ epochMs ≤ 4102444800000`（2100-01-01，含端点） | `lib/timestamp.ts`（**不改**） |
-| 3 | 时区清单 1–3 条，`order` 压紧，非法 ID 丢弃，重复保留首条 | `shared/storage.ts` |
+| 3 | 时区清单 1–5 条，`order` 压紧，非法 ID 丢弃，重复保留首条 | `shared/storage.ts` |
 | 4 | 格式列表至少 1 条，`name` / `pattern` 非空且可解析，`order` 压紧 | `shared/storage.ts` |
 | 5 | 时长 ∈ `[3000, 30000]`，按 500ms 对齐 | `shared/storage.ts` |
 | 6 | Recent ≤ 3 条，按 `addedAt` 降序 | `shared/storage.ts` |

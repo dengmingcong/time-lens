@@ -74,7 +74,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
 ### 2B 存储层（区域感知 + 新键）
 
 - [X] T022 扩展 `src/shared/types.ts`：新增 `DateTimeFormatItem`（`id` / `name` / `pattern` / `order`）、`RecentTimezoneEntry`（`timezoneId` / `addedAt`）、`DisabledSite`（`origin` / `disabledAt`）；**保留** `TimezoneConfig` / `SearchHistoryEntry` / `ParsedTimestamp` / `TimestampUnit` / `FormattedZoneTime` 结构不变；**删除** `DateTimeFormatId` 与 `DateTimeFormatPreset`（预设已废）；类型定义 MUST NOT 依赖任何运行时模块
-- [X] T023 扩展 `src/shared/constants.ts`：新增 `STORAGE_KEY_DATE_TIME_FORMATS = 'settings.dateTimeFormats'`、`STORAGE_KEY_RECENT_TIMEZONES = 'settings.recentTimezones'`、`STORAGE_KEY_SITE_FORMAT = 'settings.siteFormat'`、`STORAGE_KEY_DISABLED_MIRROR = 'disabledSites.mirror'`、`SYNC_KEY_PREFIX = 'disabledSite:'`；`MAX_AUTO_DISMISS_MS` 从 `10000` 改为 `30000`（FR-028，上限 30 秒）；`MAX_TIMEZONES` **保持 3**（澄清裁决）；新增 `DEFAULT_DATE_TIME_FORMAT_ITEM`（`pattern: 'YYYY-MM-DD HH:mm:ss'`）
+- [X] T023 扩展 `src/shared/constants.ts`：新增 `STORAGE_KEY_DATE_TIME_FORMATS = 'settings.dateTimeFormats'`、`STORAGE_KEY_RECENT_TIMEZONES = 'settings.recentTimezones'`、`STORAGE_KEY_SITE_FORMAT = 'settings.siteFormat'`、`STORAGE_KEY_DISABLED_MIRROR = 'disabledSites.mirror'`、`SYNC_KEY_PREFIX = 'disabledSite:'`；`MAX_AUTO_DISMISS_MS` 从 `10000` 改为 `30000`（FR-028，上限 30 秒）；`MAX_TIMEZONES` 先**保持 3**（澄清裁决）、后按 2026-12-21 用户反馈**放宽到 5**（章程 v1.5.0）；新增 `DEFAULT_DATE_TIME_FORMAT_ITEM`（`pattern: 'YYYY-MM-DD HH:mm:ss'`）
 - [X] T024 扩展 `src/shared/storage.ts` 为**区域感知**（现 `readRaw` 硬编码 `chrome.storage.local.get`）：新增 `readArea(area, key)` / `writeArea(area, key, value)` / `removeArea(area, key)`；`onStorageChanged` MUST 同时监听 `local` 与 `sync` 两个 area（契约 `contracts/storage-sync.md` 约束 13）；读取 MUST **永不抛异常**、写入失败 MUST **抛错**（由 UI 层转英文内联提示）
 - [X] T025 扩展 `src/shared/storage.ts` 的迁移逻辑：首次读取时把旧的 `settings.dateTimeFormat` 迁移为 `settings.dateTimeFormats` 的唯一一项（`name` 用英文标签）并删除旧键；旧的 `enabledSites` MUST **不做值迁移**并被删除（语义已反转为拒绝清单，初始为空）；迁移 MUST **幂等**，失败 MUST NOT 阻塞启动（data-model.md §1.3）
 - [X] T026 扩展 `src/shared/messages.ts`：新增 `GET_SITE_ENABLED_STATE` / `MARK_SITE_DISABLED` / `UNMARK_SITE_DISABLED` 三个消息类型与对应 payload；**保留**既有 `TL_MESSAGES` 的全部类型与 `isTlMessage` 守卫不变
@@ -164,8 +164,8 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T054 [US3] 创建 `src/components/TimezoneCombobox.tsx`：⚠️ v0.4.0 末轮：搜索面板改为**浮在入口上方**的一层（自绘的绝对定位容器，非 Radix Popover；宽度 = 触发器宽度，高度按「头部下边缘 → 入口上边缘」算，完全落在主页内且不遮住头部）；底部组合框（触发按钮左侧带 `+` 图标）；下拉 MUST 用 **Popover + Command**（MUST NOT 用 Radix `Select` —— 它强制 `RemoveScroll` 会改 `body` 并放大文档 `scrollWidth`，契约约束 28；MUST NOT 用原生 `<select>`，契约约束 29）；**向上弹出**（`side="top"`）+ `avoidCollisions` + `collisionPadding={8}`，高度 MUST 用 `max-height: var(--radix-popover-content-available-height)` + `overflow-y: auto`（契约约束 30）；下拉分组 MUST 为首组 `Recent`（最近 3 条）+ 其后按洲分组（FR-042）；输入搜索词时 MUST **隐藏 Recent 分组**并返回**扁平**结果，同一时区 MUST NOT 出现两次（FR-043）；已满 3 条时组合框 MUST **保留在原位但禁用**并给出上限提示，MUST NOT 移除入口（FR-046）　——　⚠️ v0.4.1 起**实现偏离**：浮层改为**卡片内嵌的搜索面板**（不再用 Popover），原因与取舍见 research.md D15-b（搜索框必须可见 + 浮层在 400×600 视口被裁切 35px）
 - [X] T055 [US3] 创建 `src/components/use-reorder.ts`：基于 **pointer events**（`pointerdown` / `setPointerCapture` / `pointermove` / `pointerup`）的拖拽排序 hook —— MUST NOT 使用 HTML5 `dragstart`（弹窗内会进入浏览器进程的系统级拖拽循环，pointer 离开弹窗即触发销毁，契约约束 26 / research.md D7）；MUST 提供键盘等价路径（手柄聚焦后 `↑`/`↓` 移动，契约约束 53）；手柄 MUST 设 `touch-none`，列表 MUST 设 `select-none`
 - [X] T056 [US3] 扩展 `src/components/TimezoneRow.tsx` 接入 T055：仅左侧 `GripVertical` 手柄可发起拖拽；拖拽中的行降低透明度并轻微放大；松手后 MUST 把新顺序写回 `settings.timezones`（`order` 压紧为 `0..n-1`）
-- [X] T057 [US3] 扩展 `src/components/TimezoneList.tsx` 接入 T054 的组合框（清单底部）；清单 MUST 保持 1~3 条（`MAX_TIMEZONES = 3`），删除到只剩 1 条时 MUST NOT 再提供删除按钮
-- [X] T058 [US3] 更新 `src/popup.tsx`：底部接入 T054 + T057；MUST NOT 出现横向滚动；头部 / 输入区 / 底部 MUST `flex-shrink: 0`，清单区 MUST `flex: 1 1 auto; min-height: 0; overflow-y: auto`　——　⚠️ v0.4.0 末轮：**格式下拉移进时区卡片**（头部工具条），搜索面板改为**浮在入口上方**（组合框根节点 `relative` 作定位基准），添加入口回到清单**下方**；时区名去掉「可读地名」、输入框字改 12px、删除图标改垃圾桶、行内操作收成行尾一列、格式列表编辑图标对齐、删除确认统一到同一行、编辑入口改为点名称；取舍见 research.md D25 / D26 / D27 / D28 / D29 / D30 / D31 / D32 / D33 / D34
+- [X] T057 [US3] 扩展 `src/components/TimezoneList.tsx` 接入 T054 的组合框（清单底部）；清单 MUST 保持 1~5 条（`MAX_TIMEZONES = 5`），删除到只剩 1 条时 MUST NOT 再提供删除按钮
+- [X] T058 [US3] 更新 `src/popup.tsx`：底部接入 T054 + T057；MUST NOT 出现横向滚动；头部 / 输入区 / 底部 MUST `flex-shrink: 0`，清单区 MUST `flex: 1 1 auto; min-height: 0; overflow-y: auto`　——　⚠️ v0.4.0 末轮：**格式下拉移进时区卡片**（头部工具条），搜索面板改为**浮在入口上方**（组合框根节点 `relative` 作定位基准），添加入口回到清单**下方**；时区名去掉「可读地名」、输入框字改 12px、删除图标改垃圾桶、行内操作收成行尾一列、格式列表编辑图标对齐、删除确认统一到同一行、编辑入口改为点名称；取舍见 research.md D25 / D26 / D27 / D28 / D29 / D30 / D31 / D32 / D33 / D34；2026-12-21 用户反馈轮：**上限 3 → 5**、上限提示改为**常驻可见**、新增**格式记号帮助浮窗**、画布补限高（修文档级滚动）；取舍见 research.md D35 / D36 / D37 / D38
 
 **Checkpoint**: 用户故事 3 可独立验收 —— 时区清单可搜索、可添加、可拖动排序、可行内删除、可复制
 
@@ -357,4 +357,5 @@ With multiple developers:
 - 每个任务或逻辑分组完成后提交
 - 任何 checkpoint 都可停下验收
 - 避免：模糊任务、同文件并发冲突、破坏故事独立性的跨故事依赖
-- **章程 v1.4.0「附加约束」是本清单的硬约束** —— 实现期 MUST NOT 引入与章程冲突的行为
+- **章程 v1.5.0「附加约束」是本清单的硬约束** —— 实现期 MUST NOT 引入与章程冲突的行为
+  （v1.5.0 的唯一变化：时区上限 3 → 5，见 research.md D35）
