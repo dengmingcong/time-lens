@@ -118,12 +118,9 @@ export default function TimezoneCombobox({
   /**
    * 浏览态：Recent + 按洲分组。
    *
-   * ⚠️ **已添加的时区 MUST 留在它本来的洲分组里**（MUST NOT 单独开一个「Added」组）——
-   * 它们在清单里已经有了，选择面板里只需要标出「已添加」，不该被搬到别处。
-   *
-   * 每个洲只展示前 `MAX_ITEMS_PER_CONTINENT` 条 → **已添加的时区 MUST 排在该洲
-   * 分组的最前面**，否则像 `Asia/Tokyo` 这种排在第 20 位的时区会被上限截掉、
-   * 用户根本看不到自己已经加过它。
+   * ⚠️ **已添加的时区 MUST 留在它本来的洲分组里**（MUST NOT 单独开一个「Added」组，
+   * 也 MUST NOT 把它提到洲分组的最前面）—— 它们在清单里已经有了，
+   * 选择面板里只需要标出「已添加」，不该被搬走、也不该打乱浏览顺序。
    *
    * `Recent` 组 MUST NOT 与洲分组重复 → 只收**不在清单里**的最近使用项。
    */
@@ -140,17 +137,11 @@ export default function TimezoneCombobox({
         byContinent.set(item.continent, [item]);
       }
     }
-    // 已添加的排前面（保证在数量上限内也可见）
-    for (const [continent, items] of byContinent) {
-      const added = items.filter((item) => listedIds.has(item.id));
-      const rest = items.filter((item) => !listedIds.has(item.id));
-      byContinent.set(continent, [...added, ...rest]);
-    }
     return [...byContinent.entries()].map(([continent, items]) => ({
       continent,
       items: items.slice(0, MAX_ITEMS_PER_CONTINENT),
     }));
-  }, [query, listedIds]);
+  }, [query]);
 
   const recentItems = useMemo(() => {
     if (query.trim()) {
