@@ -2241,4 +2241,43 @@ setPanelMaxHeight(clamp(space, 96, 260));
 打开 → 搜索 → 选中 → 收起 → 再打开 → 点入口（切换）→ 收起 → 点外面 → 收起，
 全链路通过。
 
+### D28 浮层盖满主页的高度
+
+用户：「挺好的，弹窗高度可以再高一些，覆盖整个主页的高度吗」。
+
+上一版（D27）的浮层是**固定 240px**、锚在入口上方 —— 主页的上半截（头部、
+站点开关、转换卡片）露在外面，浮层像「挂在清单上面的一块板」。
+
+这一版让浮层**盖满主页里入口上方的全部空间**：
+
+```jsx
+useLayoutEffect(() => {
+  if (!open) return;
+  const root = rootRef.current;
+  const canvas = root?.closest('[data-popup-canvas]');
+  if (!root || !canvas) return;
+  const rootRect = root.getBoundingClientRect();
+  const canvasRect = canvas.getBoundingClientRect();
+  setPanelBox({
+    height: Math.floor(rootRect.top - canvasRect.top - PANEL_GAP),
+    inset: Math.floor(canvasRect.left - rootRect.left),   // 负数 → 与画布同宽
+  });
+}, [open]);
+```
+
+两个几何量：
+
+- **高度** = 入口上边缘 → 画布上边缘（减去 8px 间隙）——
+  浮层正好从画布顶端长到入口脚下，主页被**整个盖住**；
+- **inset**（负数）= 入口左边缘 → 画布左边缘 ——
+  浮层因此与**画布同宽**，主页的头部不会在两侧露出两条边
+  （先前按入口对齐时，「Time Lens」和齿轮图标会从浮层两侧探出来，看着像没对齐）。
+
+为什么 MUST 量而不能写死：弹窗的高度是**内容驱动**的 —— 清单越长弹窗越高，
+写死 240px 在清单长时留白、在清单短时又盖不满。
+
+实测（真实弹窗，1 个时区）：浮层 top 0 / bottom 305，画布 0~366 →
+**完全落在主页内**，且盖住了入口上方的全部空间；展开前后弹窗高度不变
+（366 → 366）。
+
 ---
