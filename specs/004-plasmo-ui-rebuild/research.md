@@ -2280,4 +2280,89 @@ useLayoutEffect(() => {
 **完全落在主页内**，且盖住了入口上方的全部空间；展开前后弹窗高度不变
 （366 → 366）。
 
+### D29 下拉的宽度：回到业界默认的「与触发器同宽」
+
+用户：「时区选择下拉的弹窗，你搜索一下业界的最佳实践。现在看起来它的宽度有点太宽了」。
+
+#### 现状（真实弹窗实测）
+
+| 元素 | 宽度 | 位置 |
+|---|---|---|
+| 弹窗 / 画布 | 400px | 0 → 400 |
+| 时区卡片 | 376px | 12 → 388 |
+| 入口（触发器） | **358px** | 21 → 379 |
+| 上一版的浮层 | **400px** | 0 → 400（顶满弹窗） |
+
+上一版（D28）让浮层与**画布同宽**、顶到 y=0 —— 于是它把整个主页（头部、站点
+开关、转换卡片、清单）都盖住了，看上去就像「主页整个变成了搜索页」，
+而不是一个挂在按钮下面的下拉。这就是「太宽」的来源。
+
+#### 业界怎么做
+
+| 来源 | 默认行为 |
+|---|---|
+| Radix UI / shadcn/ui | Popover 把触发器宽度暴露成 `--radix-popover-trigger-width`；官方 Combobox 示例写 `w-[var(--radix-popover-trigger-width)]` —— **面板 = 触发器宽度**。不想跟随才用默认的 `w-72`（288px） |
+| Ant Design `Select` / `AutoComplete` | `dropdownMatchSelectWidth` 默认 **true** —— 下拉最小宽度 = 输入框宽度，要更宽得**显式**改 |
+| Material UI `Autocomplete` | `popperWidth` 默认 `'same'` —— popper 与 input 同宽 |
+| Apple / Windows 平台规范 | 弹出层不该比锚点更宽；即使更宽也要跟锚点左边缘对齐 |
+| NN/g《It's Time We Addressed Time-Zone Selectors》 | 下拉里放**独立搜索框**、按**洲分组**、每行带 **UTC 偏移** —— 这几条我们早已做到；该文没有为「更宽」提供任何理由 |
+
+三条主流 UI 库的默认都是「**下拉宽度 = 触发器宽度**」，没有一条是「比触发器更宽」。
+
+#### 一个绕不开的几何约束
+
+浮层变窄后，**顶端就不能再留在 y=0** —— 否则它会把头部切掉一半：
+品牌「Time Lens」被盖掉右半边、齿轮按钮被盖掉右半边（看着像坏了）。
+
+所以「变窄」必须连带决定「顶部放哪」。用户选的是**收到头部下方**：
+
+```
+┌ Time Lens                  ⚙ ┐  ← 头部完整可见（品牌 + 开关 + 齿轮）
+├──────────────────────────────┤
+│ ⓘ example.com          [开] │
+├──────────────────────────────┤
+│  ┌────────────────────────┐  │
+│  │ 🔍 Search city, region…│  │ ← 浮层：358px（= 触发器宽）
+│  │ Africa/Abidjan UTC+00:00│  │   106 → 305（止于头部下方）
+│  └────────────────────────┘  │
+│ ⊕ Search a time zone to add… │ ← 入口始终在位
+└──────────────────────────────┘
+```
+
+#### 高度改成「量出来」
+
+上下两个边界都要量：
+
+- 上边界 = **头部下边缘** + 8px（`popup.tsx` 的 `<header>` 加了 `data-popup-header`
+  作标记，浮层靠它定位）；
+- 下边界 = 入口上边缘 - 8px（`mb-2` 已经留了这 8px）。
+
+```tsx
+const rootRect = root.getBoundingClientRect();
+const header = canvas.querySelector<HTMLElement>('[data-popup-header]');
+const top = header ? header.getBoundingClientRect().bottom : canvas.getBoundingClientRect().top;
+const available = rootRect.top - top - PANEL_GAP * 2;
+setPanelHeight(available > 0 ? Math.floor(available) : MIN_PANEL_HEIGHT);
+```
+
+宽度**不用量**：`inset-x-0` 直接让浮层与触发器等宽。
+
+#### 顺带去掉重复的城市名
+
+行里原本是「IANA 标识 + UTC 偏移 + 城市名」，可 `Africa/Abidjan` 旁边又写
+`Abidjan` —— 纯重复，却吃掉 ~80px。去掉后实测**最长的标识也不截断**
+（`America/Argentina/Buenos_Aires`，30 字符，`scrollWidth === clientWidth`）。
+
+#### 实测（真实弹窗）
+
+| | 值 |
+|---|---|
+| 浮层 | left 21 / right 379（**358px = 触发器宽**）、top 106 / bottom 305 |
+| 头部 | 12 → 98（**完全可见**，未被盖住） |
+| 展开前后弹窗高度 | 366 → 366（不变） |
+| 最长 IANA 标识 | 未截断 |
+
+交互全链路仍通过：打开 → 搜索 → 选中（加进清单并收起）→ 再打开 → 点入口切换收起
+→ 点外面收起。深浅色都看过。
+
 ---
