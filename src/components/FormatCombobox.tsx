@@ -100,8 +100,13 @@ export default function FormatCombobox({
           <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
         </Button>
       </PopoverTrigger>
+      {/*
+       * 下拉**向下**展开 —— 格式选择框现在位于时区清单**之上**，
+       * 下拉挂在它下面才符合「选择器 → 选项」的阅读顺序；
+       * 向上展开会盖住上面的转换输入区。
+       */}
       <PopoverContent
-        side="top"
+        side="bottom"
         align="start"
         avoidCollisions
         collisionPadding={8}
