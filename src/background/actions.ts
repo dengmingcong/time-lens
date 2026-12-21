@@ -8,7 +8,8 @@
  * - 站点**默认启用** —— 「被关闭」才进拒绝清单。
  * - `getSiteState` 只查拒绝清单，MUST NOT 再查 `chrome.permissions`。
  * - `enableSite` / `disableSite` 的语义反转为「取消关闭 / 标记关闭」。
- * - 徽标默认显示 `ON`，仅当该 origin 在拒绝清单里时清空。
+ * - **工具栏图标 MUST NOT 再带徽标** —— 站点状态由弹窗里的开关表达；
+ *   升级时清一次旧徽标（`chrome.action.setBadgeText` 是持久化的）。
  * - MUST NOT 再调用 `chrome.permissions.remove` —— 全站权限是**声明式**的，
  *   不存在单站点授权。
  *
@@ -17,7 +18,6 @@
  */
 
 import { TL_MESSAGES } from '../shared/messages';
-import { extractOrigin } from '../shared/origin';
 import { isSiteEnabled, markSiteDisabled, unmarkSiteDisabled } from '../shared/site-storage';
 
 /** 站点启用状态。 */
@@ -34,10 +34,6 @@ export interface ActionResult {
   enabled?: boolean;
   error?: string;
 }
-
-/** 徽标文案与颜色。 */
-const BADGE_TEXT = 'ON';
-const BADGE_COLOR = '#16a34a';
 
 /* ------------------------------------------------------------------ *
  * 工具
@@ -67,13 +63,15 @@ export function buildMatchPattern(origin: string): string {
  * 徽标
  * ------------------------------------------------------------------ */
 
-/** 设置「已启用」徽标（绿色 `ON`）。 */
-export async function setBadgeEnabled(): Promise<void> {
-  await chrome.action.setBadgeText({ text: BADGE_TEXT });
-  await chrome.action.setBadgeBackgroundColor({ color: BADGE_COLOR });
-}
-
-/** 清空徽标（已关闭态）。 */
+/**
+ * 清掉工具栏图标上的徽标。
+ *
+ * v0.4.0 之前图标上有一个绿色 `ON` 徽标（表示「本页已启用」）。现在站点状态
+ * 由**弹窗里的开关**表达，图标 MUST NOT 再带徽标。
+ *
+ * ⚠️ 但 `chrome.action.setBadgeText` 是**持久化**的 —— 升级前装过的用户，
+ * 图标上的 `ON` 会一直留在那里。所以扩展更新时 MUST 清一次。
+ */
 export async function clearBadge(): Promise<void> {
   await chrome.action.setBadgeText({ text: '' });
 }
@@ -100,30 +98,6 @@ async function findTabsForOrigin(origin: string): Promise<number[]> {
   } catch (error) {
     console.warn(`[TimeLens] Failed to query tabs of ${origin}`, error);
     return [];
-  }
-}
-
-/**
- * 按当前活动标签页重算徽标。
- *
- * 默认显示 `ON`；仅当活动标签页的 origin 在拒绝清单里时清空。
- */
-export async function refreshBadgeForActiveTab(): Promise<void> {
-  try {
-    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-    const origin = extractOrigin(tabs[0]?.url);
-    if (!origin) {
-      // 非 http/https 页面（`chrome://` 等）不在拒绝清单里 → 默认启用
-      await setBadgeEnabled();
-      return;
-    }
-    if (await isSiteEnabled(origin)) {
-      await setBadgeEnabled();
-    } else {
-      await clearBadge();
-    }
-  } catch (error) {
-    console.warn('[TimeLens] Failed to refresh the badge', error);
   }
 }
 
@@ -155,7 +129,6 @@ export async function enableSite(origin: string, tabId: number): Promise<ActionR
     tabIds.add(tabId);
   }
   await notifySiteEnabled([...tabIds]);
-  await refreshBadgeForActiveTab();
 
   return { ok: true, enabled: true };
 }
@@ -175,7 +148,6 @@ export async function disableSite(origin: string): Promise<ActionResult> {
 
   const tabIds = await findTabsForOrigin(origin);
   await notifySiteDisabled(tabIds);
-  await refreshBadgeForActiveTab();
 
   return { ok: true, enabled: false };
 }

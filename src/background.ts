@@ -13,12 +13,7 @@
  */
 
 import { isTlMessage, TL_MESSAGES } from './shared/messages';
-import {
-  disableSite,
-  enableSite,
-  getSiteState,
-  refreshBadgeForActiveTab,
-} from './background/actions';
+import { clearBadge, disableSite, enableSite, getSiteState } from './background/actions';
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   // 未知消息一律忽略（不抛错、不打印堆栈）
@@ -75,22 +70,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 });
 
-/** 切换标签页时按当前标签页重算徽标。 */
-chrome.tabs.onActivated.addListener(() => {
-  void refreshBadgeForActiveTab();
-});
-
-/** 标签页导航或加载完成时重算徽标。 */
-chrome.tabs.onUpdated.addListener((_tabId, changeInfo) => {
-  if (changeInfo.url || changeInfo.status === 'complete') {
-    void refreshBadgeForActiveTab();
-  }
-});
-
-/** 扩展安装 / 更新后重算徽标。 */
+/**
+ * 扩展安装 / 更新后清一次徽标。
+ *
+ * 工具栏图标上曾经有一个绿色 `ON` 徽标（表示「本页已启用」）。现在站点状态
+ * 由**弹窗里的开关**表达，图标 MUST NOT 再带徽标 ——
+ * 而 `chrome.action.setBadgeText` 是**持久化**的，不清就会一直留在旧用户的图标上。
+ */
 chrome.runtime.onInstalled.addListener(() => {
-  void refreshBadgeForActiveTab();
+  void clearBadge();
 });
-
-/** service worker 冷启动时也把徽标对齐到当前标签页。 */
-void refreshBadgeForActiveTab();
