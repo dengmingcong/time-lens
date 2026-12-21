@@ -1,4 +1,5 @@
 import './style.css';
+import './popup.css';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Clock, Cog } from 'lucide-react';
