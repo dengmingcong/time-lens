@@ -13,7 +13,7 @@
  */
 
 import { formatZoneLine } from '../lib/datetime-format';
-import { formatUtcOffsetLabel, getTimezonePlaceName } from '../lib/timezone-format';
+import { formatUtcOffsetLabel } from '../lib/timezone-format';
 import { STORAGE_KEY_TIMEZONES } from '../shared/constants';
 import type { ZoneRow } from './popup-render';
 
@@ -40,7 +40,6 @@ export function buildZoneRows(
     timezoneId,
     ...formatZoneLine(epochMs, timezoneId, pattern),
     utcOffsetLabel: formatUtcOffsetLabel(epochMs, timezoneId),
-    placeText: getTimezonePlaceName(timezoneId),
     isPrimary: index === 0,
   }));
 }

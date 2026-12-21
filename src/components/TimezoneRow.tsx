@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, GripVertical, X } from 'lucide-react';
+import { Check, Copy, GripVertical, Minus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -11,7 +11,7 @@ const COPY_FEEDBACK_MS = 2000;
 interface TimezoneRowProps {
   /** IANA 时区 ID（React key 与拖拽定位）。 */
   timezoneId: string;
-  /** 完整格式标签：`(UTC+08:00) Asia/Shanghai - Beijing, Shanghai`。 */
+  /** 完整格式标签：`(UTC+08:00) Asia/Shanghai`。 */
   label: string;
   /** 按用户格式渲染出的时间字符串。 */
   timeText: string;
@@ -130,7 +130,7 @@ export default function TimezoneRow({
               aria-label="Delete this timezone"
               onClick={onRequestDelete}
             >
-              <X />
+              <Minus />
             </Button>
           )}
         </div>

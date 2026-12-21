@@ -2,8 +2,8 @@
  * 弹窗内容渲染与定位。
  *
  * 渲染契约（v0.4.0 / FR-052）：每行 = 「完整格式标签 + 本地时间」，
- * 其中完整格式标签为 `UTC 偏移 + IANA 标识 + 可读地名`
- * （如 `(UTC+08:00) Asia/Shanghai - Beijing, Shanghai`），
+ * 其中完整格式标签为 `UTC 偏移 + IANA 标识`
+ * （如 `(UTC+08:00) Asia/Shanghai`），
  * 且 **UTC 偏移与 IANA 标识用 12px 淡色**，本地时间用 14px 常规色。
  *
  * 定位：使用选区矩形的**视口坐标**（`position: fixed` 的坐标系天然一致）；
@@ -20,8 +20,6 @@ export interface ZoneRow {
   offsetText: string;
   /** UTC 偏移的完整形态，形如 `UTC+08:00`。 */
   utcOffsetLabel: string;
-  /** 可读地名，形如 `Beijing, Shanghai`。 */
-  placeText: string;
   /** 是否为「主时区」（用户配置中的第一个时区）。 */
   isPrimary?: boolean;
 }
@@ -51,7 +49,7 @@ export function renderZoneRows(container: HTMLElement, rows: ZoneRow[]): void {
     const line = document.createElement('div');
     line.className = 'tl-row';
 
-    // 第 1 行：完整格式标签（UTC 偏移 + IANA 标识 + 可读地名）
+    // 第 1 行：完整格式标签（UTC 偏移 + IANA 标识）
     const label = document.createElement('div');
     label.className = 'tl-label';
 
@@ -63,11 +61,7 @@ export function renderZoneRows(container: HTMLElement, rows: ZoneRow[]): void {
     zone.className = 'tl-label-zone';
     zone.textContent = row.timezoneId;
 
-    const place = document.createElement('span');
-    place.className = 'tl-label-place';
-    place.textContent = ` - ${row.placeText}`;
-
-    label.append(offset, zone, place);
+    label.append(offset, zone);
 
     // 第 2 行：本地时间 + 偏移量
     const time = document.createElement('div');
