@@ -73,133 +73,141 @@ export default function FormatList({
 
   return (
     <div className="flex flex-col gap-1">
-      {orderedItems.map((item, index) => (
-        <div
-          key={item.id}
-          data-reorder-id={item.id}
-          style={
-            getItemOffset(item.id) !== 0
-              ? { transform: `translateY(${getItemOffset(item.id)}px)` }
-              : undefined
-          }
-          className={cn(
-            'relative',
-            draggingId === item.id
-              ? // 「被拿起来」：浮起来（与时区清单一致）
-                'z-10 rounded-lg bg-accent shadow-lg ring-1 ring-inset ring-foreground/20 transition-none'
-              : 'transition-[color,background-color,border-color,transform] duration-200 ease-out',
-            draggingId !== null && draggingId !== item.id && 'opacity-55',
-          )}
-        >
-          {editingId === item.id ? (
-            <FormatEditor
-              initialName={draft?.name ?? item.name}
-              initialPattern={draft?.pattern ?? item.pattern}
-              onSave={(name, pattern) => handleSave(item.id, name, pattern)}
-              onCancel={() => {
-                setEditingId(null);
-                setDraft(null);
-              }}
-            />
-          ) : (
-            <div className="flex flex-col gap-0.5 rounded-lg border border-transparent px-1 py-1 hover:border-border">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-1">
-                  <span
-                    {...getHandleProps(item.id)}
-                    className={`${getHandleProps(item.id).className} flex h-6 w-4 shrink-0 items-center justify-center rounded text-muted-foreground/60`}
-                    aria-label="Reorder format"
-                  >
-                    <GripVertical className="h-4 w-4" aria-hidden="true" />
+      {/*
+       * 格式项之间用**分隔线**区分（与时区清单一致：`divide-y`）。
+       *
+       * 分隔线画在**项的边框盒**上（`divide-y` 给第 2 项起加一条上边框），
+       * 因此它跟着项一起被拖动 —— 拖动时分隔线始终贴着它上面那一项。
+       */}
+      <div className="divide-y divide-border">
+        {orderedItems.map((item, index) => (
+          <div
+            key={item.id}
+            data-reorder-id={item.id}
+            style={
+              getItemOffset(item.id) !== 0
+                ? { transform: `translateY(${getItemOffset(item.id)}px)` }
+                : undefined
+            }
+            className={cn(
+              'relative',
+              draggingId === item.id
+                ? // 「被拿起来」：浮起来（与时区清单一致）
+                  'z-10 rounded-lg bg-accent shadow-lg ring-1 ring-inset ring-foreground/20 transition-none'
+                : 'transition-[color,background-color,border-color,transform] duration-200 ease-out',
+              draggingId !== null && draggingId !== item.id && 'opacity-55',
+            )}
+          >
+            {editingId === item.id ? (
+              <FormatEditor
+                initialName={draft?.name ?? item.name}
+                initialPattern={draft?.pattern ?? item.pattern}
+                onSave={(name, pattern) => handleSave(item.id, name, pattern)}
+                onCancel={() => {
+                  setEditingId(null);
+                  setDraft(null);
+                }}
+              />
+            ) : (
+              <div className="flex flex-col gap-0.5 rounded-lg border border-transparent px-1 py-1 hover:border-border">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1">
+                    <span
+                      {...getHandleProps(item.id)}
+                      className={`${getHandleProps(item.id).className} flex h-6 w-4 shrink-0 items-center justify-center rounded text-muted-foreground/60`}
+                      aria-label="Reorder format"
+                    >
+                      <GripVertical className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="truncate text-xs font-semibold">{item.name}</span>
                   </span>
-                  <span className="truncate text-xs font-semibold">{item.name}</span>
-                </span>
 
-                <span className="flex shrink-0 items-center gap-0.5">
-                  {deletingId === item.id ? (
-                    <>
-                      <span className="mr-1 text-xs text-muted-foreground">
-                        Delete this format?
-                      </span>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="xs"
-                        onClick={() => {
-                          void onDelete(item.id);
-                          setDeletingId(null);
-                        }}
-                      >
-                        Delete
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => setDeletingId(null)}
-                      >
-                        Cancel
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="h-6 w-6"
-                        aria-label={`Edit ${item.name}`}
-                        onClick={() => {
-                          setEditingId(item.id);
-                          setDraft(null);
-                        }}
-                      >
-                        <Pencil />
-                      </Button>
-                      {index === 0 ? null : (
+                  <span className="flex shrink-0 items-center gap-0.5">
+                    {deletingId === item.id ? (
+                      <>
+                        <span className="mr-1 text-xs text-muted-foreground">
+                          Delete this format?
+                        </span>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="xs"
+                          onClick={() => {
+                            void onDelete(item.id);
+                            setDeletingId(null);
+                          }}
+                        >
+                          Delete
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => setDeletingId(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <>
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
                           className="h-6 w-6"
-                          aria-label={`Delete ${item.name}`}
-                          onClick={() => setDeletingId(item.id)}
+                          aria-label={`Edit ${item.name}`}
+                          onClick={() => {
+                            setEditingId(item.id);
+                            setDraft(null);
+                          }}
                         >
-                          <X />
+                          <Pencil />
                         </Button>
-                      )}
-                    </>
-                  )}
-                </span>
-              </div>
+                        {index === 0 ? null : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="h-6 w-6"
+                            aria-label={`Delete ${item.name}`}
+                            onClick={() => setDeletingId(item.id)}
+                          >
+                            <X />
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </span>
+                </div>
 
-              {/*
-               * 「格式串 → 示例」占**两行**（契约约束 45-a）：
-               *
-               * - 第 1 行 = 格式串（等宽的行内代码样式）
-               * - 第 2 行 = 实际渲染出来的示例
-               * - 两行**左侧**是一个**跨两行**的 `↳` 转弯箭头 —— 它从第 1 行
-               *   「拐下来」指向第 2 行，把「写什么」和「长什么样」的关系画出来。
-               *
-               * 早先是把两者并排放在一行、用一个 `→` 分隔，格式串一长就把示例
-               * 挤出可视区；而且 `→` 只是「下一个」的意思，看不出「这串会变成那样」。
-               */}
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 pl-5 text-xs">
-                <CornerDownRight
-                  className="row-span-2 h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <code className="justify-self-start min-w-0 max-w-full truncate rounded bg-muted px-1 py-0.5 font-mono text-card-foreground">
-                  {item.pattern}
-                </code>
-                <span className="min-w-0 truncate font-mono text-muted-foreground">
-                  {previews.get(item.id) ?? 'invalid format'}
-                </span>
+                {/*
+                 * 「格式串 → 示例」占**两行**（契约约束 45-a）：
+                 *
+                 * - 第 1 行 = 格式串（等宽的行内代码样式）
+                 * - 第 2 行 = 实际渲染出来的示例
+                 * - 两行**左侧**是一个**跨两行**的 `↳` 转弯箭头 —— 它从第 1 行
+                 *   「拐下来」指向第 2 行，把「写什么」和「长什么样」的关系画出来。
+                 *
+                 * 早先是把两者并排放在一行、用一个 `→` 分隔，格式串一长就把示例
+                 * 挤出可视区；而且 `→` 只是「下一个」的意思，看不出「这串会变成那样」。
+                 */}
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 pl-5 text-xs">
+                  <CornerDownRight
+                    className="row-span-2 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <code className="justify-self-start min-w-0 max-w-full truncate rounded bg-muted px-1 py-0.5 font-mono text-card-foreground">
+                    {item.pattern}
+                  </code>
+                  <span className="min-w-0 truncate font-mono text-muted-foreground">
+                    {previews.get(item.id) ?? 'invalid format'}
+                  </span>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-      ))}
+            )}
+          </div>
+        ))}
+      </div>
 
       {editingId === '__new__' && draft ? (
         <FormatEditor
