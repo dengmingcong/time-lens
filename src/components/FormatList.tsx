@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { GripVertical, Minus, Pencil, Plus } from 'lucide-react';
+import { GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { formatByPattern, getLocalTimezoneId } from '../lib/format-parser';
 import FormatEditor from '@/components/FormatEditor';
@@ -37,6 +38,8 @@ export default function FormatList({
   onDelete,
   onReorder,
 }: FormatListProps): React.JSX.Element {
+  /** 只剩 1 条时不可删 —— 列表至少要留 1 条（FR-019）。 */
+  const canDelete = formats.length > 1;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ name: string; pattern: string } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export default function FormatList({
      */
     <div className="flex flex-col">
       <div className="divide-y divide-border">
-        {orderedItems.map((item, index) => (
+        {orderedItems.map((item) => (
           <div
             key={item.id}
             data-reorder-id={item.id}
@@ -159,7 +162,7 @@ export default function FormatList({
                       </code>
                     </div>
 
-                    <span className="flex shrink-0 items-center gap-0.5">
+                    <span className="flex shrink-0 items-center gap-2">
                       {deletingId === item.id ? null : (
                         <>
                           <Button
@@ -175,26 +178,43 @@ export default function FormatList({
                           >
                             <Pencil />
                           </Button>
-                          {index === 0 ? (
-                            /*
-                             * 第 1 项**不渲染删除按钮**（约束 46：至少保留 1 条），
-                             * 但 MUST 留一个**同尺寸的空位**——
-                             * 否则第 1 行的「编辑」图标会单独右移 26px，
-                             * 与其它行的编辑图标**不在同一条竖线上**。
-                             */
-                            <span aria-hidden="true" className="h-6 w-6 shrink-0" />
-                          ) : (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              className="h-6 w-6 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              aria-label={`Delete ${item.name}`}
-                              onClick={() => setDeletingId(item.id)}
-                            >
-                              <Minus />
-                            </Button>
-                          )}
+
+                          {/*
+                           * 删除 —— 垃圾桶图标，**排在最后**（最右），
+                           * 与编辑之间留 8px：破坏性动作 MUST 离无害动作远一点
+                           * （NN/g《Dangerous UX: Consequential Options Close to
+                           * Benign Options》）。
+                           *
+                           * 按钮**一直渲染**；只剩 1 条时**禁用 + tooltip 说明**
+                           * —— 布局永远稳定，也不留空位。
+                           */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className={cn(
+                                  'h-6 w-6 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
+                                  !canDelete &&
+                                    'opacity-60 hover:bg-transparent hover:text-muted-foreground',
+                                )}
+                                aria-disabled={canDelete ? undefined : true}
+                                aria-label={`Delete ${item.name}`}
+                                onClick={() => {
+                                  if (!canDelete) {
+                                    return;
+                                  }
+                                  setDeletingId(item.id);
+                                }}
+                              >
+                                <Trash2 />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {canDelete ? `Delete ${item.name}` : 'At least one format is kept'}
+                            </TooltipContent>
+                          </Tooltip>
                         </>
                       )}
                     </span>
