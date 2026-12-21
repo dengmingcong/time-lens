@@ -123,8 +123,57 @@ export function useReorder<T extends ReorderableItem>(
   const sessionRef = useRef<DragSession | null>(null);
   /** 上一次渲染时各行的位置（FLIP 的「First」）。 */
   const prevTopsRef = useRef<Map<string, number>>(new Map());
+  /** 上一次处理过的顺序 —— 顺序没变就不该播 FLIP。 */
+  const orderRef = useRef<string>('');
+  /** FLIP 期间被临时关掉过渡的行（结束后恢复）。 */
+  const frozenRowsRef = useRef<HTMLElement[]>([]);
 
   const itemIds = useMemo(() => items.map((item) => item.id), [items]);
+
+  /** 取当前视口内各行的**视觉**位置（FLIP 的「First」）。 */
+  const capturePositions = useCallback((): Map<string, number> => {
+    const positions = new Map<string, number>();
+    for (const element of document.querySelectorAll<HTMLElement>(
+      '[data-reorder-viewport] [data-reorder-id]',
+    )) {
+      positions.set(element.dataset.reorderId ?? '', element.getBoundingClientRect().top);
+    }
+    return positions;
+  }, []);
+
+  /**
+   * 临时关掉各行的 CSS 过渡。
+   *
+   * ⚠️ 这是放下动画能「干净」的关键：
+   *
+   * 行的 `transform` 上挂着 200ms 的 CSS 过渡（拖拽时靠它做「让位」的滑动）。
+   * 松手那一刻这套过渡**可能还在跑** —— 如果不管它：
+   *
+   * 1. 行会先「弹回」自己的槽位（过渡把 transform 撤掉）；
+   * 2. FLIP 量到的是**过渡中途**的位置 → 差值算错 → 又播一段动画 → 抖。
+   *
+   * 所以松手时先把过渡关掉（让位移瞬间归位），再由 FLIP 从「用户看到的位置」
+   * 平滑送到新槽位 —— 中间那一下用户看不到。
+   */
+  const freezeTransitions = useCallback((): void => {
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-reorder-viewport] [data-reorder-id]'),
+    );
+    for (const element of rows) {
+      // 取消正在跑的 CSS 过渡 / 动画，让 transform 立刻落到最终值
+      element.getAnimations?.().forEach((animation) => animation.cancel());
+      element.style.transition = 'none';
+    }
+    frozenRowsRef.current = rows;
+  }, []);
+
+  /** 恢复各行的 CSS 过渡。 */
+  const restoreTransitions = useCallback((): void => {
+    for (const element of frozenRowsRef.current) {
+      element.style.transition = '';
+    }
+    frozenRowsRef.current = [];
+  }, []);
 
   /**
    * FLIP（First · Last · Invert · Play）—— 业界通用的「顺序变了要平滑过渡」做法。
@@ -157,6 +206,16 @@ export function useReorder<T extends ReorderableItem>(
     const previous = prevTopsRef.current;
     prevTopsRef.current = positions;
 
+    // 顺序没变 → 没有任何东西该动。
+    // ⚠️ 这一条很关键：存储写回后那次 setState 会再渲染一次，若此时还播 FLIP，
+    // 量到的就是「动画中途」的位置 → 差值巨大 → 又跳一次（用户看到的抖动）。
+    const signature = itemIds.join(' ');
+    const orderChanged = signature !== orderRef.current;
+    orderRef.current = signature;
+    if (!orderChanged) {
+      return;
+    }
+
     // 拖拽中：位置由拖拽逻辑接管，只记录不播放
     if (draggingId) {
       return;
@@ -166,6 +225,7 @@ export function useReorder<T extends ReorderableItem>(
       return;
     }
 
+    let animated = false;
     for (const element of rows) {
       const id = element.dataset.reorderId ?? '';
       const before = previous.get(id);
@@ -184,6 +244,14 @@ export function useReorder<T extends ReorderableItem>(
         easing: FLIP_EASING,
         fill: 'none',
       });
+      animated = true;
+    }
+
+    // FLIP 播完后把过渡还回去
+    if (animated) {
+      window.setTimeout(() => restoreTransitions(), FLIP_DURATION_MS + 20);
+    } else {
+      restoreTransitions();
     }
   });
 
@@ -205,6 +273,10 @@ export function useReorder<T extends ReorderableItem>(
       if (to < 0 || to >= ids.length) {
         return;
       }
+      // 与拖拽放下同理：**先**记下用户看到的位置，**再**冻结过渡，
+      // 交给 FLIP 平滑送过去（顺序反了就录到「跳完之后」的位置 → 又变成瞬移）。
+      prevTopsRef.current = capturePositions();
+      freezeTransitions();
       const byId = new Map(items.map((item) => [item.id, item]));
       commit(
         moveItem(ids, from, to)
@@ -212,7 +284,7 @@ export function useReorder<T extends ReorderableItem>(
           .filter((item): item is T => Boolean(item)),
       );
     },
-    [items, commit],
+    [items, commit, freezeTransitions, capturePositions],
   );
 
   const getHandleProps = useCallback(
@@ -225,6 +297,9 @@ export function useReorder<T extends ReorderableItem>(
         event.preventDefault();
         event.stopPropagation();
         event.currentTarget.setPointerCapture(event.pointerId);
+
+        // 上一次拖拽的过渡冻结可能还没恢复
+        restoreTransitions();
 
         const handle = event.currentTarget;
         const viewport = handle.closest<HTMLElement>('[data-reorder-viewport]');
@@ -299,6 +374,12 @@ export function useReorder<T extends ReorderableItem>(
         }
         sessionRef.current = null;
 
+        // **先**记下「用户看到的位置」，**再**冻结过渡 → 交给 FLIP 平滑送到新槽位。
+        // ⚠️ 顺序不能反：冻结过渡会让行瞬间归位，那时再量就量到「跳完之后」的位置，
+        // FLIP 的差值会变成 0 → 行直接瞬移 → 就是用户看到的那一下抖动。
+        prevTopsRef.current = capturePositions();
+        freezeTransitions();
+
         const from = itemIds.indexOf(id);
         const to = drag?.targetIndex ?? from;
         setDraggingId(null);
@@ -342,7 +423,16 @@ export function useReorder<T extends ReorderableItem>(
       'aria-label': 'Reorder time zone',
       'aria-roledescription': 'Sortable item',
     }),
-    [itemIds, items, commit, moveByKeyboard, drag],
+    [
+      itemIds,
+      items,
+      commit,
+      moveByKeyboard,
+      drag,
+      freezeTransitions,
+      restoreTransitions,
+      capturePositions,
+    ],
   );
 
   /**
