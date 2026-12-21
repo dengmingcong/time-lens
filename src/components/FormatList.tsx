@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { GripVertical, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -26,9 +26,11 @@ interface FormatListProps {
  * 契约约束 44~52：
  *
  * - 每项**两行**：第 1 行 = 名称 + **格式串**（等宽字体的行内代码样式）+
- *   编辑 + 删除；第 2 行 = **预览示例**（这一串渲染出来长什么样）。
+ *   删除；第 2 行 = **预览示例**（这一串渲染出来长什么样）。
+ * - **编辑入口 = 名称 / 格式串本身**（点一下就进编辑态），MUST NOT 再摆一支
+ *   铅笔图标（业界做法：单击即可编辑的值不需要单独的编辑图标）。
  * - 删除 MUST 为**行内确认**，MUST NOT 使用弹窗。
- * - 列表**第 1 项 MUST NOT** 渲染删除按钮（保证至少保留 1 条）。
+ * - 删除按钮**一直渲染**；只剩 1 条时禁用 + tooltip（保证至少保留 1 条）。
  * - 底部 MUST 有 `+` 按钮 → 在**末尾**新增一项并**直接进入编辑态**。
  * - MUST 支持拖动排序且顺序被持久化。
  */
@@ -43,6 +45,13 @@ export default function FormatList({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ name: string; pattern: string } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  /**
+   * 进入编辑态时**聚焦哪个输入框**。
+   *
+   * 点**名称**进编辑 → 聚焦名称；点**格式串**进编辑 → 聚焦格式串
+   * （点哪改哪，省得进去再挪光标）。
+   */
+  const [editingFocus, setEditingFocus] = useState<'name' | 'pattern'>('name');
 
   const { orderedItems, draggingId, getHandleProps, getItemOffset } = useReorder(formats, (ids) => {
     void onReorder(ids);
@@ -63,8 +72,16 @@ export default function FormatList({
   }, [formats]);
 
   const handleCreate = (): void => {
+    setEditingFocus('name');
     setEditingId('__new__');
     setDraft({ name: '', pattern: 'YYYY-MM-DD HH:mm:ss' });
+  };
+
+  /** 进入编辑态（并记住要聚焦哪个输入框）。 */
+  const openEditor = (id: string, focus: 'name' | 'pattern'): void => {
+    setEditingFocus(focus);
+    setEditingId(id);
+    setDraft(null);
   };
 
   const handleSave = async (id: string | null, name: string, pattern: string): Promise<void> => {
@@ -123,6 +140,7 @@ export default function FormatList({
               <FormatEditor
                 initialName={draft?.name ?? item.name}
                 initialPattern={draft?.pattern ?? item.pattern}
+                autoFocus={editingFocus}
                 onSave={(name, pattern) => handleSave(item.id, name, pattern)}
                 onCancel={() => {
                   setEditingId(null);
@@ -154,18 +172,51 @@ export default function FormatList({
                    */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                      <span className="min-w-0 truncate text-xs font-semibold text-card-foreground">
-                        {item.name}
-                      </span>
                       {/*
-                       * 格式串（行内代码样式）在**确认态**下 MUST NOT 渲染 ——
-                       * 确认条比一整行还宽，格式串会把**格式名**挤成「US…」。
-                       * 名字才是「删的是哪一条」的关键信息。
+                       * **名称 = 编辑入口**（点一下就进编辑态）。
+                       *
+                       * 业界做法：单击即可编辑的值**不需要单独的编辑图标**
+                       * （Invoca inline editing 规范）—— 名字本身就是用户
+                       * 想改的东西，让它可点，比在行尾放一支离得很远的铅笔
+                       * 更直接（用户反馈：「设置页格式列表的编辑按钮感觉怪怪的」）。
+                       *
+                       * 悬停时加下划线 + tooltip「Click to edit」，
+                       * 并且是真正的 `<button>` → 可 Tab 聚焦、Enter 可触发。
+                       */}
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            className="min-w-0 truncate text-left text-xs font-semibold text-card-foreground underline-offset-2 hover:underline focus-visible:underline"
+                            onClick={() => openEditor(item.id, 'name')}
+                          >
+                            {item.name}
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>Click to edit</TooltipContent>
+                      </Tooltip>
+
+                      {/*
+                       * 格式串（行内代码样式）**也是编辑入口** —— 点它进编辑态
+                       * 并聚焦格式串那一栏（点哪改哪）。
+                       *
+                       * ⚠️ 在**确认态**下 MUST NOT 渲染 —— 确认条比一整行还宽，
+                       * 格式串会把**格式名**挤成「US…」。名字才是「删的是哪一条」
+                       * 的关键信息。
                        */}
                       {deletingId === item.id ? null : (
-                        <code className="min-w-0 shrink truncate rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-card-foreground">
-                          {item.pattern}
-                        </code>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              className="min-w-0 shrink truncate rounded bg-muted px-1 py-0.5 text-left font-mono text-[10px] text-card-foreground hover:bg-accent focus-visible:underline"
+                              onClick={() => openEditor(item.id, 'pattern')}
+                            >
+                              <code className="font-mono">{item.pattern}</code>
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>Click to edit the format string</TooltipContent>
+                        </Tooltip>
                       )}
                     </div>
 
@@ -203,20 +254,6 @@ export default function FormatList({
                       </span>
                     ) : (
                       <span className="flex shrink-0 items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="h-6 w-6 shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
-                          aria-label={`Edit ${item.name}`}
-                          onClick={() => {
-                            setEditingId(item.id);
-                            setDraft(null);
-                          }}
-                        >
-                          <Pencil />
-                        </Button>
-
                         {/*
                          * 删除 —— 垃圾桶图标，**排在最后**（最右），
                          * 与编辑之间留 8px：破坏性动作 MUST 离无害动作远一点
@@ -273,6 +310,7 @@ export default function FormatList({
           <FormatEditor
             initialName={draft.name}
             initialPattern={draft.pattern}
+            autoFocus="name"
             onSave={(name, pattern) => handleSave(null, name, pattern)}
             onCancel={() => {
               setEditingId(null);

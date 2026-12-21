@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,12 @@ interface FormatEditorProps {
   initialName: string;
   /** 编辑前的格式串。 */
   initialPattern: string;
+  /**
+   * 打开时**聚焦哪个输入框**（点名称进编辑 → 名称；点格式串进编辑 → 格式串）。
+   *
+   * 不传 = 不自动聚焦（用户想「看一眼」时不抢焦点）。
+   */
+  autoFocus?: 'name' | 'pattern';
   /** 保存（校验失败时 MUST 抛错，由本组件转成英文内联提示）。 */
   onSave: (name: string, pattern: string) => Promise<void> | void;
   /** 取消 —— MUST 回到修改前的内容。 */
@@ -29,6 +35,7 @@ interface FormatEditorProps {
 export default function FormatEditor({
   initialName,
   initialPattern,
+  autoFocus,
   onSave,
   onCancel,
 }: FormatEditorProps): React.JSX.Element {
@@ -36,6 +43,17 @@ export default function FormatEditor({
   const [pattern, setPattern] = useState(initialPattern);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const patternRef = useRef<HTMLInputElement>(null);
+
+  // 聚焦「点进来的那个字段」—— 点哪改哪
+  useEffect(() => {
+    const target = autoFocus === 'pattern' ? patternRef.current : nameRef.current;
+    if (!autoFocus) {
+      return;
+    }
+    target?.focus();
+  }, [autoFocus]);
 
   const preview = useMemo(() => {
     if (!pattern.trim()) {
@@ -85,6 +103,7 @@ export default function FormatEditor({
          * （用户反馈：「编辑格式的输入框字体也需要减小」）。
          */}
         <Input
+          ref={nameRef}
           value={name}
           placeholder="Name"
           aria-label="Format name"
@@ -92,6 +111,7 @@ export default function FormatEditor({
           onChange={(event) => setName(event.target.value)}
         />
         <Input
+          ref={patternRef}
           value={pattern}
           placeholder="YYYY-MM-DD HH:mm:ss"
           aria-label="Format string"
