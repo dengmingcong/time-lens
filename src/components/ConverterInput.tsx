@@ -34,16 +34,23 @@ export default function ConverterInput({
   error,
 }: ConverterInputProps): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
+  const isFirstRender = useRef(true);
 
-  // 弹窗的 WebContents 在 ShowBubble() 之后才获得焦点 —— autofocus 不可靠，
-  // MUST 在 useEffect 中主动 focus()（research.md D7h / 契约约束 50-a）。
+  // 弹窗打开时 MUST NOT 自动聚焦输入框 —— 用户自己点击后再选中。
+  // 但**切换方向**时 SHOULD 聚焦（那是用户的明确操作，输入内容也换了）。
   useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
     inputRef.current?.focus();
   }, [mode]);
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1">
+      {/* 输入框与刷新按钮之间留够间距 —— 否则输入框聚焦时
+          （focus ring + offset）会紧贴按钮，显得很挤。 */}
+      <div className="flex items-center gap-2">
         <Input
           ref={inputRef}
           value={value}
@@ -59,7 +66,7 @@ export default function ConverterInput({
           type="button"
           variant="outline"
           size="icon-sm"
-          className="h-8 w-8"
+          className="h-8 w-8 shrink-0"
           aria-label="Refresh to the current time"
           title="Refresh to the current time"
           onClick={onRefresh}
