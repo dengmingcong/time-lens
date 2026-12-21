@@ -78,11 +78,17 @@ export default function FormatEditor({
      */
     <div className="flex flex-col gap-1 bg-muted/30 px-7 py-2">
       <div className="flex items-center gap-2">
+        {/*
+         * ⚠️ 两个输入框的文字 MUST 用 **12px**（`text-xs`）——
+         * 与主页的转换输入框同一档（契约 §2.2 的「正文 12px · 输入值」）。
+         * 14px 的名称与格式串在 32px 高的框里偏大，抢了预览的戏
+         * （用户反馈：「编辑格式的输入框字体也需要减小」）。
+         */}
         <Input
           value={name}
           placeholder="Name"
           aria-label="Format name"
-          className="h-8 min-w-0 flex-1"
+          className="h-8 min-w-0 flex-1 text-xs"
           onChange={(event) => setName(event.target.value)}
         />
         <Input
@@ -91,7 +97,7 @@ export default function FormatEditor({
           aria-label="Format string"
           spellCheck={false}
           autoComplete="off"
-          className="h-8 min-w-0 flex-[1.6] font-mono"
+          className="h-8 min-w-0 flex-[1.6] font-mono text-xs"
           onChange={(event) => setPattern(event.target.value)}
         />
       </div>
