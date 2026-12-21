@@ -29,20 +29,26 @@ interface TimezoneComboboxProps {
 const MAX_ITEMS_PER_CONTINENT = 12;
 
 /**
- * 时区组合框 —— 入口在卡片里，**搜索面板浮在主页上方**。
+ * 时区组合框 —— 入口在卡片里，**搜索面板浮在入口的上方**。
  *
  * 收起态是一个「看起来像搜索框」的虚线按钮；点开后，一张**浮在主页上面**的
- * 搜索面板盖住整个弹窗（底下那层主页蒙一点暗色），面板里是搜索框 + 结果列表。
+ * 搜索面板从入口**往上**长出来（面板里是搜索框 + 结果列表）。
  *
- * ## 为什么是「浮层」而不是「内嵌」
+ * ## 为什么要「浮」着，而不是「内嵌」
  *
  * 内嵌（面板挤在清单卡片里）有两个死结：
  *
  * 1. 面板只能长在清单**旁边**的那点空间里 —— 想高就得在清单下面留一大片空白；
  * 2. 面板与清单**挤在同一张卡片**里，看着像清单的一部分，而不是一次独立的搜索。
  *
- * 浮在主页上方就没有这两个死结：面板可以很高（整个弹窗的高度都能给它），
- * 主页的高度也**完全不变**（浮层是绝对定位，不占版面）。
+ * 浮着就没有这两个死结：面板可以很高，主页的高度也**完全不变**
+ * （浮层是绝对定位，不占版面）。
+ *
+ * ## 但也不能「盖住整个主页」
+ *
+ * 面板 MUST 锚在**入口的上方**（`bottom-full`）、高度有限，
+ * 四周 MUST 看得见主页 —— 一张比主页还大的浮层看着像「弹出了弹窗」，
+ * 而不是一个下拉。
  *
  * ⚠️ MUST NOT 使用 Radix `Popover` / `Dialog` —— `Dialog` 强制包 `RemoveScroll`，
  * 往 `body` 注入 `overflow:hidden !important` + `margin-right:15px !important` →
@@ -193,65 +199,50 @@ export default function TimezoneCombobox({
     );
   };
 
-  /** 点在**遮罩**上（不是面板里）→ 收起浮层。 */
-  const handleBackdropMouseDown = (event: React.MouseEvent<HTMLDivElement>): void => {
-    if (event.target === event.currentTarget) {
-      setOpen(false);
-    }
-  };
-
   return (
-    <div ref={rootRef} className="flex flex-col">
+    <div ref={rootRef} className="relative flex flex-col">
       {/*
-       * 收起态的入口 —— 展开时 MUST NOT 消失：
-       * 它占着**行高**，主页的高度 MUST NOT 因为浮层打开而变一下。
+       * 入口 —— **始终在位**（浮层浮在它**上面**，不占它的位置）：
+       * 主页的高度 MUST NOT 因为浮层打开而变一下。
        */}
-      {open ? (
-        <span className="block h-8" aria-hidden="true" />
-      ) : (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={atLimit}
-              className="h-8 w-full justify-start gap-2 border border-dashed border-input px-2 text-muted-foreground hover:bg-accent hover:text-foreground"
-              onClick={() => setOpen(true)}
-            >
-              <Plus className="h-4 w-4 shrink-0" />
-              Search a time zone to add…
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {atLimit
-              ? `You can keep up to ${MAX_TIMEZONES} time zones. Remove one first.`
-              : 'Search and add a time zone'}
-          </TooltipContent>
-        </Tooltip>
-      )}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={atLimit}
+            className="h-8 w-full justify-start gap-2 border border-dashed border-input px-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+            onClick={() => setOpen((current) => !current)}
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            Search a time zone to add…
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          {atLimit
+            ? `You can keep up to ${MAX_TIMEZONES} time zones. Remove one first.`
+            : 'Search and add a time zone'}
+        </TooltipContent>
+      </Tooltip>
 
       {/*
-       * 浮层 —— **悬浮在主页上方**的搜索面板（契约约束 34-e）。
+       * 浮层 —— **锚在入口上方**的搜索面板（契约约束 34-e / 34-f）。
        *
-       * 搜索 UI 与主页**不在同一层**：它是一张**浮在主页上面**的卡片，
-       * 主页在它下面（蒙一层薄薄的暗色）。于是：
+       * 搜索 UI 与主页**不在同一层**：它是一张浮在主页上面的卡片，
+       * 但它**从入口往上长**、高度有限 —— 主页的上半截（头部、站点开关）
+       * MUST 仍然看得见，四周也看得见主页的边缘。
        *
-       * - 主页的高度 MUST NOT 变（浮层是绝对定位，不占版面）；
-       * - 结果面板可以**很高** —— 它不必挤在清单卡片里，
-       *   也不必为了腾地方在清单下面留一大片空白。
-       *
-       * ⚠️ 定位基准是**画布**（`popup.tsx` 的 `relative` 容器）：
-       * 浮层 MUST 盖住**整个主页**，所以它的祖先里 MUST NOT 再有 `relative`。
+       * - `bottom-full` + `mb-2`：面板的下边缘贴着入口的上边缘（往上长）；
+       * - `inset-x-0`：与入口同宽；
+       * - 定位基准是**入口自己**（根节点 `relative`）；
+       * - 高度固定（240px）：不随结果条数跳动，也不会长过主页。
        */}
       {open ? (
-        <div
-          className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-foreground/10 p-3"
-          onMouseDown={handleBackdropMouseDown}
-        >
+        <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg">
           <Command
             shouldFilter={false}
-            className="flex h-[300px] max-h-full w-full min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg"
+            className="flex h-[240px] w-full min-h-0 flex-col overflow-hidden"
           >
             {/*
              * 搜索框 —— 浮层自己的第一行。

@@ -454,11 +454,8 @@ export default function Popup(): React.JSX.Element {
        *
        * `rounded-2xl` + `overflow-hidden`：画布的四角被裁成圆角，
        * 卡片不会溢出到圆角外面。
-       *
-       * `relative`：画布是**浮层的定位基准** —— 时区搜索面板浮在**整个主页**
-       * 上方（契约约束 34-e）。
        */}
-      <div className="relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-2xl bg-muted p-3 text-foreground">
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-2xl bg-muted p-3 text-foreground">
         {view === 'settings' ? (
           <SettingsView
             formats={formats}
