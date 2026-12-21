@@ -38,7 +38,7 @@ const animateCalls: { element: HTMLElement; from: string; to: string }[] = [];
  */
 function Harness({ onReorder }: { onReorder: (ids: string[]) => void }): React.JSX.Element {
   const [items, setItems] = useState<Item[]>(IDS.map((id) => ({ id })));
-  const { orderedItems, getHandleProps } = useReorder(items, (ids) => {
+  const { orderedItems, getHandleProps, getItemOffset } = useReorder(items, (ids) => {
     setItems((current) => {
       const byId = new Map(current.map((item) => [item.id, item]));
       return ids.map((id) => byId.get(id)).filter((item): item is Item => Boolean(item));
@@ -49,7 +49,12 @@ function Harness({ onReorder }: { onReorder: (ids: string[]) => void }): React.J
   return (
     <div data-reorder-viewport>
       {orderedItems.map((item) => (
-        <div key={item.id} data-reorder-id={item.id} data-testid={`row-${item.id}`}>
+        <div
+          key={item.id}
+          data-reorder-id={item.id}
+          data-testid={`row-${item.id}`}
+          style={{ transform: `translateY(${getItemOffset(item.id)}px)` }}
+        >
           <span data-testid={`handle-${item.id}`} {...getHandleProps(item.id)} />
         </div>
       ))}
@@ -61,11 +66,17 @@ beforeEach(() => {
   animateCalls.length = 0;
 
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    // 位置取决于**当前 DOM 顺序**（与真实布局一致）
+    // 位置取决于**当前 DOM 顺序** + 行上的内联位移（与真实布局一致）
     const siblings = this.parentElement ? [...this.parentElement.children] : [];
     const index = siblings.indexOf(this as Element);
     const isViewport = this.hasAttribute('data-reorder-viewport');
-    const top = isViewport ? 0 : index * ROW_HEIGHT;
+    const base = isViewport ? 0 : index * ROW_HEIGHT;
+    const style = (this as HTMLElement).style;
+    const match = /translateY\((-?[\d.]+)px\)/.exec(style?.transform ?? '');
+    const offset = match ? Number(match[1]) : 0;
+    // 过渡被冻结 → 位移瞬间归零（行「跳」回原位）
+    const frozen = style?.transition === 'none';
+    const top = frozen ? base : base + offset;
     const height = isViewport ? 200 : ROW_HEIGHT;
     return {
       top,
@@ -135,6 +146,22 @@ describe('FLIP：顺序变化平滑过渡', () => {
     fireEvent.pointerMove(handle, { clientY: 95, pointerId: 1 });
 
     expect(animateCalls).toHaveLength(0);
+  });
+
+  it('「First」 MUST 在冻结过渡**之前**采集 —— 否则量到的是「跳完之后」的位置，差值变 0 → 瞬移', () => {
+    const onReorder = vi.fn();
+    const { getByTestId } = render(createElement(Harness, { onReorder }));
+
+    const handle = getByTestId('handle-a');
+    fireEvent.pointerDown(handle, { clientY: 25, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 95, pointerId: 1 });
+    animateCalls.length = 0;
+    fireEvent.pointerUp(handle, { clientY: 95, pointerId: 1 });
+
+    // 被拖的行 MUST 从「用户看到的位置」（视觉位移 +70）平滑送回新槽位（+50）
+    const dragged = animateCalls.find((call) => call.element.dataset.reorderId === 'a');
+    expect(dragged).toBeDefined();
+    expect(dragged?.from).toBe('translateY(20px)');
   });
 
   it('位置没变时 MUST NOT 播动画', () => {
