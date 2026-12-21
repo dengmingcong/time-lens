@@ -57,8 +57,9 @@ import type { DateTimeFormatItem, TimezoneConfig } from './shared/types';
  * ├────────────────────────────────┤
  * │ 时区卡片                       │  flex: 1 1 auto; min-height: 0
  * │  ├ 格式工具条（清单用哪种写法）│
- * │  ├ 搜索（添加时区）            │
- * │  └ 清单区 · 时区行（可拖动）   │  overflow-y: auto
+ * │  ├ 清单区 · 时区行（可拖动）   │  overflow-y: auto
+ * │  │    · 弹性滚动，唯一滚动容器   │  min-height: 0
+ * │  └ 搜索（添加时区）            │  展开 → 浮层盖住整个主页
  * └────────────────────────────────┘
  * ```
  */
@@ -453,8 +454,11 @@ export default function Popup(): React.JSX.Element {
        *
        * `rounded-2xl` + `overflow-hidden`：画布的四角被裁成圆角，
        * 卡片不会溢出到圆角外面。
+       *
+       * `relative`：画布是**浮层的定位基准** —— 时区搜索面板浮在**整个主页**
+       * 上方（契约约束 34-e）。
        */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-2xl bg-muted p-3 text-foreground">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-2xl bg-muted p-3 text-foreground">
         {view === 'settings' ? (
           <SettingsView
             formats={formats}
@@ -508,18 +512,15 @@ export default function Popup(): React.JSX.Element {
 
             {/*
              * 时区卡片（分组 2：时区）——
-             * 卡片里从上到下是：**格式工具条** → **搜索（添加时区）** → **清单**。
+             * 卡片里从上到下是：**格式工具条** → **清单** → **搜索（添加时区）**。
              *
              * ⚠️ 格式选择器 MUST 待在**这张卡片里面**、清单**上面**：
              * 格式是「整张清单用哪种写法」的全局设置，做成卡片**头部**的工具条，
              * 它与下面这张清单就是「设置 ↔ 内容」的关系；
              * 放在卡片外面（另起一张卡片）会显得与清单无关，还白占一道边框与间隙。
              *
-             * ⚠️ 搜索入口 MUST 在清单**上面** —— 它的结果面板要**向下**展开
-             * （契约约束 34-a），面板落在清单这一侧才有地方展开。
-             *
-             * ⚠️ 卡片 MUST NOT 用 `overflow-hidden` —— 时区搜索的**结果面板是浮层**
-             * （绝对定位），清单短的时候它会高过卡片、被裁掉。
+             * ⚠️ 卡片 MUST NOT 用 `overflow-hidden` —— 时区搜索的**面板是浮层**
+             * （绝对定位，盖在**整个主页**上方），清单短的时候它会高过卡片、被裁掉。
              * 圆角由**清单区自己**（`rounded-t-xl` + `overflow-y: auto`）负责。
              */}
             <section className="flex min-h-0 flex-1 flex-col rounded-xl border border-border bg-card shadow-sm">
@@ -532,27 +533,17 @@ export default function Popup(): React.JSX.Element {
                 />
               </div>
 
-              {/* 搜索（添加时区）—— 固定在清单上方 */}
-              <div className="shrink-0 border-b border-border p-2">
-                <TimezoneCombobox
-                  timezones={timezones}
-                  onSelect={(id) => void handleAddTimezone(id)}
-                />
-              </div>
-
               {/*
                * 清单区是弹窗内唯一的滚动容器。
                * `overflow-x-hidden`：拖拽排序时 MUST NOT 冒出横向滚动条
                *（契约约束 10-a）。
                * `rounded-t-xl`：卡片的圆角由这里裁（行悬浮底色不会溢出圆角）。
-               * `min-h-[200px]`：清单再短也留出这么高 —— 下方的搜索结果面板
-               * 要**向下**展开，它得落在清单这一侧才放得下。
                * `data-reorder-viewport`：拖拽时用来定位「可视区」，
                * 被拖的行 MUST 始终留在可视区内（use-reorder）。
                */}
               <div
                 data-reorder-viewport
-                className="min-h-[200px] flex-1 overflow-x-hidden overflow-y-auto rounded-t-xl"
+                className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-t-xl"
               >
                 <TimezoneList
                   timezones={timezones}
@@ -564,6 +555,14 @@ export default function Popup(): React.JSX.Element {
                   onCancelDelete={() => setDeletingId(null)}
                   onConfirmDelete={(id) => void handleRemoveTimezone(id)}
                   onCopy={handleCopy}
+                />
+              </div>
+
+              {/* 搜索（添加时区）—— 固定在清单下方 */}
+              <div className="shrink-0 border-t border-border p-2">
+                <TimezoneCombobox
+                  timezones={timezones}
+                  onSelect={(id) => void handleAddTimezone(id)}
                 />
               </div>
             </section>
