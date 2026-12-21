@@ -1,4 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Popup from '../../src/popup';
@@ -50,5 +52,20 @@ describe('弹窗画布', () => {
     expect(className).toContain('rounded-2xl');
     expect(className).toContain('overflow-hidden');
     expect(className).toContain('bg-muted');
+  });
+
+  it('画布**之外**的那一圈 MUST 与画布同色（否则是四个白色直角）', () => {
+    /**
+     * Chrome 会把扩展弹窗的 WebContents **裁成原生气泡的圆角**
+     * （`ExtensionPopup::AddedToWidget` → `SetNativeViewCornerRadii`），
+     * 画布之外露出来的是 `body` 的底色。
+     *
+     * `body` 若是默认白底，就会看到**四个白色的直角**（外侧是浏览器的圆角、
+     * 内侧是画布自己的圆角，两段弧之间夹着的白色看着像硬角）。
+     * 所以弹窗页面的 `html` / `body` 底色 MUST 与画布同色（`--muted`）。
+     */
+    const css = readFileSync(resolve(process.cwd(), 'src/popup.css'), 'utf8');
+
+    expect(css).toMatch(/html,?\s*body\s*\{[^}]*background-color:\s*var\(--muted\)/);
   });
 });

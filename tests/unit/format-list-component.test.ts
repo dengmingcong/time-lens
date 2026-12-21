@@ -85,4 +85,16 @@ describe('格式列表项：格式串与示例', () => {
 
     expect(container.querySelector('.lucide-arrow-right')).toBeNull();
   });
+
+  it('格式项之间 MUST 有**分隔线**', () => {
+    const { container } = renderList();
+
+    // 所有格式项 MUST 共用一个带 `divide-y` 的容器（与时区清单一致）
+    const items = container.querySelectorAll('[data-reorder-id]');
+    expect(items.length).toBeGreaterThan(0);
+
+    const list = items[0]?.parentElement;
+    expect(list?.className).toContain('divide-y');
+    expect(list?.className).toContain('divide-border');
+  });
 });
