@@ -65,6 +65,49 @@ function searchInput(container: HTMLElement): HTMLInputElement | null {
   return container.querySelector<HTMLInputElement>('input[cmdk-input]');
 }
 
+/**
+ * 把组合框渲染进一段**假的**主页结构里（画布 + 头部）——
+ * 浮层要靠 `[data-popup-header]` 量出「头部下边缘」。
+ */
+function renderComboboxInCanvas(): { container: HTMLElement } {
+  const onSelect = vi.fn();
+
+  const { container } = render(
+    createElement(
+      'div',
+      { 'data-popup-canvas': true },
+      createElement('header', { 'data-popup-header': true }),
+      createElement(TooltipProvider, {
+        delayDuration: 200,
+        children: createElement(TimezoneCombobox, { timezones: [], onSelect }),
+      }),
+    ),
+  );
+
+  return { container };
+}
+
+/**
+ * 伪造布局 —— jsdom 没有布局引擎，`getBoundingClientRect()` 恒为 0。
+ *
+ * 这里按**真实弹窗**的实测值给几个关键元素配上矩形：
+ * 画布 0~366、头部 0~98、入口 313~345。
+ */
+function stubGeometry(container: HTMLElement): void {
+  const canvas = container.querySelector('[data-popup-canvas]');
+  const header = container.querySelector('[data-popup-header]');
+  const root = trigger(container)?.closest('div.relative');
+
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this === header) return new DOMRect(12, 0, 376, 98);
+    if (this === canvas) return new DOMRect(0, 0, 400, 366);
+    if (this === root) return new DOMRect(21, 313, 358, 32);
+    return new DOMRect(0, 0, 0, 0);
+  });
+}
+
 /** 面板里的候选条目文本。 */
 function optionTexts(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('[cmdk-item]')).map(
@@ -78,6 +121,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 describe('收起态', () => {
@@ -180,11 +224,49 @@ describe('展开态：悬浮在主页上方的搜索面板', () => {
     expect(className).toContain('overflow-y-auto');
     expect(className).toContain('flex-1');
 
-    // 面板有**兜底高度**（量出来之前用它），并且会按「入口上方还剩多少空间」调整
+    // 面板有**兜底高度**（量出来之前用它），并且会按「头部下方 → 入口上方」调整
     const panel = list?.parentElement?.parentElement;
-    expect(panel?.getAttribute('class')).toContain('h-[240px]');
+    expect(panel?.getAttribute('class')).toContain('h-[200px]');
     // 面板内部铺满（`h-full`）
     expect(list?.parentElement?.getAttribute('class')).toContain('h-full');
+  });
+
+  it('浮层 MUST 与**触发器同宽**（业界默认：下拉宽度 = 触发器宽度）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const panel = container.querySelector('[cmdk-list]')?.parentElement?.parentElement;
+    const className = panel?.getAttribute('class') ?? '';
+    // `inset-x-0` = 与锚点（入口）同宽
+    expect(className).toContain('inset-x-0');
+    // MUST NOT 用内联 `left` / `right` 把它拉得比触发器宽
+    const style = panel?.getAttribute('style') ?? '';
+    expect(style).not.toContain('left');
+    expect(style).not.toContain('right');
+  });
+
+  it('浮层 MUST 止于**头部下方**（品牌 / 站点开关 / 齿轮仍然看得见）', () => {
+    const { container } = renderComboboxInCanvas();
+    stubGeometry(container);
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const panel = container.querySelector('[cmdk-list]')?.parentElement?.parentElement;
+    const height = Number.parseFloat(
+      /height:\s*([\d.]+)px/.exec(panel?.getAttribute('style') ?? '')?.[1] ?? '0',
+    );
+
+    // 「入口上边缘 (313) - 头部下边缘 (98) - 两个间隙 (8 + 8)」
+    expect(height).toBe(199);
+
+    // 浮层的上边缘 = 下边缘 - 高度 = 305 - 199 = 106 > 头部下边缘 98
+    // → 头部**没有被盖住**
+    expect(313 - 8 - height).toBeGreaterThan(98);
   });
 
   it('再点一次入口 MUST 收起浮层（切换）', () => {
@@ -277,6 +359,22 @@ describe('展开态：悬浮在主页上方的搜索面板', () => {
     expect(option?.querySelector('.lucide-check')).not.toBeNull();
     // 不可再选（添加是幂等的）
     expect(option?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('时区行 MUST NOT 再重复城市名（id 里已经带了城市）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const item = Array.from(container.querySelectorAll('[cmdk-item]')).find((element) =>
+      element.textContent?.includes('Africa/Abidjan'),
+    );
+    expect(item).toBeDefined();
+
+    // 窄面板下 id 要留得住 → 右侧只放 **UTC 偏移**（+ 已添加时的对勾）
+    expect(item?.textContent).toBe('Africa/AbidjanUTC+00:00');
   });
 
   it('浏览态 MUST NOT 出现「Added」组', () => {

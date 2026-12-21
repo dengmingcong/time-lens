@@ -103,6 +103,16 @@ describe('主页结构', () => {
     expect(canvas?.getAttribute('class')).not.toContain('relative');
   });
 
+  it('头部 MUST 带 `data-popup-header`（浮层靠它量「头部下边缘」）', () => {
+    const { container } = renderPopup();
+
+    // 浮层变窄后 MUST NOT 再盖到主页顶端 —— 否则品牌与齿轮会被切掉一半。
+    // 浮层靠这个标记找到「头部下边缘」，把自己收在头部下方。
+    const header = container.querySelector('[data-popup-header]');
+    expect(header).not.toBeNull();
+    expect(header?.tagName.toLowerCase()).toBe('header');
+  });
+
   it('「添加时区」的入口 MUST 留在时区卡片里（清单**下方**）', () => {
     const { container } = renderPopup();
 
