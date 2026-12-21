@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CornerDownRight, GripVertical, Pencil, Plus, X } from 'lucide-react';
+import { GripVertical, Pencil, Plus, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -24,9 +24,8 @@ interface FormatListProps {
  *
  * 契约约束 44~52：
  *
- * - 每项两行：第 1 行 = 名称 + 编辑 + 删除；第 2 行 = **等宽字体的行内代码样式**
- *   格式串，其下**再起一行**是预览示例，两行左侧用一个**跨两行的转弯箭头**（`↳`）
- *   把「写什么」与「长什么样」连起来。
+ * - 每项**两行**：第 1 行 = 名称 + **格式串**（等宽字体的行内代码样式）+
+ *   编辑 + 删除；第 2 行 = **预览示例**（这一串渲染出来长什么样）。
  * - 删除 MUST 为**行内确认**，MUST NOT 使用弹窗。
  * - 列表**第 1 项 MUST NOT** 渲染删除按钮（保证至少保留 1 条）。
  * - 底部 MUST 有 `+` 按钮 → 在**末尾**新增一项并**直接进入编辑态**。
@@ -77,9 +76,11 @@ export default function FormatList({
      *
      * ```text
      * ┌──────────────────────────────┐
-     * │ ⠿ ISO 8601              [✎] │  ← 行（divide-y 分隔 + 悬浮淡底色）
+     * │ ⠿ ISO 8601  YYYY-MM-DD…  [✎] │  ← 行（divide-y 分隔 + 悬浮淡底色）
+     * │   2026-12-21 19:19:36         │  ← 预览
      * │ ──────────────────────────── │
-     * │ ⠿ US Date               [✎][×]│
+     * │ ⠿ US Date  MM/DD/YYYY…  [✎][×]│
+     * │   2026-12-21 19:19:36         │
      * ├──────────────────────────────┤  ← border-t
      * │ [+ Add a format             ] │  ← 横跨整行的入口（虚线框）
      * └──────────────────────────────┘
@@ -138,45 +139,34 @@ export default function FormatList({
                   <GripVertical className="h-4 w-4" aria-hidden="true" />
                 </span>
 
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  {/*
+                   * 第 1 行 = **名称 + 格式串** + 操作按钮。
+                   * 第 2 行 = **预览**（这一串渲染出来长什么样）。
+                   *
+                   * ⚠️ 早先这里是**三行**（名称 / 格式串 / 预览）+ 一个转弯箭头
+                   * （`↳`）：格式串一长就把预览挤出可视区，箭头又要单独占一列。
+                   * 现在**格式串并到名称那一行**、**预览独占第 2 行** ——
+                   * 两行说完「这是什么格式」与「它长什么样」，箭头就多余了。
+                   */}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-semibold text-card-foreground">
-                      {item.name}
-                    </span>
+                    <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                      <span className="min-w-0 truncate text-xs font-semibold text-card-foreground">
+                        {item.name}
+                      </span>
+                      <code className="min-w-0 shrink truncate rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-card-foreground">
+                        {item.pattern}
+                      </code>
+                    </div>
 
                     <span className="flex shrink-0 items-center gap-0.5">
-                      {deletingId === item.id ? (
-                        <>
-                          <span className="mr-1 text-xs text-muted-foreground">
-                            Delete this format?
-                          </span>
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="xs"
-                            onClick={() => {
-                              void onDelete(item.id);
-                              setDeletingId(null);
-                            }}
-                          >
-                            Delete
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="xs"
-                            onClick={() => setDeletingId(null)}
-                          >
-                            Cancel
-                          </Button>
-                        </>
-                      ) : (
+                      {deletingId === item.id ? null : (
                         <>
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            className="h-6 w-6 shrink-0 text-muted-foreground/70"
+                            className="h-6 w-6 shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
                             aria-label={`Edit ${item.name}`}
                             onClick={() => {
                               setEditingId(item.id);
@@ -190,7 +180,7 @@ export default function FormatList({
                               type="button"
                               variant="ghost"
                               size="icon-sm"
-                              className="h-6 w-6 shrink-0 text-muted-foreground/70 hover:bg-destructive/10 hover:text-destructive"
+                              className="h-6 w-6 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                               aria-label={`Delete ${item.name}`}
                               onClick={() => setDeletingId(item.id)}
                             >
@@ -203,32 +193,43 @@ export default function FormatList({
                   </div>
 
                   {/*
-                   * 「格式串 → 示例」占**两行**（契约约束 45-a）：
+                   * 第 2 行 = 预览（正常态）或**行内删除确认**（确认态）。
                    *
-                   * - 第 1 行 = 格式串（等宽的行内代码样式）
-                   * - 第 2 行 = 实际渲染出来的示例
-                   * - 两行**右侧**是一个**跨两行**的 `↳` 转弯箭头 —— 它从第 1 行
-                   *   「拐下来」指向第 2 行，把「写什么」和「长什么样」的关系画出来。
-                   *
-                   * ⚠️ 箭头 MUST 在**右侧**（而不是左侧）：右侧是**操作图标**那一列
-                   * （编辑 / 删除），箭头与它们对齐 → 一列对齐的竖直节奏；
-                   * 放左边时它会跟行首的拖拽手柄抢同一条竖线，看着像手柄的一部分。
-                   *
-                   * 早先是把两者并排放在一行、用一个 `→` 分隔，格式串一长就把示例
-                   * 挤出可视区；而且 `→` 只是「下一个」的意思，看不出「这串会变成那样」。
+                   * 确认态 MUST 放在第 2 行 —— 第 1 行已经有「名称 + 格式串」，
+                   * 再塞进「Delete this format? + Delete + Cancel」会把整行挤爆。
                    */}
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 text-xs">
-                    <code className="col-start-1 row-start-1 justify-self-start min-w-0 max-w-full truncate rounded bg-muted px-1 py-0.5 font-mono text-card-foreground">
-                      {item.pattern}
-                    </code>
-                    <span className="col-start-1 row-start-2 min-w-0 truncate font-mono text-muted-foreground">
+                  {deletingId === item.id ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs text-muted-foreground">
+                        Delete this format?
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="xs"
+                          onClick={() => {
+                            void onDelete(item.id);
+                            setDeletingId(null);
+                          }}
+                        >
+                          Delete
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => setDeletingId(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="truncate font-mono text-xs text-muted-foreground">
                       {previews.get(item.id) ?? 'invalid format'}
                     </span>
-                    <CornerDownRight
-                      className="col-start-2 row-start-1 row-span-2 h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  </div>
+                  )}
                 </div>
               </>
             )}

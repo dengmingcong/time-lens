@@ -126,7 +126,7 @@ export default function TimezoneRow({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="h-6 w-6 shrink-0 text-muted-foreground/70 hover:bg-destructive/10 hover:text-destructive"
+              className="h-6 w-6 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               aria-label="Delete this timezone"
               onClick={onRequestDelete}
             >
