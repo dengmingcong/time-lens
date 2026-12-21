@@ -72,7 +72,9 @@ export default function TimezoneRow({
       data-reorder-id={timezoneId}
       className={cn(
         'flex items-start gap-1 px-2 py-2 transition-colors hover:bg-accent/40',
-        dragging && 'scale-[1.02] opacity-60',
+        // ⚠️ MUST NOT 用 `scale` 之类的变换做「拖起来」的效果 ——
+        // 变换会让行**比容器宽**，清单区随即冒出横向滚动条（契约约束 10-a）。
+        dragging && 'opacity-60',
       )}
     >
       <span
@@ -107,7 +109,7 @@ export default function TimezoneRow({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="h-6 w-6 shrink-0 text-destructive/70 hover:bg-destructive/10 hover:text-destructive"
+              className="h-6 w-6 shrink-0 text-muted-foreground/70 hover:bg-destructive/10 hover:text-destructive"
               aria-label="Delete this timezone"
               onClick={onRequestDelete}
             >
