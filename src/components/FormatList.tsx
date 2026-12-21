@@ -90,12 +90,15 @@ export default function FormatList({
                 : undefined
             }
             className={cn(
-              'relative',
+              // 行容器 —— 与**时区行**完全一致（`TimezoneRow`）：
+              // `flex items-start gap-1 px-2 py-2` + 悬浮时一层淡背景。
+              'relative flex items-start gap-1 px-2 py-2',
               draggingId === item.id
                 ? // 「被拿起来」：浮起来（与时区清单一致）
                   'z-10 rounded-lg bg-accent shadow-lg ring-1 ring-inset ring-foreground/20 transition-none'
                 : 'transition-[color,background-color,border-color,transform] duration-200 ease-out',
-              draggingId !== null && draggingId !== item.id && 'opacity-55',
+              draggingId !== item.id && draggingId !== null && 'opacity-55',
+              draggingId === null && 'hover:bg-accent/40',
             )}
           >
             {editingId === item.id ? (
@@ -109,101 +112,107 @@ export default function FormatList({
                 }}
               />
             ) : (
-              <div className="flex flex-col gap-0.5 rounded-lg border border-transparent px-1 py-1 hover:border-border">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1">
-                    <span
-                      {...getHandleProps(item.id)}
-                      className={`${getHandleProps(item.id).className} flex h-6 w-4 shrink-0 items-center justify-center rounded text-muted-foreground/60`}
-                      aria-label="Reorder format"
-                    >
-                      <GripVertical className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <span className="truncate text-xs font-semibold">{item.name}</span>
-                  </span>
+              <>
+                <span
+                  {...getHandleProps(item.id)}
+                  className={cn(
+                    getHandleProps(item.id).className,
+                    'mt-0.5 flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/60 hover:text-muted-foreground',
+                  )}
+                  aria-label="Reorder format"
+                >
+                  <GripVertical className="h-4 w-4" aria-hidden="true" />
+                </span>
 
-                  <span className="flex shrink-0 items-center gap-0.5">
-                    {deletingId === item.id ? (
-                      <>
-                        <span className="mr-1 text-xs text-muted-foreground">
-                          Delete this format?
-                        </span>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="xs"
-                          onClick={() => {
-                            void onDelete(item.id);
-                            setDeletingId(null);
-                          }}
-                        >
-                          Delete
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          onClick={() => setDeletingId(null)}
-                        >
-                          Cancel
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="h-6 w-6"
-                          aria-label={`Edit ${item.name}`}
-                          onClick={() => {
-                            setEditingId(item.id);
-                            setDraft(null);
-                          }}
-                        >
-                          <Pencil />
-                        </Button>
-                        {index === 0 ? null : (
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-card-foreground">
+                      {item.name}
+                    </span>
+
+                    <span className="flex shrink-0 items-center gap-0.5">
+                      {deletingId === item.id ? (
+                        <>
+                          <span className="mr-1 text-xs text-muted-foreground">
+                            Delete this format?
+                          </span>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="xs"
+                            onClick={() => {
+                              void onDelete(item.id);
+                              setDeletingId(null);
+                            }}
+                          >
+                            Delete
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => setDeletingId(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </>
+                      ) : (
+                        <>
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            className="h-6 w-6"
-                            aria-label={`Delete ${item.name}`}
-                            onClick={() => setDeletingId(item.id)}
+                            className="h-6 w-6 shrink-0 text-muted-foreground/70"
+                            aria-label={`Edit ${item.name}`}
+                            onClick={() => {
+                              setEditingId(item.id);
+                              setDraft(null);
+                            }}
                           >
-                            <X />
+                            <Pencil />
                           </Button>
-                        )}
-                      </>
-                    )}
-                  </span>
-                </div>
+                          {index === 0 ? null : (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="h-6 w-6 shrink-0 text-muted-foreground/70 hover:bg-destructive/10 hover:text-destructive"
+                              aria-label={`Delete ${item.name}`}
+                              onClick={() => setDeletingId(item.id)}
+                            >
+                              <X />
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </span>
+                  </div>
 
-                {/*
-                 * 「格式串 → 示例」占**两行**（契约约束 45-a）：
-                 *
-                 * - 第 1 行 = 格式串（等宽的行内代码样式）
-                 * - 第 2 行 = 实际渲染出来的示例
-                 * - 两行**左侧**是一个**跨两行**的 `↳` 转弯箭头 —— 它从第 1 行
-                 *   「拐下来」指向第 2 行，把「写什么」和「长什么样」的关系画出来。
-                 *
-                 * 早先是把两者并排放在一行、用一个 `→` 分隔，格式串一长就把示例
-                 * 挤出可视区；而且 `→` 只是「下一个」的意思，看不出「这串会变成那样」。
-                 */}
-                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 pl-5 text-xs">
-                  <CornerDownRight
-                    className="row-span-2 h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <code className="justify-self-start min-w-0 max-w-full truncate rounded bg-muted px-1 py-0.5 font-mono text-card-foreground">
-                    {item.pattern}
-                  </code>
-                  <span className="min-w-0 truncate font-mono text-muted-foreground">
-                    {previews.get(item.id) ?? 'invalid format'}
-                  </span>
+                  {/*
+                   * 「格式串 → 示例」占**两行**（契约约束 45-a）：
+                   *
+                   * - 第 1 行 = 格式串（等宽的行内代码样式）
+                   * - 第 2 行 = 实际渲染出来的示例
+                   * - 两行**左侧**是一个**跨两行**的 `↳` 转弯箭头 —— 它从第 1 行
+                   *   「拐下来」指向第 2 行，把「写什么」和「长什么样」的关系画出来。
+                   *
+                   * 早先是把两者并排放在一行、用一个 `→` 分隔，格式串一长就把示例
+                   * 挤出可视区；而且 `→` 只是「下一个」的意思，看不出「这串会变成那样」。
+                   */}
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 text-xs">
+                    <CornerDownRight
+                      className="row-span-2 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <code className="justify-self-start min-w-0 max-w-full truncate rounded bg-muted px-1 py-0.5 font-mono text-card-foreground">
+                      {item.pattern}
+                    </code>
+                    <span className="min-w-0 truncate font-mono text-muted-foreground">
+                      {previews.get(item.id) ?? 'invalid format'}
+                    </span>
+                  </div>
                 </div>
-              </div>
+              </>
             )}
           </div>
         ))}
