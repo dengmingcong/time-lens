@@ -2,7 +2,11 @@ import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AutoDismissSlider from '../../src/components/AutoDismissSlider';
-import { MAX_AUTO_DISMISS_MS, MIN_AUTO_DISMISS_MS } from '../../src/shared/constants';
+import {
+  AUTO_DISMISS_STEP_MS,
+  MAX_AUTO_DISMISS_MS,
+  MIN_AUTO_DISMISS_MS,
+} from '../../src/shared/constants';
 
 /**
  * 自动消失时长滑块的单测（v0.4.0 由「步进器」改为 shadcn `Slider`）。
@@ -71,5 +75,18 @@ describe('AutoDismissSlider', () => {
     thumb?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 
     expect(onValueChange).toHaveBeenCalled();
+  });
+
+  it('调整步长为 1 秒', () => {
+    expect(AUTO_DISMISS_STEP_MS).toBe(1000);
+
+    const onValueChange = vi.fn();
+    const { container } = render(createElement(AutoDismissSlider, { value: 5000, onValueChange }));
+
+    const thumb = container.querySelector('[role="slider"]');
+    thumb?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+
+    // 5s → 6s（而不是 5.5s）
+    expect(onValueChange).toHaveBeenCalledWith(6000);
   });
 });

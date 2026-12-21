@@ -119,4 +119,61 @@ describe('SiteSwitch', () => {
     expect(container.querySelector('[role="switch"]')).toBeNull();
     expect(container.textContent).toContain('unavailable');
   });
+
+  it('有**可见的说明文字**说明这个开关控制的是「转换日期」', () => {
+    const { container } = render(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(SiteSwitch, {
+          origin: 'https://example.com',
+          enabled: true,
+          onToggle: () => undefined,
+        }),
+      ),
+    );
+
+    expect(container.textContent).toContain('Convert dates');
+  });
+
+  it('点击说明文字等同于切换开关', () => {
+    const onToggle = vi.fn();
+    const { container } = render(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(SiteSwitch, {
+          origin: 'https://example.com',
+          enabled: true,
+          onToggle,
+        }),
+      ),
+    );
+
+    const label = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Convert dates'),
+    );
+    expect(label).not.toBeUndefined();
+
+    label?.click();
+    expect(onToggle).toHaveBeenCalledWith(false);
+  });
+
+  it('开关自身的 data-state MUST NOT 被 Tooltip 的 data-state 覆盖', () => {
+    const { container } = render(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(SiteSwitch, {
+          origin: 'https://example.com',
+          enabled: true,
+          onToggle: () => undefined,
+        }),
+      ),
+    );
+
+    // Radix Tooltip 的 `data-state="closed"` MUST NOT 落到 Switch 上
+    const toggle = container.querySelector<HTMLElement>('[role="switch"]');
+    expect(toggle?.getAttribute('data-state')).toBe('checked');
+  });
 });

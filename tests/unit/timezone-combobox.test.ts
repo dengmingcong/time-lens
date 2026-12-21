@@ -160,7 +160,7 @@ describe('展开态：内嵌搜索面板', () => {
     expect(texts.some((text) => text.includes('Asia/Hong_Kong'))).toBe(true);
   });
 
-  it('已配置的时区 MUST NOT 出现在候选里', () => {
+  it('已配置的时区 MUST 继续出现在候选里，并带对勾（不可再选）', () => {
     const { container } = renderCombobox([zone('Asia/Tokyo')]);
 
     act(() => {
@@ -172,7 +172,46 @@ describe('展开态：内嵌搜索面板', () => {
       fireEvent.change(input as HTMLInputElement, { target: { value: 'tokyo' } });
     });
 
-    expect(optionTexts(container).some((text) => text.includes('Asia/Tokyo'))).toBe(false);
+    const option = Array.from(container.querySelectorAll('[cmdk-item]')).find((item) =>
+      item.textContent?.includes('Asia/Tokyo'),
+    );
+    expect(option).not.toBeUndefined();
+    // 对勾
+    expect(option?.querySelector('.lucide-check')).not.toBeNull();
+    // 不可再选（添加是幂等的）
+    expect(option?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('已配置的时区在浏览态单独成组（Added），带对勾', () => {
+    const { container } = renderCombobox([zone('Asia/Tokyo')]);
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const headings = Array.from(container.querySelectorAll('[cmdk-group-heading]')).map(
+      (heading) => heading.textContent,
+    );
+    expect(headings).toContain('Added');
+
+    const addedGroup = Array.from(container.querySelectorAll('[cmdk-group]')).find(
+      (group) => group.querySelector('[cmdk-group-heading]')?.textContent === 'Added',
+    );
+    expect(addedGroup?.textContent).toContain('Asia/Tokyo');
+    expect(addedGroup?.querySelector('.lucide-check')).not.toBeNull();
+  });
+
+  it('同一时区 MUST NOT 出现两次（Added 组与洲分组不重复）', () => {
+    const { container } = renderCombobox([zone('Asia/Tokyo')]);
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const tokyoCount = Array.from(container.querySelectorAll('[cmdk-item]')).filter((item) =>
+      item.textContent?.includes('Asia/Tokyo'),
+    ).length;
+    expect(tokyoCount).toBe(1);
   });
 
   it('选中候选 → 回调 + 面板收起', () => {
