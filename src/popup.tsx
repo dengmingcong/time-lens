@@ -1,7 +1,7 @@
 import './style.css';
 import './popup.css';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Cog } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -130,14 +130,28 @@ export default function Popup(): React.JSX.Element {
   const [view, setView] = useState<'home' | 'settings'>('home');
   const [mode, setMode] = useState<ConverterMode>('timestamp');
 
-  const [timestampText, setTimestampText] = useState(() => buildTimestampPrefill(Date.now()));
+  /**
+   * 初始输入 —— 三个初值（时刻 / 时区 / 两个方向的预填）MUST 来自**同一刻**。
+   *
+   * 否则「已应用」快照（`applied`）与实际草稿对不上 → 「→」按钮一开弹窗就误亮。
+   */
+  const [initial] = useState(() => {
+    const now = Date.now();
+    const zone = getBrowserTimezoneId();
+    return {
+      now,
+      zone,
+      timestamp: buildTimestampPrefill(now),
+      datetime: buildDatetimePrefill(now, zone),
+    };
+  });
+
+  const [timestampText, setTimestampText] = useState(initial.timestamp);
   /**
    * Date & Time 方向的输入值 —— 原生日期时间选择控件的值形态
    * （`YYYY-MM-DDTHH:mm:ss`，**墙上时间**，不带时区信息）。
    */
-  const [datetimeText, setDatetimeText] = useState(() =>
-    buildDatetimePrefill(Date.now(), getBrowserTimezoneId()),
-  );
+  const [datetimeText, setDatetimeText] = useState(initial.datetime);
   const [timestampShape, setTimestampShape] = useState<
     'seconds10' | 'millis13' | 'seconds10fraction'
   >('seconds10fraction');
@@ -147,10 +161,24 @@ export default function Popup(): React.JSX.Element {
    *
    * 缺省 = 浏览器本地时区；用户改过之后记在本地存储里（FR-062 / FR-064）。
    */
-  const [inputTimezone, setInputTimezone] = useState(() => getBrowserTimezoneId());
+  const [inputTimezone, setInputTimezone] = useState(initial.zone);
 
-  const [epochMs, setEpochMs] = useState(() => Date.now());
+  const [epochMs, setEpochMs] = useState(initial.now);
   const [parseError, setParseError] = useState<string | null>(null);
+
+  /**
+   * **已应用**的输入快照 —— 清单当前显示的每个时区的时间，就是由它算出来的。
+   *
+   * 按方向各存一份（两个方向的输入互不相干，FR-035）：切换方向时另一份不动
+   * → 切换方向**不会**让「→」按钮误亮。
+   *
+   * 「→」按钮的**待应用**状态 = 「当前方向的草稿 ≠ 这一份快照」。
+   */
+  const [applied, setApplied] = useState({
+    timestamp: initial.timestamp,
+    datetime: initial.datetime,
+    timezoneId: initial.zone,
+  });
 
   const [timezones, setTimezonesState] = useState<TimezoneConfig[]>([]);
   const [formats, setFormats] = useState<DateTimeFormatItem[]>([]);
@@ -168,6 +196,17 @@ export default function Popup(): React.JSX.Element {
   const [sitePending, setSitePending] = useState(true);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  /**
+   * 用户是否**动过**输入区（打字 / 换时区 / 刷新）。
+   *
+   * ⚠️ 启动时读到的存储可能比用户的操作**更晚**回来 —— 首次使用要初始化扩展的
+   * 存储（读一次可能上百毫秒），而用户在这期间已经选好了时区、填好了时刻。
+   * 那时若无脑回填预填值，用户刚选好的时区与刚输入的墙上时间会被**静默改写**。
+   *
+   * 用它当闸门：用户动过 → 启动阶段**不回填**（用户的选择优先）。
+   */
+  const inputTouchedRef = useRef(false);
 
   /* ---------------------------------------------------------------- *
    * 启动
@@ -214,9 +253,21 @@ export default function Popup(): React.JSX.Element {
        *
        * 预填的「当前时刻」MUST 保持是**那一刻**（只是改用所选时区呈现）——
        * 否则时区一变，弹窗里的时间就跟着漂了。
+       *
+       * ⚠️ 用户若已经动过输入区（选了时区 / 填了时刻），这里 MUST **不回填** ——
+       * 存储读取可能比用户操作更晚回来，回填会把用户的选择改写掉。
        */
-      setInputTimezone(loadedInputTimezone);
-      setDatetimeText(buildDatetimePrefill(Date.now(), loadedInputTimezone));
+      if (!inputTouchedRef.current) {
+        setInputTimezone(loadedInputTimezone);
+        const datetimePrefill = buildDatetimePrefill(Date.now(), loadedInputTimezone);
+        setDatetimeText(datetimePrefill);
+        // 预填值换了 → 「已应用」快照 MUST 跟着换（否则「→」按钮会误亮）
+        setApplied((current) => ({
+          ...current,
+          datetime: datetimePrefill,
+          timezoneId: loadedInputTimezone,
+        }));
+      }
 
       // 「按站点记住的格式」—— 只在有 origin 时才有意义
       const remembered = site.origin
@@ -248,40 +299,83 @@ export default function Popup(): React.JSX.Element {
   const inputText = mode === 'timestamp' ? timestampText : datetimeText;
   const setInputText = mode === 'timestamp' ? setTimestampText : setDatetimeText;
 
+  /**
+   * **有未应用的改动** —— 当前方向的草稿与「已应用」快照不一致。
+   *
+   * 用来把「→」按钮点亮：用户改完输入框却忘了点按钮，清单会一直是旧的。
+   */
+  const pending =
+    mode === 'timestamp'
+      ? timestampText !== applied.timestamp
+      : datetimeText !== applied.datetime || inputTimezone !== applied.timezoneId;
+
   /* ---------------------------------------------------------------- *
    * 输入与刷新
    * ---------------------------------------------------------------- */
 
+  /**
+   * 输入变化 —— **只改草稿**，MUST NOT 立刻改清单（FR-066）。
+   *
+   * 输入框是**草稿**：用户还在打字的时候，下面每一行都跟着跳，既吵又晃。
+   * 新值要等用户点「→」（应用）才推给清单。
+   *
+   * ⚠️ 报错也只在「应用」时判定 —— 打字过程中不打扰用户。
+   */
   const handleInputChange = useCallback(
     (next: string) => {
+      inputTouchedRef.current = true;
       setInputText(next);
 
       if (mode === 'timestamp') {
         setTimestampShape(resolveTimestampShape(next, timestampShape));
-        const result = parseTimestampInput(next);
-        if (result.ok) {
-          setEpochMs(result.epochMs);
-          setParseError(null);
-          return;
-        }
-        // 解析失败 —— MUST **不清空输入**，只给出英文内联提示（FR-034）
-        setParseError(next.trim().length > 0 ? result.error : null);
-        return;
       }
 
-      const result = parseDatetimeInput(next, inputTimezone);
-      if (result.ok) {
-        setEpochMs(result.epochMs);
-        setParseError(null);
-        return;
-      }
-      // 空值 = 用户正在输入 / 清空 → **不报错**，也不改动当前时刻
-      setParseError(result.error.length > 0 ? result.error : null);
+      // 上一次的报错已经过时（用户又改了）→ 清掉
+      setParseError(null);
     },
-    [mode, setInputText, timestampShape, inputTimezone],
+    [mode, setInputText, timestampShape],
   );
 
+  /**
+   * 点「→」应用 —— 把草稿**提交**给下面的时区清单（FR-066）。
+   *
+   * 解析失败 → 给英文内联提示，MUST NOT 清空输入（FR-034）。
+   */
+  const handleApply = useCallback(() => {
+    if (mode === 'timestamp') {
+      const result = parseTimestampInput(timestampText);
+      if (!result.ok) {
+        setParseError(result.error);
+        return;
+      }
+      setEpochMs(result.epochMs);
+      setParseError(null);
+      setApplied((current) => ({ ...current, timestamp: timestampText }));
+      return;
+    }
+
+    const result = parseDatetimeInput(datetimeText, inputTimezone);
+    if (!result.ok) {
+      // 空值 = 用户清空 / 正在输入 → **不报错**，也不改动当前时刻
+      setParseError(result.error.length > 0 ? result.error : null);
+      return;
+    }
+    setEpochMs(result.epochMs);
+    setParseError(null);
+    setApplied((current) => ({
+      ...current,
+      datetime: datetimeText,
+      timezoneId: inputTimezone,
+    }));
+  }, [mode, timestampText, datetimeText, inputTimezone]);
+
+  /**
+   * 点刷新 —— 回填当前时刻，并**立即生效**（FR-066）。
+   *
+   * 刷新是一个**明确动作**（「给我现在」），不是打字 → 不必再点一次应用。
+   */
   const handleRefresh = useCallback(() => {
+    inputTouchedRef.current = true;
     const now = Date.now();
     const text = buildRefreshText(mode, now, {
       shape: timestampShape,
@@ -294,12 +388,14 @@ export default function Popup(): React.JSX.Element {
       const result = parseTimestampInput(text);
       if (result.ok) {
         setEpochMs(result.epochMs);
+        setApplied((current) => ({ ...current, timestamp: text }));
       }
       return;
     }
     const result = parseDatetimeInput(text, inputTimezone);
     if (result.ok) {
       setEpochMs(result.epochMs);
+      setApplied((current) => ({ ...current, datetime: text }));
     }
   }, [mode, setInputText, timestampShape, inputTimezone]);
 
@@ -308,18 +404,33 @@ export default function Popup(): React.JSX.Element {
    *
    * 墙上时间本身 MUST NOT 被改写：用户输入的是「16:13」，换时区后仍然是
    * 「16:13」，只是它现在属于另一个时区。
+   *
+   * 换时区是一个**明确动作** → 立即生效（FR-066），并把该时区记进
+   * **共用的** Recent 列表（FR-068）。
    */
   const handleTimezoneChange = useCallback(
     (timezoneId: string) => {
+      inputTouchedRef.current = true;
       setInputTimezone(timezoneId);
 
       const result = parseDatetimeInput(datetimeText, timezoneId);
       if (result.ok) {
         setEpochMs(result.epochMs);
+        setApplied((current) => ({
+          ...current,
+          datetime: datetimeText,
+          timezoneId,
+        }));
       }
 
       void saveInputTimezone(timezoneId).catch((error: unknown) => {
         console.warn('[TimeLens] Failed to persist the input time zone', error);
+      });
+
+      // 两个时区选择框**共用** Recent —— 这里选过的时区也会出现在「添加时区」的
+      // Recent 分组里（反之亦然）
+      void addRecentTimezone(timezoneId).catch((error: unknown) => {
+        console.warn('[TimeLens] Failed to record the recent time zone', error);
       });
     },
     [datetimeText],
@@ -558,6 +669,8 @@ export default function Popup(): React.JSX.Element {
                 value={inputText}
                 onChange={handleInputChange}
                 onRefresh={handleRefresh}
+                onApply={handleApply}
+                pending={pending}
                 error={parseError}
                 inputTimezone={inputTimezone}
                 onTimezoneChange={handleTimezoneChange}

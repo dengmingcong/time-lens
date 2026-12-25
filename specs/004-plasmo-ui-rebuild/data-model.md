@@ -32,7 +32,7 @@
 | `settings.dateTimeFormats` | local | `DateTimeFormatItem[]` | 🆕 用户自维护的格式列表（取代 `settings.dateTimeFormat`） |
 | `settings.autoDismissMs` | local | `number` | 值域 `[3000, 30000]`，**上限 10s → 30s** |
 | `settings.searchHistory` | local | `SearchHistoryEntry[]` | 结构不变；上限 10 条 |
-| `settings.recentTimezones` | local | `RecentTimezoneEntry[]` | 🆕 Recent 分组（最多 3 条） |
+| `settings.recentTimezones` | local | `RecentTimezoneEntry[]` | 🆕 Recent 分组（最多 3 条）；**两个时区选择框共用**（FR-068） |
 | `settings.siteFormat` | local | `Record<origin, formatId>` | 🆕 按站点记住格式选择 |
 | `disabledSites.mirror` | local | `Record<origin, number>` | 🆕 拒绝清单的**本地镜像**（离线兜底 + 读缓存） |
 | `disabledSite:<origin>` | **sync** | `number`（关闭时间戳 ms） | 🆕 每站点一个键（见 §5） |
@@ -108,6 +108,11 @@
 | 最多 3 条 | 按 `addedAt` 降序取前 3（FR-042） |
 | 同 ID 幂等 | 重复添加同一时区**不新增条目**，只把 `addedAt` 更新为最新 |
 | **与清单内容解耦** | 用户从清单删除某时区后，它**仍可能**出现在 Recent（规格假设） |
+| **两个时区选择框共用** | 「添加时区」与「输入时区选择器」写的是**同一份**数据（FR-068）：在任一处选过的时区都进 Recent，且彼此的 Recent 分组**实时**同步 |
+
+> ⚠️ 「最近**使用**」而非「最近**添加**」：v0.4.2 起，输入时区选择器里的选择也会记进
+> Recent（用户反馈：「两个时区选择框共用 recent 数据」）。字段名沿用 `addedAt`，
+> 语义上更接近「最近一次被选中的时刻」。
 
 ### 2.4 `SiteFormatPreference` 🆕
 

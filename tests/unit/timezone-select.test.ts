@@ -166,4 +166,41 @@ describe('展开态', () => {
 
     expect(container.querySelector('[aria-label="Already added"]')).toBeNull();
   });
+
+  it('浮层 MUST 是**整行宽**（与下方「添加时区」的浮层左右对齐）', () => {
+    const { container } = renderSelect();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    const panel = searchInput(container)?.closest('div.absolute');
+    // ⚠️ 宽度 MUST NOT 再是写死的 260px —— 它 MUST 跟随**整行宽**
+    const style = panel?.getAttribute('style') ?? '';
+    expect(style).toContain('width: 358px');
+    expect(style).not.toContain('260px');
+  });
+
+  it('浮层宽度 MUST 跟随**量到的整行宽**', () => {
+    // jsdom 没有布局引擎（`clientWidth` 恒为 0）→ 临时打桩
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
+    Object.defineProperty(Element.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => 400,
+    });
+    try {
+      const { container } = renderSelect();
+
+      act(() => {
+        trigger(container)?.click();
+      });
+
+      const panel = searchInput(container)?.closest('div.absolute');
+      expect(panel?.getAttribute('style') ?? '').toContain('width: 400px');
+    } finally {
+      if (original) {
+        Object.defineProperty(Element.prototype, 'clientWidth', original);
+      }
+    }
+  });
 });

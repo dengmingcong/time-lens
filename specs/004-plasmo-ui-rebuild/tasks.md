@@ -305,7 +305,23 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - 实测（有头 Chrome 159）：时区框 x=21..169、输入框 x=175..379、浮层 21..281 × 177..346 **完整落在画布内**，无元素越出 400px。
   - `pnpm typecheck` 0 errors · `pnpm lint` 0 warnings · `pnpm format:check` 通过 · `pnpm test` **542 passed（38 个文件）** · `pnpm build` 成功。
 
-**Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择器（可搜索、已持久化）
+- [X] T105 用户反馈轮（2026-12-25）：**输入框改成草稿 + 应用键（→）** —— 打字 MUST NOT 立刻改清单；点「→」才提交；刷新键与换输入时区立即生效；两个方向都有该键；有未应用改动时按钮点亮
+  - 实现：`ConverterInput`（新增 `onApply` / `pending` 与 `→` 按钮）、`popup.tsx`（草稿 / 已提交快照 / `handleApply`）、契约约束 74~76、spec.md FR-066。
+  - 实测（有头 Chrome 159）：Unix Time 打字 → 清单**不变**、「→」点亮；点「→」→ 清单变成 `2024-01-08 12:00:00`、按钮熄灭；点刷新 → 立即回到当前时刻。Date & Time 同理（`2024-01-08T04:00:00` → 上海 `2024-01-08 12:00:00`）。
+  - 单测：`tests/unit/popup-apply-flow.test.ts`（打字不改清单 / 点应用才改 / 刷新立即生效）、`converter-input-component.test.ts`（应用键在输入框**后面**、调 `onApply`、点亮样式）。
+- [X] T106 用户反馈轮（2026-12-25）：**时区选择框的浮层改成整行宽**（与下方「添加时区」的浮层左右对齐）+ 触发器 148→136px + 输入框内两个小按钮 24→20px（保住日期时间文字的可用宽度 136px）
+  - 实测（有头 Chrome 159）：输入时区浮层 21~379、添加时区浮层 21~379 —— **完全对齐**；触发器 21~157（136px）、输入框 161~351（190px）、应用键 355~379（24px）、日历键 307~327 / 刷新键 327~347（各 20px，首尾相接不重叠）；画布内无元素越界。
+  - 宽度取舍见 research.md D43（原生日期时间控件的显示宽度随语言而变，英文格式约 145px）。
+- [X] T107 用户反馈轮（2026-12-25）：**两个时区选择框共用 Recent** —— 输入时区选择器里的选择也记进 `settings.recentTimezones`；面板订阅 `chrome.storage.onChanged`，一边改另一边实时更新
+  - 实现：`TimezonePanel`（订阅存储变更）、`popup.tsx`（`handleTimezoneChange` 记 Recent）、data-model.md §2.3、契约约束 78、spec.md FR-068。
+  - 实测（有头 Chrome 159）：在输入时区选择器里选 Asia/Tokyo → 「添加时区」的浮层里出现 Recent 组且含 Asia/Tokyo ✓。
+  - 单测：`tests/unit/timezone-recent-sharing.test.ts`（两个方向各一条 + 同一份数据）。
+- [X] T108 顺带修掉的竞态：启动时读到的存储可能比用户操作更晚回来 → 无脑回填会把用户刚选的时区 / 刚输入的时刻**静默改写** → 加「用户动过输入区」的闸门（`inputTouchedRef`），动过就不回填
+  - 验证时才发现的坑：`Extensions.loadUnpacked` 把扩展装进**用户的默认 profile** → 上一轮的存储会影响下一轮 → 验证脚本改为先 `chrome.storage.local.clear()` 再重载页面。
+- [X] T109 验证：`pnpm typecheck`（0 errors）、`pnpm lint`（0 warnings）、`pnpm format:check`（通过）、`pnpm test`（**554 passed / 40 个文件**）、`pnpm build`（成功）
+  - 浏览器实测（Chrome 159，浅色 + 深色）：布局、浮层整行宽、待应用按钮点亮、Recent 跨选择框实时同步，均已核对。
+
+**Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择框（可搜索、已持久化）；输入框为草稿 + 应用键；两个时区选择框共用 Recent
 
 ---
 

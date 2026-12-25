@@ -1,10 +1,11 @@
 import { useCallback, useRef } from 'react';
-import { Calendar, RotateCw } from 'lucide-react';
+import { ArrowRight, Calendar, RotateCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { TimezoneSelect } from '@/components/TimezonePanel';
+import { cn } from '@/lib/utils';
 import type { ConverterMode } from '@/components/converter-actions';
 
 interface ConverterInputProps {
@@ -14,8 +15,21 @@ interface ConverterInputProps {
   value: string;
   /** 输入变化（**只更新文本**，不提交）。 */
   onChange: (value: string) => void;
-  /** 点刷新：以当前形态 / 格式重新回填当前时刻。 */
+  /** 点刷新：以当前形态 / 格式重新回填当前时刻（**并立即生效**）。 */
   onRefresh: () => void;
+  /**
+   * 点「→」：**把输入框的内容提交**给下面的时区清单。
+   *
+   * 输入框是**草稿** —— 打字本身不改变清单；只有点这个按钮（或刷新 / 换输入时区）
+   * 才把新值推给清单（FR-066）。
+   */
+  onApply: () => void;
+  /**
+   * 草稿与已提交值**不一致**（有未应用的改动）。
+   *
+   * 用来把「→」按钮点亮 —— 否则用户改完输入框却忘了点按钮，清单一直是旧的。
+   */
+  pending?: boolean;
   /** 英文内联错误提示；`null` 表示无错误。 */
   error: string | null;
   /**
@@ -40,6 +54,8 @@ export default function ConverterInput({
   value,
   onChange,
   onRefresh,
+  onApply,
+  pending = false,
   error,
   inputTimezone,
   onTimezoneChange,
@@ -100,15 +116,14 @@ export default function ConverterInput({
          *
          * - 输入框是原生 `<input type="datetime-local">`（FR-032）：左侧分段
          *   可单独键入年/月/日/时/分/秒，右侧自带日历图标点开就是日期时间选择器；
-         * - 时区选择框在输入框**右侧**（FR-062）：它决定「输入的墙上时间属于
+         * - 时区选择框在输入框**左侧**（FR-062）：它决定「输入的墙上时间属于
          *   哪个时区」。
          *
          * ⚠️ 原生选择器图标**固定在输入框最右端**（实测：加 `padding-right`
-         * 只会把文字推远，图标不动）—— 所以刷新键 MUST 排在图标**左边**：
-         * 输入框留 `pr-16`（64px），刷新键置于 `right-8`（32px），
-         * 两者之间留 4px 的缝，谁也不压谁。
+         * 只会把文字推远，图标不动）—— 所以那个图标 MUST 被隐藏，改由自建的
+         * 日历按钮代替（见下）。
          */
-        <div className="flex items-start gap-1.5">
+        <div className="flex items-center gap-1">
           {/*
            * **时区选择框在输入框的左边**（FR-062）。
            *
@@ -141,21 +156,24 @@ export default function ConverterInput({
                * 打开**同一个**原生选择器 —— 选择体验不变，位置却完全由我们说了算。
                */
               data-native-picker-hidden="true"
-              className="h-8 w-full pl-2.5 pr-14 text-xs"
+              /*
+               * `pr-11` = 44px：给「日历键（20px，right-6）+ 刷新键（20px，right-1）」
+               * 留的位置。⚠️ 文字 MUST NOT 跑到按钮底下。
+               */
+              className="h-8 w-full pl-2.5 pr-11 text-xs"
               onChange={(event) => onChange(event.target.value)}
             />
             {/*
              * 日历按钮 —— 打开**原生**日期时间选择器（`showPicker()`）。
              *
-             * 位置：`right-7`（距输入框右边缘 28px），刷新键在 `right-1`（4px）——
-             * 两个按钮各占 24px 的槽位，中间留 2px，**永远不可能重叠**。
-             * 输入框留 `pr-14`（56px），文字 MUST NOT 跑到按钮底下。
+             * 位置：`right-6`（距输入框右边缘 24px），刷新键在 `right-1`（4px）——
+             * 两个按钮各占 20px 的槽位，首尾相接、**永远不会重叠**。
              */}
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="absolute right-7 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="absolute right-6 top-1/2 h-5 w-5 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5"
               aria-label="Open date and time picker"
               title="Open date and time picker"
               onClick={openDateTimePicker}
@@ -166,7 +184,7 @@ export default function ConverterInput({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="absolute right-1 top-1/2 h-5 w-5 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5"
               aria-label="Refresh to the current time"
               title="Refresh to the current time"
               onClick={onRefresh}
@@ -174,29 +192,75 @@ export default function ConverterInput({
               <RotateCw />
             </Button>
           </div>
-        </div>
-      ) : (
-        <div className="relative">
-          <Input
-            value={value}
-            spellCheck={false}
-            autoComplete="off"
-            inputMode="numeric"
-            placeholder="1765900000.123"
-            aria-label="Unix timestamp"
-            className="h-8 w-full pl-2.5 pr-9 font-mono text-xs tabular-nums"
-            onChange={(event) => onChange(event.target.value)}
-          />
+
+          {/*
+           * **应用键（→）** —— 把输入框的**草稿**提交给下面的时区清单（FR-066）。
+           *
+           * 为什么要有它：输入框是**草稿**，打字不该让下面每一行都跟着跳。
+           * 用户改完再点一下 →，清单才更新。
+           *
+           * ⚠️ 它在输入框**外面**（右侧），不是输入框里的第三个图标 ——
+           * 它的动作作用于**下面的清单**，不是作用于输入框本身。
+           *
+           * 有未应用的改动（`pending`）时换成实心样式 —— 否则用户改完就忘了点。
+           */}
           <Button
             type="button"
-            variant="ghost"
+            variant={pending ? 'default' : 'ghost'}
             size="icon-sm"
-            className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-            aria-label="Refresh to the current time"
-            title="Refresh to the current time"
-            onClick={onRefresh}
+            className={cn(
+              'h-6 w-6 shrink-0 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
+              pending &&
+                'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
+            )}
+            aria-label="Apply to the time zones below"
+            title="Apply to the time zones below"
+            onClick={onApply}
           >
-            <RotateCw />
+            <ArrowRight />
+          </Button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-1">
+          <div className="relative min-w-0 flex-1">
+            <Input
+              value={value}
+              spellCheck={false}
+              autoComplete="off"
+              inputMode="numeric"
+              placeholder="1765900000.123"
+              aria-label="Unix timestamp"
+              className="h-8 w-full pl-2.5 pr-7 font-mono text-xs tabular-nums"
+              onChange={(event) => onChange(event.target.value)}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="absolute right-1 top-1/2 h-5 w-5 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5"
+              aria-label="Refresh to the current time"
+              title="Refresh to the current time"
+              onClick={onRefresh}
+            >
+              <RotateCw />
+            </Button>
+          </div>
+
+          {/* 应用键（→）—— 与 Date & Time 方向**同一个**动作（FR-066）。 */}
+          <Button
+            type="button"
+            variant={pending ? 'default' : 'ghost'}
+            size="icon-sm"
+            className={cn(
+              'h-6 w-6 shrink-0 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
+              pending &&
+                'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
+            )}
+            aria-label="Apply to the time zones below"
+            title="Apply to the time zones below"
+            onClick={onApply}
+          >
+            <ArrowRight />
           </Button>
         </div>
       )}

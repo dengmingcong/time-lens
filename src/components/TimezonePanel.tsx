@@ -14,6 +14,8 @@ import { getTimezoneCatalog, searchTimezones } from '../lib/timezone';
 import type { TimezoneCatalogItem } from '../lib/timezone';
 import { formatUtcOffsetLabel } from '../lib/timezone-format';
 import { getRecentTimezones } from '../shared/recent-storage';
+import { onStorageChanged } from '../shared/storage';
+import { STORAGE_KEY_RECENT_TIMEZONES } from '../shared/constants';
 import type { RecentTimezoneEntry } from '../shared/types';
 
 /** 每个洲在「未搜索」状态下最多展示的条目数（避免一次渲染 400+ 个节点）。 */
@@ -79,16 +81,35 @@ export function TimezonePanel({
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<RecentTimezoneEntry[]>([]);
 
-  // 展开即读「最近使用」；未搜索时才展示 Recent 组
+  /**
+   * 「最近使用」的读取 —— **两个时区选择框共用同一份数据**（FR-068）。
+   *
+   * 「添加时区」与「输入时区选择器」写的是同一个存储键
+   * （`settings.recentTimezones`）→ 一个改了，另一个 MUST 跟着变。
+   *
+   * 订阅 `chrome.storage.onChanged`（`shared/storage.ts` 里既有的机制）而不是
+   * 各读各的：面板是**常驻挂载**的（展开时才渲染内容，但组件一直在树上），
+   * 只在挂载时读一次的话，另一边改完它不会更新。
+   */
   useEffect(() => {
     let cancelled = false;
-    void getRecentTimezones().then((entries) => {
-      if (!cancelled) {
-        setRecent(entries);
+    const load = (): void => {
+      void getRecentTimezones().then((entries) => {
+        if (!cancelled) {
+          setRecent(entries);
+        }
+      });
+    };
+    load();
+    const unsubscribe = onStorageChanged((changes, areaName) => {
+      if (areaName !== 'local' || !(STORAGE_KEY_RECENT_TIMEZONES in changes)) {
+        return;
       }
+      load();
     });
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, []);
 
@@ -237,11 +258,22 @@ export interface TimezoneSelectProps {
   onSelect: (timezoneId: string) => void;
 }
 
-/** 触发器宽度（px）—— 400px 弹窗里与日期时间输入框同一行。 */
-const TRIGGER_WIDTH = 148;
+/**
+ * 触发器宽度（px）—— 400px 弹窗里与日期时间输入框同一行。
+ *
+ * ⚠️ 148 → 136：Date & Time 那一行还要塞下「应用键（→）」，
+ * 而原生日期时间输入框的文字宽度**随语言而变**（最宽的英文格式
+ * `12/25/2026, 09:55:42 PM` 约 152px）→ 挤掉的是**文字**，不是空白。
+ * 136px 让输入框的可用文字宽度维持在 136px，与加按钮之前**一模一样**。
+ */
+const TRIGGER_WIDTH = 136;
 
-/** 浮层宽度（px）—— 比触发器宽，候选行的 IANA 标识才不会截断（契约约束 71）。 */
-const PANEL_WIDTH = 260;
+/**
+ * 浮层宽度（px）的**兜底值** —— 量不出来时（首帧 / 无布局环境）用。
+ *
+ * = 弹窗画布 400px − 画布内边距 24px − 卡片边框 2px − 卡片内边距 16px。
+ */
+const FALLBACK_PANEL_WIDTH = 358;
 
 /** 浮层高度（px）—— 有界滚动区，内容自己滚（契约约束 71）。 */
 const PANEL_HEIGHT = 280;
@@ -268,10 +300,11 @@ const NO_LISTED_IDS: ReadonlySet<string> = new Set<string>();
  * ## 为什么面板比触发器宽
  *
  * 契约约束 34-f 写的是「下拉宽度 = 触发器宽度」（业界默认）。但这里的触发器只有
- * ~148px，而候选行带 IANA 标识（最长 30 字符，如 `America/Argentina/Buenos_Aires`）
- * → 同宽必然截断，与约束 34-g「不截断」的目标冲突。故取固定 260px 并**左对齐**
- * 于触发器：触发器在输入行的**左端**（FR-062），面板的左边缘与它对齐 →
- * 面板完整落在画布内，画布右缘也不会被切掉。
+ * ~136px，而候选行带 IANA 标识（最长 30 字符，如 `America/Argentina/Buenos_Aires`）
+ * → 同宽必然截断，与约束 34-g「不截断」的目标冲突。
+ *
+ * 故取**整行宽**（触发器所在那一行的宽度）：与下方「添加时区」的浮层
+ * （`inset-x-0`，同样是整行宽）**左右边缘完全对齐**，两个时区选择框看起来一致。
  */
 export function TimezoneSelect({ value, onSelect }: TimezoneSelectProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
@@ -286,6 +319,13 @@ export function TimezoneSelect({ value, onSelect }: TimezoneSelectProps): React.
    * 固定 280px 的浮层会**超出画布下边缘** → 被画布的圆角裁掉（实测）。
    */
   const [panelHeight, setPanelHeight] = useState(PANEL_HEIGHT);
+  /**
+   * 浮层的宽度 —— **整行宽**（与下方「添加时区」的浮层一致）。
+   *
+   * 量的是**触发器所在那一行**（flex 容器）的宽度：浮层从触发器的左边缘展开，
+   * 宽度取整行 → 右边缘正好落在卡片的内容右缘上。
+   */
+  const [panelWidth, setPanelWidth] = useState(FALLBACK_PANEL_WIDTH);
 
   // 展开时量一次可用空间
   useLayoutEffect(() => {
@@ -293,8 +333,23 @@ export function TimezoneSelect({ value, onSelect }: TimezoneSelectProps): React.
       return;
     }
     const root = rootRef.current;
-    const canvas = root?.closest<HTMLElement>('[data-popup-canvas]');
-    if (!root || !canvas) {
+    if (!root) {
+      return;
+    }
+
+    /*
+     * 宽度 —— **整行宽**（与画布无关，先量它）。
+     *
+     * 量的是**触发器所在那一行**（flex 容器）的宽度：浮层从触发器的左边缘展开，
+     * 宽度取整行 → 右边缘正好落在卡片的内容右缘上，与下方「添加时区」的浮层
+     * （同样是整行宽）左右对齐。
+     */
+    const rowWidth = root.parentElement?.clientWidth ?? 0;
+    setPanelWidth(rowWidth > 0 ? rowWidth : FALLBACK_PANEL_WIDTH);
+
+    // 高度 —— 画布下边缘 → 触发器下边缘之间可用的空间
+    const canvas = root.closest<HTMLElement>('[data-popup-canvas]');
+    if (!canvas) {
       return;
     }
     const rootRect = root.getBoundingClientRect();
@@ -367,7 +422,7 @@ export function TimezoneSelect({ value, onSelect }: TimezoneSelectProps): React.
       </button>
 
       {/*
-       * 浮层 —— **向下**展开、**左对齐**于触发器。
+       * 浮层 —— **向下**展开、**左对齐**于触发器、**整行宽**。
        *
        * 触发器在输入卡片（弹窗顶部）的**左端**，向上展开会盖住头部（品牌 / 站点开关 /
        * 齿轮）—— 契约约束 34-f 要求头部 MUST 仍然看得见。向下展开则浮在时区卡片**上方**，
@@ -376,7 +431,7 @@ export function TimezoneSelect({ value, onSelect }: TimezoneSelectProps): React.
       {open ? (
         <div
           className="absolute left-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg"
-          style={{ width: PANEL_WIDTH, height: panelHeight }}
+          style={{ width: panelWidth, height: panelHeight }}
         >
           <TimezonePanel
             listedIds={NO_LISTED_IDS}

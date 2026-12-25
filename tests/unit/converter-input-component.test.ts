@@ -31,6 +31,7 @@ describe('ConverterInput', () => {
         value: '1704686400.123',
         onChange: () => undefined,
         onRefresh: () => undefined,
+        onApply: () => undefined,
         error: null,
       }),
     );
@@ -47,6 +48,7 @@ describe('ConverterInput', () => {
         value: '1704686400.123',
         onChange: () => undefined,
         onRefresh: () => undefined,
+        onApply: () => undefined,
         error: null,
       }),
     );
@@ -64,7 +66,7 @@ describe('ConverterInput', () => {
     expect(refresh?.getAttribute('class')).toContain('absolute');
 
     // 输入框 MUST 给按钮留出位置（文字 MUST NOT 跑到按钮底下）
-    expect(input?.getAttribute('class')).toContain('pr-9');
+    expect(input?.getAttribute('class')).toContain('pr-7');
   });
 
   it('输入框里的文字 MUST 是 **12px**（`text-xs`，契约 §2.2 的「正文」档）', () => {
@@ -74,6 +76,7 @@ describe('ConverterInput', () => {
         value: '1704686400.123',
         onChange: () => undefined,
         onRefresh: () => undefined,
+        onApply: () => undefined,
         error: null,
       }),
     );
@@ -93,6 +96,7 @@ describe('ConverterInput —— Date & Time 方向', () => {
     value: '2024-01-08T04:00:00',
     onChange: () => undefined,
     onRefresh: () => undefined,
+    onApply: () => undefined,
     error: null,
     inputTimezone: 'Asia/Shanghai',
     onTimezoneChange: () => undefined,
@@ -119,8 +123,8 @@ describe('ConverterInput —— Date & Time 方向', () => {
     expect(frame?.getAttribute('class')).toContain('relative');
     expect(frame?.contains(refresh as HTMLElement)).toBe(true);
 
-    // 输入框 MUST 给「刷新键 + 日历键」都留出位置（`pr-14` = 56px）
-    expect(input?.getAttribute('class')).toContain('pr-14');
+    // 输入框 MUST 给「刷新键 + 日历键」都留出位置（`pr-11` = 44px）
+    expect(input?.getAttribute('class')).toContain('pr-11');
     // 刷新键 MUST 在输入框**最右端**（`right-1` = 4px）
     expect(refresh?.getAttribute('class')).toContain('right-1');
   });
@@ -132,11 +136,11 @@ describe('ConverterInput —— Date & Time 方向', () => {
     // 隐藏 UA 自绘图标的开关（规则在 `src/style.css`）
     expect(input?.getAttribute('data-native-picker-hidden')).toBe('true');
 
-    // 自建的日历按钮：在输入框内部，排在刷新键左边（`right-7` = 28px）
+    // 自建的日历按钮：在输入框内部，排在刷新键左边（`right-6` = 24px）
     const calendar = container.querySelector('[aria-label="Open date and time picker"]');
     expect(calendar).not.toBeNull();
     expect(input?.parentElement?.contains(calendar as HTMLElement)).toBe(true);
-    expect(calendar?.getAttribute('class')).toContain('right-7');
+    expect(calendar?.getAttribute('class')).toContain('right-6');
 
     // 两个按钮各占 24px 槽位 → 永远不会重叠
     const refresh = container.querySelector('[aria-label="Refresh to the current time"]');
@@ -187,12 +191,80 @@ describe('ConverterInput —— Date & Time 方向', () => {
         value: '1704686400.123',
         onChange: () => undefined,
         onRefresh: () => undefined,
+        onApply: () => undefined,
         error: null,
       }),
     );
 
     expect(container.querySelector('[aria-label="Input time zone"]')).toBeNull();
     expect(container.querySelector('input')?.getAttribute('type')).not.toBe('datetime-local');
+  });
+});
+
+describe('ConverterInput —— 应用键（→）', () => {
+  const datetimeProps = {
+    mode: 'datetime' as const,
+    value: '2024-01-08T04:00:00',
+    onChange: () => undefined,
+    onRefresh: () => undefined,
+    onApply: () => undefined,
+    error: null,
+    inputTimezone: 'Asia/Shanghai',
+    onTimezoneChange: () => undefined,
+  };
+
+  it('MUST 在**输入框后面**（DOM 顺序：输入框 → 应用键），且两个方向都有', () => {
+    for (const mode of ['timestamp', 'datetime'] as const) {
+      const { container } = render(
+        createElement(ConverterInput, {
+          ...datetimeProps,
+          mode,
+          ...(mode === 'timestamp' ? { inputTimezone: undefined } : {}),
+        }),
+      );
+
+      const input = container.querySelector('input');
+      const apply = container.querySelector('[aria-label="Apply to the time zones below"]');
+      expect(input).not.toBeNull();
+      expect(apply).not.toBeNull();
+
+      // 应用键 MUST 排在输入框**之后**
+      const order = apply?.compareDocumentPosition(input as Node) ?? 0;
+      expect(order & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+
+      // MUST NOT 画在输入框**里面**（它的动作作用于下面的清单，不是输入框本身）
+      expect(input?.parentElement?.contains(apply as HTMLElement)).toBe(false);
+
+      cleanup();
+    }
+  });
+
+  it('点应用键 MUST 调 `onApply`', () => {
+    const onApply = vi.fn();
+    const { container } = render(createElement(ConverterInput, { ...datetimeProps, onApply }));
+
+    const apply = container.querySelector('[aria-label="Apply to the time zones below"]');
+    act(() => {
+      apply?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(onApply).toHaveBeenCalledTimes(1);
+  });
+
+  it('有**未应用的改动**时 MUST 点亮（`bg-primary`）；没有时 MUST 是幽灵按钮', () => {
+    const { container, rerender } = render(
+      createElement(ConverterInput, { ...datetimeProps, pending: false }),
+    );
+
+    const apply = () => container.querySelector('[aria-label="Apply to the time zones below"]');
+    expect(apply()?.getAttribute('class')).not.toContain('bg-primary');
+
+    act(() => {
+      rerender(createElement(ConverterInput, { ...datetimeProps, pending: true }));
+    });
+
+    // 有未应用的改动 → 按钮 MUST 显眼（否则用户改完就忘了点）
+    expect(apply()?.getAttribute('class')).toContain('bg-primary');
   });
 });
 
@@ -220,6 +292,7 @@ describe('ModeToggle', () => {
         value: '1704686400.123',
         onChange: () => undefined,
         onRefresh: () => undefined,
+        onApply: () => undefined,
         error: null,
       }),
     );
@@ -234,6 +307,7 @@ describe('ModeToggle', () => {
           value: '2024-01-08T04:00:00.000Z',
           onChange: () => undefined,
           onRefresh: () => undefined,
+          onApply: () => undefined,
           error: null,
         }),
       );
