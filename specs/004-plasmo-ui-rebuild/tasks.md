@@ -301,6 +301,10 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - 有头 Chrome 159 实测：原生日历图标**已消失**；自建日历键 173~197、刷新键 197~221，**零重叠**；点日历键 `showPicker()` 未抛错。
   - `pnpm typecheck` 0 errors · `pnpm lint` 0 warnings · `pnpm format:check` 通过 · `pnpm test` **542 passed（38 个文件）** · `pnpm build` 成功。
 
+- [X] T104 用户调整（2026-12-25）：**交换时区选择框与输入框的位置** —— 时区选择框挪到输入框**左边**；浮层相应改为**左对齐**于触发器（触发器在输入行左端）；同步 spec.md FR-062、契约约束 69 / 71 与 §3.1 结构图、research.md D40、CHANGELOG
+  - 实测（有头 Chrome 159）：时区框 x=21..169、输入框 x=175..379、浮层 21..281 × 177..346 **完整落在画布内**，无元素越出 400px。
+  - `pnpm typecheck` 0 errors · `pnpm lint` 0 warnings · `pnpm format:check` 通过 · `pnpm test` **542 passed（38 个文件）** · `pnpm build` 成功。
+
 **Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择器（可搜索、已持久化）
 
 ---

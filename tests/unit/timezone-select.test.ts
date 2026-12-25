@@ -141,7 +141,7 @@ describe('展开态', () => {
     expect(searchInput(container)).toBeNull();
   });
 
-  it('浮层 MUST **向下**展开（触发器在输入卡片顶部，向上会盖住头部）', () => {
+  it('浮层 MUST **向下**展开、**左对齐**于触发器（触发器在输入行左端）', () => {
     const { container } = renderSelect();
 
     act(() => {
@@ -152,8 +152,9 @@ describe('展开态', () => {
     expect(panel).not.toBeNull();
     expect(panel?.getAttribute('class')).toContain('top-full');
     expect(panel?.getAttribute('class')).not.toContain('bottom-full');
-    // 右对齐于触发器（触发器很窄，面板更宽 → 靠右才不会溢出画布）
-    expect(panel?.getAttribute('class')).toContain('right-0');
+    // 左对齐于触发器（触发器在输入行的左端 → 面板左边缘与它对齐）
+    expect(panel?.getAttribute('class')).toContain('left-0');
+    expect(panel?.getAttribute('class')).not.toContain('right-0');
   });
 
   it('候选 MUST NOT 带「已添加」对勾（与时区清单相互独立）', () => {

@@ -269,8 +269,9 @@ const NO_LISTED_IDS: ReadonlySet<string> = new Set<string>();
  *
  * 契约约束 34-f 写的是「下拉宽度 = 触发器宽度」（业界默认）。但这里的触发器只有
  * ~148px，而候选行带 IANA 标识（最长 30 字符，如 `America/Argentina/Buenos_Aires`）
- * → 同宽必然截断，与约束 34-g「不截断」的目标冲突。故取固定 260px 并**右对齐**
- * 于触发器：仍然完全落在画布内，画布左缘也不会被切掉。
+ * → 同宽必然截断，与约束 34-g「不截断」的目标冲突。故取固定 260px 并**左对齐**
+ * 于触发器：触发器在输入行的**左端**（FR-062），面板的左边缘与它对齐 →
+ * 面板完整落在画布内，画布右缘也不会被切掉。
  */
 export function TimezoneSelect({ value, onSelect }: TimezoneSelectProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
@@ -366,15 +367,15 @@ export function TimezoneSelect({ value, onSelect }: TimezoneSelectProps): React.
       </button>
 
       {/*
-       * 浮层 —— **向下**展开、右对齐于触发器。
+       * 浮层 —— **向下**展开、**左对齐**于触发器。
        *
-       * 触发器在输入卡片（弹窗顶部），向上展开会盖住头部（品牌 / 站点开关 / 齿轮）
-       * —— 契约约束 34-f 要求头部 MUST 仍然看得见。向下展开则浮在时区卡片**上方**，
+       * 触发器在输入卡片（弹窗顶部）的**左端**，向上展开会盖住头部（品牌 / 站点开关 /
+       * 齿轮）—— 契约约束 34-f 要求头部 MUST 仍然看得见。向下展开则浮在时区卡片**上方**，
        * 与「添加时区」的面板是同一种「浮在主页上方」的层。
        */}
       {open ? (
         <div
-          className="absolute right-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg"
+          className="absolute left-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg"
           style={{ width: PANEL_WIDTH, height: panelHeight }}
         >
           <TimezonePanel

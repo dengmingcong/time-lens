@@ -109,6 +109,16 @@ export default function ConverterInput({
          * 两者之间留 4px 的缝，谁也不压谁。
          */
         <div className="flex items-start gap-1.5">
+          {/*
+           * **时区选择框在输入框的左边**（FR-062）。
+           *
+           * 它解释的是「输入的墙上时间属于哪个时区」—— 语义上更像是**输入的修饰**，
+           * 放在输入框左边，读起来是「用这个时区读右边的时刻」。
+           */}
+          {inputTimezone && onTimezoneChange ? (
+            <TimezoneSelect value={inputTimezone} onSelect={onTimezoneChange} />
+          ) : null}
+
           <div className="relative min-w-0 flex-1">
             <Input
               ref={datetimeInputRef}
@@ -164,10 +174,6 @@ export default function ConverterInput({
               <RotateCw />
             </Button>
           </div>
-
-          {inputTimezone && onTimezoneChange ? (
-            <TimezoneSelect value={inputTimezone} onSelect={onTimezoneChange} />
-          ) : null}
         </div>
       ) : (
         <div className="relative">

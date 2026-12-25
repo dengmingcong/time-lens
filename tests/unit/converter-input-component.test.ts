@@ -161,13 +161,23 @@ describe('ConverterInput —— Date & Time 方向', () => {
     expect(showPicker).toHaveBeenCalled();
   });
 
-  it('输入框**右边** MUST 有时区选择框（FR-062）', () => {
+  it('输入框**左边** MUST 有时区选择框（FR-062）', () => {
     const { container } = render(createElement(ConverterInput, datetimeProps));
 
     const trigger = container.querySelector('[aria-label="Input time zone"]');
     expect(trigger).not.toBeNull();
     // 显示当前选中的时区（IANA 标识）
     expect(trigger?.textContent).toContain('Asia/Shanghai');
+
+    // 位置：时区选择框在**输入框左边**（同一行）
+    // ⚠️ jsdom 没有布局引擎（`getBoundingClientRect()` 恒为 0）→ 用**DOM 顺序**断言
+    const input = container.querySelector('input');
+    expect(input).not.toBeNull();
+    const follows = trigger?.compareDocumentPosition(input as Node) ?? 0;
+    expect(follows & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 两者同属一行（同一个 flex 容器）
+    const zoneRoot = trigger?.closest('div.shrink-0');
+    expect(zoneRoot?.parentElement).toBe(input?.parentElement?.parentElement);
   });
 
   it('Unix Time 方向 MUST NOT 出现时区选择框', () => {
