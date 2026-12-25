@@ -1,7 +1,7 @@
 /**
  * 弹窗**双向转换器**的纯逻辑 —— 无 React 依赖，可直接单测。
  *
- * 契约：contracts/popup-ui.md §3.1；FR-029~FR-035。
+ * 契约：contracts/popup-ui.md §3.1 / §3.4；FR-029~FR-035、FR-062。
  *
  * 四条硬性规则：
  *
@@ -9,14 +9,15 @@
  *    另一个方向，也 MUST NOT 静默改写对方已输入的内容（FR-035）。
  * 2. 时间戳方向：预填当前时刻的「10 位整数 + 三位小数」；刷新时保持**用户粘贴
  *    时的形态**（FR-030 / FR031）。
- * 3. 日期时间方向：预填当前 **UTC** 时刻的 **ISO** 表示；解析按「当前格式优先、
- *    ISO 兜底」（FR-033）；刷新时保持**用户所采用的那种格式**（FR-033）。
+ * 3. 日期时间方向：输入是**日期时间选择控件**（原生 `datetime-local`），值是
+ *    **墙上时间**；它属于**所选输入时区**（FR-032 / FR-033 / FR-062），
+ *    刷新时回填该时区下的当前时刻。
  * 4. 日期时间方向 MUST **不展示、复制或以任何形式呈现 Unix 时间戳**（FR-035）。
  */
 
 import { detectTimestampShape, formatTimestampByShape, parseTimestamp } from '../lib/timestamp';
 import type { TimestampShape } from '../lib/timestamp';
-import { formatByPattern, getLocalTimezoneId, parseDateTimeInput } from '../lib/format-parser';
+import { formatDateTimeLocalValue, parseDateTimeLocalInput } from '../lib/format-parser';
 
 /** 输入方向。 */
 export type ConverterMode = 'timestamp' | 'datetime';
@@ -29,24 +30,28 @@ export type TimestampParseResult =
   { ok: true; epochMs: number; source: 'timestamp' } | { ok: false; error: string };
 
 /** 日期时间方向的解析结果。 */
-export type DatetimeParseResult =
-  { ok: true; epochMs: number; source: 'pattern' | 'iso' } | { ok: false; error: string };
+export type DatetimeParseResult = { ok: true; epochMs: number } | { ok: false; error: string };
 
 /** 时间戳方向的错误提示（英文）。 */
 export const TIMESTAMP_ERROR =
   'Invalid timestamp. Enter a 10-digit, 13-digit, or fractional Unix timestamp.';
 
 /** 日期时间方向的错误提示（英文）。 */
-export const DATETIME_ERROR = 'Invalid date and time. Enter a value such as 2026-12-16 16:13:20.';
+export const DATETIME_ERROR = 'Invalid date and time. Pick a valid date and time.';
 
 /** 时间戳方向的预填文本：当前时刻，10 位整数 + 三位小数。 */
 export function buildTimestampPrefill(now: number): string {
   return formatTimestampByShape(DEFAULT_TIMESTAMP_SHAPE, now);
 }
 
-/** 日期时间方向的预填文本：当前 **UTC** 时刻的 ISO 表示。 */
-export function buildDatetimePrefill(now: number): string {
-  return new Date(now).toISOString();
+/**
+ * 日期时间方向的预填值：**所选输入时区**下的当前时刻。
+ *
+ * 形态是原生日期时间选择控件的值（`YYYY-MM-DDTHH:mm:ss`）—— 墙上时间，
+ * 不带时区信息（FR-032）。
+ */
+export function buildDatetimePrefill(now: number, timezoneId: string): string {
+  return formatDateTimeLocalValue(now, timezoneId);
 }
 
 /**
@@ -74,34 +79,34 @@ export function resolveTimestampShape(text: string, fallback: TimestampShape): T
 /**
  * 解析日期时间方向的输入。
  *
- * 「当前格式优先、ISO 兜底」的组合逻辑 MUST 落在**同一处**（FR-033）——
- * 本模块直接委托记号引擎的 `parseDateTimeInput`。
+ * 值是**墙上时间**（原生选择控件的形态），按**所选输入时区**理解（FR-033）。
+ * 空值（用户清空 / 正在输入）MUST NOT 报错 —— 那不是「非法输入」，
+ * 只是「还没填完」。
  */
-export function parseDatetimeInput(text: string, pattern: string): DatetimeParseResult {
-  const parsed = parseDateTimeInput(text, pattern);
-  if (!parsed) {
+export function parseDatetimeInput(text: string, timezoneId: string): DatetimeParseResult {
+  if (!text.trim()) {
+    return { ok: false, error: '' };
+  }
+  const epochMs = parseDateTimeLocalInput(text, timezoneId);
+  if (epochMs === null) {
     return { ok: false, error: DATETIME_ERROR };
   }
-  return { ok: true, epochMs: parsed.epochMs, source: parsed.source };
+  return { ok: true, epochMs };
 }
 
 /**
- * 刷新时该回填什么文本。
+ * 刷新时该回填什么内容。
  *
  * - 时间戳方向：保持**用户粘贴的形态**（`shape`）。
- * - 日期时间方向：保持**用户所采用的那种格式** —— ISO 就用 ISO，自定义格式就用
- *   自定义格式（FR-033）。
+ * - 日期时间方向：回填**所选输入时区**下的当前时刻（FR-032）。
  */
 export function buildRefreshText(
   mode: ConverterMode,
   now: number,
-  options: { shape: TimestampShape; pattern: string; source: 'pattern' | 'iso' | null },
+  options: { shape: TimestampShape; timezoneId: string },
 ): string {
   if (mode === 'timestamp') {
     return formatTimestampByShape(options.shape, now);
   }
-  if (options.source === 'iso') {
-    return buildDatetimePrefill(now);
-  }
-  return formatByPattern(now, getLocalTimezoneId(), options.pattern);
+  return formatDateTimeLocalValue(now, options.timezoneId);
 }

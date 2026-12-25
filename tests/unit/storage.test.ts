@@ -77,7 +77,7 @@ describe('写入失败 MUST 抛错', () => {
 });
 
 describe('时区列表的规范化', () => {
-  it('丢弃非法 ID、丢弃重复（保留首条）、截断到 5 条、压紧 order', async () => {
+  it('丢弃非法 ID、丢弃重复（保留首条）、截断到 4 条、压紧 order', async () => {
     setupChromeStorage({
       local: {
         [STORAGE_KEY_TIMEZONES]: [
@@ -95,15 +95,14 @@ describe('时区列表的规范化', () => {
 
     const timezones = await getTimezones();
 
-    // 6 条合法且互不重复 → 截断到**上限 5 条**
+    // 6 条合法且互不重复 → 截断到**上限 4 条**
     expect(timezones.map((item) => item.id)).toEqual([
       'Asia/Shanghai',
       'Europe/London',
       'America/New_York',
       'Europe/Paris',
-      'Asia/Tokyo',
     ]);
-    expect(timezones.map((item) => item.order)).toEqual([0, 1, 2, 3, 4]);
+    expect(timezones.map((item) => item.order)).toEqual([0, 1, 2, 3]);
   });
 
   it('缺失 displayName 时回填 CLDR 显示名', async () => {

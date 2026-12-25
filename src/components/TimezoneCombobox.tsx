@@ -1,23 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { TimezonePanel } from '@/components/TimezonePanel';
 import { cn } from '@/lib/utils';
-import { getTimezoneCatalog, searchTimezones } from '../lib/timezone';
-import type { TimezoneCatalogItem } from '../lib/timezone';
-import { formatUtcOffsetLabel } from '../lib/timezone-format';
-import { getRecentTimezones } from '../shared/recent-storage';
 import { MAX_TIMEZONES } from '../shared/constants';
-import type { RecentTimezoneEntry, TimezoneConfig } from '../shared/types';
+import type { TimezoneConfig } from '../shared/types';
 
 interface TimezoneComboboxProps {
   /** 当前已配置的时区（用于「满额禁用」与去重）。 */
@@ -25,9 +14,6 @@ interface TimezoneComboboxProps {
   /** 选中一个时区。 */
   onSelect: (timezoneId: string) => void;
 }
-
-/** 每个洲在「未搜索」状态下最多展示的条目数（避免一次渲染 400+ 个节点）。 */
-const MAX_ITEMS_PER_CONTINENT = 12;
 
 /** 浮层与入口之间的间隙（px）。 */
 const PANEL_GAP = 8;
@@ -67,24 +53,15 @@ const MIN_PANEL_HEIGHT = 120;
  * 回归）、拦截滚动事件；且 Radix `Select` **根本不可搜索**（契约约束 32）。
  *
  * ⚠️ MUST NOT 使用原生 `<select>`（契约约束 33）。
+ *
+ * 面板内容（搜索 + 分组 + 多维搜索）由 `TimezonePanel` 提供 ——
+ * 与「输入时区选择器」共用同一份实现（契约约束 70）。
  */
 export default function TimezoneCombobox({
   timezones,
   onSelect,
 }: TimezoneComboboxProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [recent, setRecent] = useState<RecentTimezoneEntry[]>([]);
-  /**
-   * 浮层的高度（px）—— **头部下方 → 入口上方**的那段空间。
-   *
-   * `null` = 还没量（首帧）→ 用类名里的兜底高度。
-   *
-   * 宽度**不用量**：浮层用 `inset-x-0`，宽度 = 触发器（入口）的宽度 ——
-   * 业界默认就是「下拉宽度 = 触发器宽度」（Radix `--radix-popover-trigger-width`、
-   * AntD `dropdownMatchSelectWidth`、MUI `popperWidth: 'same'`）。
-   */
-  const [panelHeight, setPanelHeight] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -92,17 +69,6 @@ export default function TimezoneCombobox({
   const listedIds = useMemo(() => new Set(timezones.map((item) => item.id)), [timezones]);
   /** 计算 UTC 偏移量的基准时刻 —— 选面板打开时取一次即可。 */
   const now = useMemo(() => Date.now(), [open]);
-
-  // 展开时：清空搜索词、读「最近使用」、聚焦输入框
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    setQuery('');
-    void getRecentTimezones().then(setRecent);
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
-    return () => window.clearTimeout(timer);
-  }, [open]);
 
   /**
    * 浮层的高度 —— **头部下方 → 入口上方**的那段空间。
@@ -117,6 +83,8 @@ export default function TimezoneCombobox({
    * 弹窗的高度是**内容驱动**的（清单越长弹窗越高），所以这段空间是浮动的：
    * 写死一个值要么留白、要么盖过头部。
    */
+  const [panelHeight, setPanelHeight] = useState<number | null>(null);
+
   useLayoutEffect(() => {
     if (!open) {
       return;
@@ -161,92 +129,12 @@ export default function TimezoneCombobox({
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
 
-  /** 搜索态：扁平结果（**包含**已添加的时区 —— 它们带对勾）。 */
-  const flatResults = useMemo(() => {
-    if (!query.trim()) {
-      return [];
-    }
-    return searchTimezones(query);
-  }, [query]);
-
-  /**
-   * 浏览态：Recent + 按洲分组。
-   *
-   * ⚠️ **已添加的时区 MUST 留在它本来的洲分组里**（MUST NOT 单独开一个「Added」组，
-   * 也 MUST NOT 把它提到洲分组的最前面）—— 它们在清单里已经有了，
-   * 选择面板里只需要标出「已添加」，不该被搬走、也不该打乱浏览顺序。
-   *
-   * `Recent` 组 MUST NOT 与洲分组重复 → 只收**不在清单里**的最近使用项。
-   */
-  const groups = useMemo(() => {
-    if (query.trim()) {
-      return [];
-    }
-    const byContinent = new Map<string, TimezoneCatalogItem[]>();
-    for (const item of getTimezoneCatalog()) {
-      const list = byContinent.get(item.continent);
-      if (list) {
-        list.push(item);
-      } else {
-        byContinent.set(item.continent, [item]);
-      }
-    }
-    return [...byContinent.entries()].map(([continent, items]) => ({
-      continent,
-      items: items.slice(0, MAX_ITEMS_PER_CONTINENT),
-    }));
-  }, [query]);
-
-  const recentItems = useMemo(() => {
-    if (query.trim()) {
-      return [];
-    }
-    const catalog = getTimezoneCatalog();
-    return recent
-      .map((entry) => catalog.find((item) => item.id === entry.timezoneId))
-      .filter((item): item is TimezoneCatalogItem => Boolean(item))
-      .filter((item) => !listedIds.has(item.id));
-  }, [recent, query, listedIds]);
-
   const handleSelect = (timezoneId: string): void => {
     // 已添加的时区带对勾且**不可再选** —— 但仍要收起面板。
     if (!listedIds.has(timezoneId)) {
       onSelect(timezoneId);
     }
     setOpen(false);
-    setQuery('');
-  };
-
-  /* ------------------------------------------------------------------ *
-   * 收起态：一个「长得像搜索框」的按钮
-   * ------------------------------------------------------------------ */
-
-  const renderItem = (item: TimezoneCatalogItem): React.JSX.Element => {
-    const added = listedIds.has(item.id);
-    return (
-      <CommandItem
-        key={item.id}
-        value={item.id}
-        // 已添加的时区**不可再选**（添加是幂等的），但 MUST 继续显示并带对勾。
-        disabled={added}
-        onSelect={() => handleSelect(item.id)}
-        className={added ? 'text-muted-foreground' : undefined}
-      >
-        <span className="truncate">{item.id}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-1.5">
-          {/* UTC 偏移量 —— 按**当前时刻**计算，夏令时切换时自动变化 */}
-          <span className="font-mono text-xs tabular-nums text-muted-foreground/80">
-            {formatUtcOffsetLabel(now, item.id)}
-          </span>
-          {added ? (
-            <Check
-              className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-              aria-label="Already added"
-            />
-          ) : null}
-        </span>
-      </CommandItem>
-    );
   };
 
   return (
@@ -320,55 +208,13 @@ export default function TimezoneCombobox({
           className="absolute inset-x-0 bottom-full z-30 mb-2 h-[200px] overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg"
           style={panelHeight ? { height: `${panelHeight}px` } : undefined}
         >
-          <Command
-            shouldFilter={false}
-            className="flex h-full w-full min-h-0 flex-col overflow-hidden"
-          >
-            {/*
-             * 搜索框 —— 浮层自己的第一行。
-             * 高度与收起态的入口按钮一致（32px），两处的手感一样。
-             */}
-            <div className="shrink-0 border-b border-border p-3">
-              <CommandInput
-                ref={inputRef}
-                value={query}
-                onValueChange={setQuery}
-                placeholder="Search time zone or UTC offset…"
-                wrapperClassName="rounded-md border border-border bg-background px-2 shadow-sm"
-                className="h-8 py-1"
-                // `Esc` MUST 关闭浮层，MUST NOT 关闭弹窗（契约约束 55）
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setOpen(false);
-                  }
-                }}
-              />
-            </div>
-
-            {/* 结果列表 —— 自己滚动，面板的高度是固定的 */}
-            <CommandList className="max-h-none min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-              {query.trim() ? (
-                <>
-                  <CommandEmpty>No time zone found.</CommandEmpty>
-                  {flatResults.map(renderItem)}
-                </>
-              ) : (
-                <>
-                  {recentItems.length > 0 ? (
-                    <CommandGroup heading="Recent">{recentItems.map(renderItem)}</CommandGroup>
-                  ) : null}
-
-                  {groups.map((group) => (
-                    <CommandGroup key={group.continent} heading={group.continent}>
-                      {group.items.map(renderItem)}
-                    </CommandGroup>
-                  ))}
-                </>
-              )}
-            </CommandList>
-          </Command>
+          <TimezonePanel
+            listedIds={listedIds}
+            now={now}
+            onSelect={handleSelect}
+            onClose={() => setOpen(false)}
+            inputRef={inputRef}
+          />
         </div>
       ) : null}
     </div>

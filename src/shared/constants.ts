@@ -16,6 +16,8 @@ export const STORAGE_KEY_SEARCH_HISTORY = 'settings.searchHistory';
 export const STORAGE_KEY_RECENT_TIMEZONES = 'settings.recentTimezones';
 /** 按站点记住的格式选择（v0.4.0 新增，仅本地）。 */
 export const STORAGE_KEY_SITE_FORMAT = 'settings.siteFormat';
+/** 输入时区（v0.4.2 新增，仅本地）—— Date & Time 方向的墙上时间属于哪个时区。 */
+export const STORAGE_KEY_INPUT_TIMEZONE = 'settings.inputTimezone';
 /** 被关闭站点清单的**本地镜像**（v0.4.0 新增，离线兜底）。 */
 export const STORAGE_KEY_DISABLED_MIRROR = 'disabledSites.mirror';
 
@@ -42,10 +44,11 @@ export const LEGACY_STORAGE_KEY_ENABLED_SITES = 'enabledSites';
 /**
  * 时区配置条数上限（FR-004）。
  *
- * v0.4.0 沿用 v0.3.0 的 **3** 条；本轮（用户反馈）放宽到 **5** 条 ——
- * 章程「附加约束 · 时区配置」的「最多 3 个」同步修订为「最多 5 个」。
+ * v0.4.0 沿用 v0.3.0 的 **3** 条；v0.4.1 放宽到 **5** 条（用户反馈）；
+ * v0.4.2 再收紧到 **4** 条（用户反馈：5 行会把弹窗画布撑破，research.md D38 / D39）——
+ * 章程「附加约束 · 时区配置」的「最多 3 个」→「5 个」→「**4 个**」。
  */
-export const MAX_TIMEZONES = 5;
+export const MAX_TIMEZONES = 4;
 /** 搜索历史条数上限（FR-006）。 */
 export const MAX_SEARCH_HISTORY = 10;
 /** Recent 分组的条数上限（FR-042）。 */

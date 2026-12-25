@@ -31,12 +31,17 @@ import {
   reorderDateTimeFormats,
   updateDateTimeFormat,
 } from './shared/format-storage';
+import {
+  getInputTimezone,
+  setInputTimezone as saveInputTimezone,
+} from './shared/input-timezone-storage';
 import { addRecentTimezone } from './shared/recent-storage';
 import { getSiteFormatId, setSiteFormatId } from './shared/site-format-storage';
 import { isSiteEnabled } from './shared/site-storage';
 import {
   getAutoDismissMs,
   ensureDefaultTimezone,
+  getBrowserTimezoneId,
   getTimezones,
   setAutoDismissMs,
 } from './shared/storage';
@@ -126,11 +131,23 @@ export default function Popup(): React.JSX.Element {
   const [mode, setMode] = useState<ConverterMode>('timestamp');
 
   const [timestampText, setTimestampText] = useState(() => buildTimestampPrefill(Date.now()));
-  const [datetimeText, setDatetimeText] = useState(() => buildDatetimePrefill(Date.now()));
+  /**
+   * Date & Time 方向的输入值 —— 原生日期时间选择控件的值形态
+   * （`YYYY-MM-DDTHH:mm:ss`，**墙上时间**，不带时区信息）。
+   */
+  const [datetimeText, setDatetimeText] = useState(() =>
+    buildDatetimePrefill(Date.now(), getBrowserTimezoneId()),
+  );
   const [timestampShape, setTimestampShape] = useState<
     'seconds10' | 'millis13' | 'seconds10fraction'
   >('seconds10fraction');
-  const [datetimeSource, setDatetimeSource] = useState<'pattern' | 'iso' | null>(null);
+
+  /**
+   * **输入时区** —— Date & Time 方向下「输入的墙上时间属于哪个时区」。
+   *
+   * 缺省 = 浏览器本地时区；用户改过之后记在本地存储里（FR-062 / FR-064）。
+   */
+  const [inputTimezone, setInputTimezone] = useState(() => getBrowserTimezoneId());
 
   const [epochMs, setEpochMs] = useState(() => Date.now());
   const [parseError, setParseError] = useState<string | null>(null);
@@ -170,11 +187,13 @@ export default function Popup(): React.JSX.Element {
       setSiteEnabled(site.enabled);
       setSitePending(false);
 
-      const [loadedTimezones, loadedFormats, loadedAutoDismiss] = await Promise.all([
-        getTimezones(),
-        getDateTimeFormats(),
-        getAutoDismissMs(),
-      ]);
+      const [loadedTimezones, loadedFormats, loadedAutoDismiss, loadedInputTimezone] =
+        await Promise.all([
+          getTimezones(),
+          getDateTimeFormats(),
+          getAutoDismissMs(),
+          getInputTimezone(),
+        ]);
       if (cancelled) {
         return;
       }
@@ -189,6 +208,15 @@ export default function Popup(): React.JSX.Element {
       setTimezonesState(timezones);
       setFormats(loadedFormats);
       setAutoDismissMsState(loadedAutoDismiss);
+
+      /*
+       * 输入时区 —— 读到用户选过的那个就用它，没选过就用**浏览器本地时区**。
+       *
+       * 预填的「当前时刻」MUST 保持是**那一刻**（只是改用所选时区呈现）——
+       * 否则时区一变，弹窗里的时间就跟着漂了。
+       */
+      setInputTimezone(loadedInputTimezone);
+      setDatetimeText(buildDatetimePrefill(Date.now(), loadedInputTimezone));
 
       // 「按站点记住的格式」—— 只在有 origin 时才有意义
       const remembered = site.origin
@@ -241,24 +269,23 @@ export default function Popup(): React.JSX.Element {
         return;
       }
 
-      const result = parseDatetimeInput(next, activePattern);
+      const result = parseDatetimeInput(next, inputTimezone);
       if (result.ok) {
         setEpochMs(result.epochMs);
-        setDatetimeSource(result.source);
         setParseError(null);
         return;
       }
-      setParseError(next.trim().length > 0 ? result.error : null);
+      // 空值 = 用户正在输入 / 清空 → **不报错**，也不改动当前时刻
+      setParseError(result.error.length > 0 ? result.error : null);
     },
-    [mode, setInputText, timestampShape, activePattern],
+    [mode, setInputText, timestampShape, inputTimezone],
   );
 
   const handleRefresh = useCallback(() => {
     const now = Date.now();
     const text = buildRefreshText(mode, now, {
       shape: timestampShape,
-      pattern: activePattern,
-      source: datetimeSource,
+      timezoneId: inputTimezone,
     });
     setInputText(text);
     setParseError(null);
@@ -270,12 +297,33 @@ export default function Popup(): React.JSX.Element {
       }
       return;
     }
-    const result = parseDatetimeInput(text, activePattern);
+    const result = parseDatetimeInput(text, inputTimezone);
     if (result.ok) {
       setEpochMs(result.epochMs);
-      setDatetimeSource(result.source);
     }
-  }, [mode, setInputText, timestampShape, activePattern, datetimeSource]);
+  }, [mode, setInputText, timestampShape, inputTimezone]);
+
+  /**
+   * 切换**输入时区** —— 同一个墙上时间按**新时区**重新解释（FR-033）。
+   *
+   * 墙上时间本身 MUST NOT 被改写：用户输入的是「16:13」，换时区后仍然是
+   * 「16:13」，只是它现在属于另一个时区。
+   */
+  const handleTimezoneChange = useCallback(
+    (timezoneId: string) => {
+      setInputTimezone(timezoneId);
+
+      const result = parseDatetimeInput(datetimeText, timezoneId);
+      if (result.ok) {
+        setEpochMs(result.epochMs);
+      }
+
+      void saveInputTimezone(timezoneId).catch((error: unknown) => {
+        console.warn('[TimeLens] Failed to persist the input time zone', error);
+      });
+    },
+    [datetimeText],
+  );
 
   const handleModeChange = useCallback((next: ConverterMode) => {
     setMode(next);
@@ -511,6 +559,8 @@ export default function Popup(): React.JSX.Element {
                 onChange={handleInputChange}
                 onRefresh={handleRefresh}
                 error={parseError}
+                inputTimezone={inputTimezone}
+                onTimezoneChange={handleTimezoneChange}
               />
             </section>
 

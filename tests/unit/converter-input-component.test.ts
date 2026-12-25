@@ -87,6 +87,69 @@ describe('ConverterInput', () => {
   });
 });
 
+describe('ConverterInput —— Date & Time 方向', () => {
+  const datetimeProps = {
+    mode: 'datetime' as const,
+    value: '2024-01-08T04:00:00',
+    onChange: () => undefined,
+    onRefresh: () => undefined,
+    error: null,
+    inputTimezone: 'Asia/Shanghai',
+    onTimezoneChange: () => undefined,
+  };
+
+  it('输入框 MUST 是**原生日期时间选择控件**（`datetime-local`）', () => {
+    const { container } = render(createElement(ConverterInput, datetimeProps));
+
+    const input = container.querySelector('input');
+    expect(input?.getAttribute('type')).toBe('datetime-local');
+    // 秒可编辑 → `step="1"`（与 openreplay 的 timestamp converter 一致）
+    expect(input?.getAttribute('step')).toBe('1');
+  });
+
+  it('刷新键 MUST 仍在输入框**内部**，但 MUST NOT 压住原生选择器图标', () => {
+    const { container } = render(createElement(ConverterInput, datetimeProps));
+
+    const input = container.querySelector('input');
+    const refresh = container.querySelector('[aria-label="Refresh to the current time"]');
+    expect(refresh).not.toBeNull();
+
+    // 两者共用同一个**定位容器** —— 按钮是**画在输入框里**的
+    const frame = input?.parentElement;
+    expect(frame?.getAttribute('class')).toContain('relative');
+    expect(frame?.contains(refresh as HTMLElement)).toBe(true);
+
+    // 输入框 MUST 给「刷新键 + 原生图标」都留出位置（`pr-16` = 64px）
+    expect(input?.getAttribute('class')).toContain('pr-16');
+    // 刷新键 MUST 排在原生图标**左边**（`right-8` = 32px 处）
+    expect(refresh?.getAttribute('class')).toContain('right-8');
+  });
+
+  it('输入框**右边** MUST 有时区选择框（FR-062）', () => {
+    const { container } = render(createElement(ConverterInput, datetimeProps));
+
+    const trigger = container.querySelector('[aria-label="Input time zone"]');
+    expect(trigger).not.toBeNull();
+    // 显示当前选中的时区（IANA 标识）
+    expect(trigger?.textContent).toContain('Asia/Shanghai');
+  });
+
+  it('Unix Time 方向 MUST NOT 出现时区选择框', () => {
+    const { container } = render(
+      createElement(ConverterInput, {
+        mode: 'timestamp',
+        value: '1704686400.123',
+        onChange: () => undefined,
+        onRefresh: () => undefined,
+        error: null,
+      }),
+    );
+
+    expect(container.querySelector('[aria-label="Input time zone"]')).toBeNull();
+    expect(container.querySelector('input')?.getAttribute('type')).not.toBe('datetime-local');
+  });
+});
+
 describe('ModeToggle', () => {
   it('两个按钮 MUST 用说清「是哪种时间」的文案', () => {
     const { container } = render(

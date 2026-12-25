@@ -256,6 +256,51 @@ description: "Task list for Plasmo 底座与全新界面重构"
 
 ---
 
+## Phase 9: 用户反馈轮（2026-12-25）：时区上限 5 → 4；Date & Time 改用日期时间选择控件 + 输入时区选择器
+
+**Purpose**: 落实用户本轮的两条要求：
+
+1. **时区上限由 5 收到 4**（章程 v1.5.0 → v1.6.0，附加约束同步修订）；
+2. **Date & Time 输入框改成「日期时间选择控件」**（原生 `<input type="datetime-local">`，
+   与 openreplay 的 timestamp converter 一致：左侧分段可单独键入年月日时分秒，
+   右侧自带日历+时钟图标点开即选），**并在输入框右边放一个时区选择框**
+   （复用现有 `TimezoneCombobox` 的搜索面板机制，候选为全部 419 个 IANA 时区、
+   可搜索；选择结果记入本地存储 `settings.inputTimezone`，默认浏览器本地时区）。
+
+**用户已确认（2026-12-25）**：① 控件形态 = 原生 `datetime-local`（可分段键入 + 控件选择）；
+② 时区选择框 = 复用现有 `TimezoneCombobox`；③ 候选范围 = 全部 419 个 IANA 时区（可搜索）；
+④ 选择结果 = 记住（存本地）。
+
+**⚠️ 影响面**：Date & Time 方向的**输入**语义由「按用户格式串解析的文本」改为
+「**所选时区下的墙上时间**」——FR-032 / FR-033 MUST 随之改写；格式串列表**仍然**
+决定时区清单的**输出**渲染（FR-036 不变）。Unix Time 方向完全不受影响。
+
+### 9A 规格与契约同步
+
+- [X] T090 更新 `specs/004-plasmo-ui-rebuild/spec.md`：① 时区数量上限 5 → 4（对比表 L27、澄清记录 L117、章程偏离表 L174）；② FR-032 改为「预填**所选输入时区**下的当前时刻」；③ FR-033 改为「输入框里的墙上时间 MUST 按**所选输入时区**理解」；④ 新增 FR-062 ~ FR-065（输入时区选择器：位置 / 候选 / 持久化 / 默认值）；⑤ 需求索引表 L47~48 更新
+- [X] T091 更新 `contracts/popup-ui.md`：§3.1 结构图（输入卡片）+ 约束 39 / 39-a（5 → 4）+ 新增约束 63 ~ 67（日期时间控件、输入时区选择器）
+- [X] T092 更新 `specs/004-plasmo-ui-rebuild/data-model.md`：时区清单 1–5 → 1–4；新增存储键 `settings.inputTimezone` 与其规范化规则
+- [X] T093 更新 `specs/004-plasmo-ui-rebuild/research.md`：新增 **D39**（上限 5 → 4）与 **D40**（日期时间选择控件 + 输入时区选择器的取舍）
+- [X] T094 更新 `.specify/memory/constitution.md`：「附加约束 · 时区配置」的「最多 5 个」→ 「最多 **4** 个」；版本 v1.5.0 → **v1.6.0**；最后修订日期更新；**提交前 MUST 移除**顶部的同步影响报告
+
+### 9B 实现
+
+- [X] T095 [P] 更新 `src/shared/constants.ts`：`MAX_TIMEZONES` 由 `5` 改为 `4`（唯一真源）；新增 `STORAGE_KEY_INPUT_TIMEZONE = 'settings.inputTimezone'`
+- [X] T096 [P] 更新 `src/lib/format-parser.ts`：新增 `wallTimeToEpochMsInZone(parts, timezoneId)`（**显式时区**的墙上时间 → epochMs）；新增 `parseDateTimeLocalInput(text, timezoneId)`（解析 `YYYY-MM-DDTHH:mm(:ss)`）与 `formatDateTimeLocalValue(epochMs, timezoneId)`（生成同一形态）；⚠️ DST 纠偏 MUST 与**浏览器一致** —— 实测原「两遍纠偏」在**重复的小时**上取到较晚的那个，与 Chrome/V8 不符 → 改为「±24h 探测 + 墙钟匹配 + 取较早者」（2468 个样本零差异，research.md D41）
+- [X] T097 [P] 创建 `src/shared/input-timezone-storage.ts`：`getInputTimezone()`（读不到 / 非法 → 浏览器本地时区）与 `setInputTimezone(timezoneId)`（写入前校验 IANA 合法性，写入失败抛错）
+- [X] T098 抽出 `src/components/TimezonePanel.tsx`：把 `TimezoneCombobox` 的搜索面板（Recent + 洲分组 + 多维搜索 + UTC 偏移 + 已添加对勾）拆成**可复用**组件；`TimezoneCombobox` 改为复用它且**行为不变**；同文件新增 `TimezoneSelect`（紧凑触发器 + **向下**展开的面板）
+- [X] T099 更新 `src/components/ConverterInput.tsx`：Date & Time 方向 MUST 渲染原生 `<input type="datetime-local" step="1">`（分段可键入 + 自带选择器），其**右侧**接入 `TimezoneSelect`；刷新键仍留在输入框内部（但 MUST NOT 压住原生选择器图标）；Unix Time 方向 MUST **一字不改**
+- [X] T100 更新 `src/popup.tsx`：启动时读取输入时区并预填；Date & Time 输入变更 → 按**所选输入时区**解析成 epochMs（空值 → 不报错、不改动当前时刻）；刷新 → 回填所选时区的当前时刻；切换输入时区 → **同一墙上时间**按新时区重新解释 + 持久化
+- [X] T101 测试：新增 `tests/unit/datetime-local-input.test.ts`（纯逻辑）与 `tests/unit/timezone-select.test.ts`（组件）；更新 `tests/unit/storage.test.ts`、`tests/unit/timezone-actions.test.ts`（上限 4）、`tests/unit/converter-input-component.test.ts`
+- [X] T102 验证：`pnpm typecheck`（0 errors）、`pnpm lint`（0 warnings）、`pnpm test`（全部通过）、`pnpm build`（成功）
+  - `pnpm typecheck` 0 errors · `pnpm lint` 0 warnings · `pnpm format:check` 通过 · `pnpm test` **540 passed（38 个文件）** · `pnpm build` 成功。
+  - 浏览器实测（Chrome 158 headless + CDP 装载 `build/chrome-mv3-prod/`）：日期时间输入框 x=21 宽 204、刷新键距输入框右缘 **32px**（**不压**原生选择器图标）、时区选择框 x=231..379；时区浮层 119..379 × 177..346 **完整落在画布内**（高度按可用空间限高）。
+  - 功能实测：墙上时间 `2026-12-16 16:13:20` 在 Asia/Shanghai 下显示 `2026-12-16 16:13:20`；切到 America/New_York 后**墙上时间不变**、Shanghai 变成 `2026-12-17 05:13:20`（+13h）；刷新回填所选时区的当前时刻；选中的时区写入 `settings.inputTimezone`。
+
+**Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择器（可搜索、已持久化）
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

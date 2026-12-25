@@ -11,9 +11,10 @@ import {
 } from '../../src/components/converter-actions';
 
 /**
- * 双向转换器的纯逻辑单测（tasks.md T037 / FR-029~FR-035）。
+ * 双向转换器的纯逻辑单测（tasks.md T037 / T101；FR-029~FR-035、FR-062）。
  *
- * 覆盖：左模式预填形态、刷新后形态保持、非法输入给出**英文**提示且不清空输入。
+ * 覆盖：左模式预填形态、刷新后形态保持、非法输入给出**英文**提示且不清空输入；
+ * 右模式（Date & Time）= 墙上时间按**所选输入时区**理解。
  */
 
 /** 基准瞬时：UTC 2024-01-08T04:00:00.123Z。 */
@@ -33,8 +34,7 @@ describe('刷新后保持用户粘贴的形态', () => {
     const shape = resolveTimestampShape('1765900000', 'seconds10fraction');
     const text = buildRefreshText('timestamp', BASE_EPOCH_MS, {
       shape,
-      pattern: 'YYYY-MM-DD HH:mm:ss',
-      source: null,
+      timezoneId: 'UTC',
     });
 
     expect(shape).toBe('seconds10');
@@ -45,8 +45,7 @@ describe('刷新后保持用户粘贴的形态', () => {
     const shape = resolveTimestampShape('1765900000000', 'seconds10fraction');
     const text = buildRefreshText('timestamp', BASE_EPOCH_MS, {
       shape,
-      pattern: 'YYYY-MM-DD HH:mm:ss',
-      source: null,
+      timezoneId: 'UTC',
     });
 
     expect(shape).toBe('millis13');
@@ -57,8 +56,7 @@ describe('刷新后保持用户粘贴的形态', () => {
     const shape = resolveTimestampShape('1765900000.123', 'seconds10');
     const text = buildRefreshText('timestamp', BASE_EPOCH_MS, {
       shape,
-      pattern: 'YYYY-MM-DD HH:mm:ss',
-      source: null,
+      timezoneId: 'UTC',
     });
 
     expect(shape).toBe('seconds10fraction');
@@ -90,47 +88,60 @@ describe('时间戳方向的解析失败', () => {
   });
 });
 
-describe('右模式（Datetime）预填与解析', () => {
-  it('预填 = 当前 UTC 时刻的 ISO 表示', () => {
-    expect(buildDatetimePrefill(BASE_EPOCH_MS)).toBe('2024-01-08T04:00:00.123Z');
+describe('右模式（Date & Time）预填与解析', () => {
+  it('预填 = 所选输入时区下的当前时刻（墙上时间，不带时区）', () => {
+    expect(buildDatetimePrefill(BASE_EPOCH_MS, 'UTC')).toBe('2024-01-08T04:00:00');
+    expect(buildDatetimePrefill(BASE_EPOCH_MS, 'Asia/Shanghai')).toBe('2024-01-08T12:00:00');
+    expect(buildDatetimePrefill(BASE_EPOCH_MS, 'America/New_York')).toBe('2024-01-07T23:00:00');
   });
 
-  it('当前格式优先', () => {
-    const result = parseDatetimeInput('2024-01-08 04:00:00', 'YYYY-MM-DD HH:mm:ss');
-
-    expect(result).toEqual({ ok: true, epochMs: Date.UTC(2024, 0, 8, 4, 0, 0), source: 'pattern' });
+  it('预填形态是原生日期时间选择控件的值（YYYY-MM-DDTHH:mm:ss）', () => {
+    expect(buildDatetimePrefill(BASE_EPOCH_MS, 'UTC')).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/,
+    );
   });
 
-  it('当前格式失败时回退 ISO', () => {
-    const result = parseDatetimeInput('2024-01-08T04:00:00Z', 'MM/DD/YYYY h:mm A');
+  it('墙上时间按所选输入时区理解', () => {
+    const utc = parseDatetimeInput('2024-01-08T04:00:00', 'UTC');
+    const shanghai = parseDatetimeInput('2024-01-08T04:00:00', 'Asia/Shanghai');
 
-    expect(result).toEqual({ ok: true, epochMs: Date.UTC(2024, 0, 8, 4, 0, 0), source: 'iso' });
+    expect(utc).toEqual({ ok: true, epochMs: Date.UTC(2024, 0, 8, 4, 0, 0) });
+    expect(shanghai).toEqual({ ok: true, epochMs: Date.UTC(2024, 0, 7, 20, 0, 0) });
   });
 
-  it('两种都失败时给出英文提示', () => {
-    const result = parseDatetimeInput('not a date', 'MM/DD/YYYY h:mm A');
+  it('秒可省略', () => {
+    const result = parseDatetimeInput('2024-01-08T04:00', 'UTC');
+
+    expect(result).toEqual({ ok: true, epochMs: Date.UTC(2024, 0, 8, 4, 0, 0) });
+  });
+
+  it('非法值给出英文提示', () => {
+    const result = parseDatetimeInput('not a date', 'UTC');
 
     expect(result.ok).toBe(false);
     expect(result.ok === false && result.error).toBe(DATETIME_ERROR);
+    expect(DATETIME_ERROR).toMatch(/^[A-Z]/);
   });
 
-  it('刷新时保持 ISO 形态', () => {
-    const text = buildRefreshText('datetime', BASE_EPOCH_MS, {
-      shape: 'seconds10fraction',
-      pattern: 'YYYY-MM-DD HH:mm:ss',
-      source: 'iso',
-    });
+  it('空值不报错（用户正在输入 / 清空）', () => {
+    const result = parseDatetimeInput('', 'UTC');
 
-    expect(text).toBe('2024-01-08T04:00:00.123Z');
+    expect(result.ok).toBe(false);
+    expect(result.ok === false && result.error).toBe('');
   });
 
-  it('刷新时保持自定义格式形态', () => {
+  it('非法日期 / 时间被拒绝', () => {
+    expect(parseDatetimeInput('2024-02-30T04:00:00', 'UTC').ok).toBe(false);
+    expect(parseDatetimeInput('2024-13-01T04:00:00', 'UTC').ok).toBe(false);
+    expect(parseDatetimeInput('2024-01-08T25:00:00', 'UTC').ok).toBe(false);
+  });
+
+  it('刷新时回填所选输入时区下的当前时刻', () => {
     const text = buildRefreshText('datetime', BASE_EPOCH_MS, {
       shape: 'seconds10fraction',
-      pattern: 'YYYY-MM-DD HH:mm:ss',
-      source: 'pattern',
+      timezoneId: 'Asia/Shanghai',
     });
 
-    expect(text).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+    expect(text).toBe('2024-01-08T12:00:00');
   });
 });
