@@ -137,7 +137,14 @@ export function TimezonePanel({
    * 也 MUST NOT 把它提到洲分组的最前面）—— 它们在清单里已经有了，
    * 选择面板里只需要标出「已添加」，不该被搬走、也不该打乱浏览顺序。
    *
-   * `Recent` 组 MUST NOT 与洲分组重复 → 只收**不在清单里**的最近使用项。
+   * ⚠️ `Recent` 组显示的是**两个时区选择框共用的同一份**数据 —— 包括**已经在清单里**
+   * 的那些（带对勾、不可再选）。
+   *
+   * 早先这里把「已在清单里」的 Recent **藏掉**了（避免与洲分组重复）→ 用户反馈
+   * 「两个时区选择框的 recent 没有共用」：在上面选了 `Asia/Shanghai`（清单里本来
+   * 就有），下面的浮层里 Recent 是空的 —— 看着就像两边的数据不是一份。
+   *
+   * 用户拍板：**允许重复** —— Recent 里也显示它（带对勾），洲分组里照旧也有它。
    */
   const groups = useMemo(() => {
     if (query.trim()) {
@@ -165,16 +172,26 @@ export function TimezonePanel({
     const catalog = getTimezoneCatalog();
     return recent
       .map((entry) => catalog.find((item) => item.id === entry.timezoneId))
-      .filter((item): item is TimezoneCatalogItem => Boolean(item))
-      .filter((item) => !listedIds.has(item.id));
-  }, [recent, query, listedIds]);
+      .filter((item): item is TimezoneCatalogItem => Boolean(item));
+  }, [recent, query]);
 
-  const renderItem = (item: TimezoneCatalogItem): React.JSX.Element => {
+  /**
+   * 渲染一条候选。
+   *
+   * @param valuePrefix cmdk 的 `value` 前缀 —— Recent 组用它把**同名**条目与洲分组
+   *   里的那一条**区分开**。
+   *
+   * ⚠️ cmdk 是按 `value` 追踪「当前选中项」的：同一个 `value` 出现两次时，悬停其中
+   * 一条会**两条一起高亮**（实测）。Recent 组与洲分组可能包含同一个时区
+   * （用户拍板：允许重复）→ 给 Recent 的条目一个带前缀的 `value`，
+   * 高亮就只落在被悬停的那一条上。显示的文本与 `onSelect` 传出的时区 ID 不变。
+   */
+  const renderItem = (item: TimezoneCatalogItem, valuePrefix = ''): React.JSX.Element => {
     const added = listedIds.has(item.id);
     return (
       <CommandItem
-        key={item.id}
-        value={item.id}
+        key={`${valuePrefix}${item.id}`}
+        value={`${valuePrefix}${item.id}`}
         // 已添加的时区**不可再选**（添加是幂等的），但 MUST 继续显示并带对勾。
         disabled={added}
         onSelect={() => onSelect(item.id)}
@@ -227,17 +244,19 @@ export function TimezonePanel({
         {query.trim() ? (
           <>
             <CommandEmpty>{emptyText}</CommandEmpty>
-            {flatResults.map(renderItem)}
+            {flatResults.map((item) => renderItem(item))}
           </>
         ) : (
           <>
             {recentItems.length > 0 ? (
-              <CommandGroup heading="Recent">{recentItems.map(renderItem)}</CommandGroup>
+              <CommandGroup heading="Recent">
+                {recentItems.map((item) => renderItem(item, 'recent:'))}
+              </CommandGroup>
             ) : null}
 
             {groups.map((group) => (
               <CommandGroup key={group.continent} heading={group.continent}>
-                {group.items.map(renderItem)}
+                {group.items.map((item) => renderItem(item))}
               </CommandGroup>
             ))}
           </>

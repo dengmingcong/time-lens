@@ -321,6 +321,12 @@ description: "Task list for Plasmo 底座与全新界面重构"
 - [X] T109 验证：`pnpm typecheck`（0 errors）、`pnpm lint`（0 warnings）、`pnpm format:check`（通过）、`pnpm test`（**554 passed / 40 个文件**）、`pnpm build`（成功）
   - 浏览器实测（Chrome 159，浅色 + 深色）：布局、浮层整行宽、待应用按钮点亮、Recent 跨选择框实时同步，均已核对。
 
+- [X] T110 缺陷修复（用户反馈「两个时区选择框的 recent 值没有共用了，我在上面加了以后，下面看不到」）：下面那个浮层曾把**已在清单里**的 Recent 条目藏掉（旧规则：Recent 只收不在清单里的）→ 改为展示**全部**共享条目（清单里已有的带对勾、不可再选），洲分组照旧 → 同一时区在浏览态可能出现两次（**用户拍板：允许重复**）；`Recent` 组改用带前缀的 cmdk `value`，避免同值条目**一起高亮**
+  - 按章程原则十走完五步：复现（3 个场景的实测数据）→ 用户确认复现 → 定位到 `recentItems` 的过滤 → 用户确认原因 → 用户选定方案（允许重复）→ 实施 → 验证。
+  - 实测（有头 Chrome 159）：上面选 `Asia/Shanghai` → 下面浮层的 Recent 组出现它（带 ✓、不可再选）；上面选 `Europe/Berlin`（清单里没有、且落在洲分组前 12 条里）→ Recent 与洲分组各一条，**悬停只有一条高亮**。
+  - 单测：`tests/unit/timezone-recent-sharing.test.ts` 新增「清单里已有的时区 MUST 也出现在 Recent 组、带对勾且不可再选」。
+  - 同步契约约束 36 / 78、spec.md FR-068、data-model.md §2.3、research.md D44。
+
 **Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择框（可搜索、已持久化）；输入框为草稿 + 应用键；两个时区选择框共用 Recent
 
 ---

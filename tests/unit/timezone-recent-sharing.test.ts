@@ -7,6 +7,7 @@ import { TimezoneSelect } from '../../src/components/TimezonePanel';
 import { TooltipProvider } from '../../src/components/ui/tooltip';
 import { setupChromeStorage } from '../helpers/chrome-storage';
 import { addRecentTimezone, getRecentTimezones } from '../../src/shared/recent-storage';
+import type { TimezoneConfig } from '../../src/shared/types';
 
 /**
  * **两个时区选择框共用 Recent**（FR-068）。
@@ -48,6 +49,11 @@ function openCombobox(container: HTMLElement): void {
     );
     trigger?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
+}
+
+/** 已配置的一个时区。 */
+function zone(id: string, order = 0): TimezoneConfig {
+  return { id, displayName: id, order };
 }
 
 describe('Recent —— 两个选择框共享同一份数据', () => {
@@ -114,6 +120,42 @@ describe('Recent —— 两个选择框共享同一份数据', () => {
       expect(selectContainer.textContent).toContain('Asia/Tokyo');
       expect(comboboxContainer.textContent).toContain('Asia/Tokyo');
     });
+  });
+
+  it('「添加时区」的面板 MUST 也显示**已在清单里**的 Recent（带对勾、不可再选）', async () => {
+    // 用户反馈：「上面选了以后，下面看不到」—— 清单里本来就有那个时区时，
+    // 下面的 Recent 组曾经是**空的**（旧规则把它藏了）。
+    setupChromeStorage();
+    await act(async () => {
+      await addRecentTimezone('Asia/Shanghai');
+    });
+
+    const { container } = render(
+      createElement(TooltipProvider, {
+        delayDuration: 200,
+        children: createElement(
+          TimezoneCombobox,
+          // 清单里已经有 Asia/Shanghai
+          { timezones: [zone('Asia/Shanghai')], onSelect: () => undefined },
+        ),
+      }),
+    );
+
+    openCombobox(container);
+
+    await waitFor(() => {
+      expect(container.textContent).toContain('Recent');
+    });
+    // Recent 组里**要有**它，且带「已添加」对勾、不可再选
+    const recentGroup = Array.from(container.querySelectorAll('[cmdk-group]')).find((group) =>
+      group.textContent?.includes('Recent'),
+    );
+    const item = Array.from(recentGroup?.querySelectorAll('[cmdk-item]') ?? []).find((element) =>
+      element.textContent?.includes('Asia/Shanghai'),
+    );
+    expect(item).toBeDefined();
+    expect(item?.querySelector('[aria-label="Already added"]')).not.toBeNull();
+    expect(item?.getAttribute('aria-disabled')).toBe('true');
   });
 });
 
