@@ -29,6 +29,13 @@ export interface TimezonePanelProps {
    * 它指定的是「输入的墙上时间属于哪个时区」，与清单无关（FR-065）。
    */
   listedIds: ReadonlySet<string>;
+  /**
+   * **当前选中**的那一个（输入时区选择器传当前值）。
+   *
+   * 它在面板里 MUST **置灰 + 打勾**（再选一次没有意义）—— 与「已加入清单」的
+   * 标记同一套外观，让两个浮层看起来一致。
+   */
+  currentId?: string;
   /** 计算 UTC 偏移量的基准时刻 —— 选面板打开时取一次即可。 */
   now: number;
   /** 选中一个时区（面板**不**自行收起，收起由调用方决定）。 */
@@ -70,6 +77,7 @@ export interface TimezonePanelProps {
  */
 export function TimezonePanel({
   listedIds,
+  currentId,
   now,
   onSelect,
   inputRef,
@@ -188,14 +196,18 @@ export function TimezonePanel({
    */
   const renderItem = (item: TimezoneCatalogItem, valuePrefix = ''): React.JSX.Element => {
     const added = listedIds.has(item.id);
+    /** 当前选中项（输入时区）—— 再选一次没有意义 → 与「已加入清单」同样置灰 + 打勾。 */
+    const current = currentId === item.id;
+    const marked = added || current;
     return (
       <CommandItem
         key={`${valuePrefix}${item.id}`}
         value={`${valuePrefix}${item.id}`}
-        // 已添加的时区**不可再选**（添加是幂等的），但 MUST 继续显示并带对勾。
-        disabled={added}
+        // 已添加 / 已选中的时区**不可再选**（添加是幂等的、选中即当前值），
+        // 但 MUST 继续显示并带对勾。
+        disabled={marked}
         onSelect={() => onSelect(item.id)}
-        className={added ? 'text-muted-foreground' : undefined}
+        className={marked ? 'text-muted-foreground' : undefined}
       >
         <span className="truncate">{item.id}</span>
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
@@ -203,10 +215,10 @@ export function TimezonePanel({
           <span className="font-mono text-xs tabular-nums text-muted-foreground/80">
             {formatUtcOffsetLabel(now, item.id)}
           </span>
-          {added ? (
+          {marked ? (
             <Check
               className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-              aria-label="Already added"
+              aria-label={current ? 'Currently selected' : 'Already added'}
             />
           ) : null}
         </span>
@@ -315,6 +327,7 @@ const NO_LISTED_IDS: ReadonlySet<string> = new Set<string>();
  * | 触发器 | 虚线「+ Search a time zone to add…」 | 紧凑按钮（显示当前 IANA 标识） |
  * | 展开方向 | **向上**（贴着清单上沿） | **向下**（浮在时区卡片上方） |
  * | 候选 | 清单里已有的带对勾、不可再选 | **全部可选**（与清单无关，FR-065） |
+ * | 置灰 + 打勾 | 清单里**已有**的那些 | **当前选中的那个**（再选一次没意义） |
  *
  * ## 为什么面板比触发器宽
  *
@@ -454,6 +467,7 @@ export function TimezoneSelect({ value, onSelect }: TimezoneSelectProps): React.
         >
           <TimezonePanel
             listedIds={NO_LISTED_IDS}
+            currentId={value}
             now={now}
             onSelect={handleSelect}
             onClose={() => setOpen(false)}

@@ -120,24 +120,24 @@ describe('展开态', () => {
   });
 
   it('选中 → 回调 + 面板收起', () => {
-    const { container, onSelect } = renderSelect();
+    const { container, onSelect } = renderSelect('Asia/Shanghai');
 
     act(() => {
       trigger(container)?.click();
     });
     act(() => {
       fireEvent.change(searchInput(container) as HTMLInputElement, {
-        target: { value: 'Shanghai' },
+        target: { value: 'Tokyo' },
       });
     });
     act(() => {
       const item = Array.from(container.querySelectorAll('[cmdk-item]')).find((element) =>
-        element.textContent?.includes('Asia/Shanghai'),
+        element.textContent?.includes('Asia/Tokyo'),
       );
       item?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
-    expect(onSelect).toHaveBeenCalledWith('Asia/Shanghai');
+    expect(onSelect).toHaveBeenCalledWith('Asia/Tokyo');
     expect(searchInput(container)).toBeNull();
   });
 
@@ -165,6 +165,51 @@ describe('展开态', () => {
     });
 
     expect(container.querySelector('[aria-label="Already added"]')).toBeNull();
+  });
+
+  it('**当前选中的那个** MUST 置灰 + 打勾（再选一次没有意义）', () => {
+    const { container } = renderSelect('Asia/Shanghai');
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    // 浏览态每洲只列前 12 条 → Asia/Shanghai 不在其中，搜出来才看得见
+    act(() => {
+      fireEvent.change(searchInput(container) as HTMLInputElement, {
+        target: { value: 'Shanghai' },
+      });
+    });
+
+    const item = Array.from(container.querySelectorAll('[cmdk-item]')).find((element) =>
+      element.textContent?.includes('Asia/Shanghai'),
+    );
+    expect(item).toBeDefined();
+    // 打勾
+    expect(item?.querySelector('[aria-label="Currently selected"]')).not.toBeNull();
+    // 置灰 = 不可再选
+    expect(item?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('**其它**候选 MUST 照常可选（清单里的时区也不影响输入时区）', () => {
+    const { container } = renderSelect('Asia/Shanghai');
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    act(() => {
+      fireEvent.change(searchInput(container) as HTMLInputElement, {
+        target: { value: 'Tokyo' },
+      });
+    });
+
+    const item = Array.from(container.querySelectorAll('[cmdk-item]')).find((element) =>
+      element.textContent?.includes('Asia/Tokyo'),
+    );
+    expect(item).toBeDefined();
+    expect(item?.querySelector('[aria-label="Currently selected"]')).toBeNull();
+    expect(item?.getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('浮层 MUST 是**整行宽**（与下方「添加时区」的浮层左右对齐）', () => {

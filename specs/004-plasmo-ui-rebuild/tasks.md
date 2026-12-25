@@ -327,6 +327,12 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - 单测：`tests/unit/timezone-recent-sharing.test.ts` 新增「清单里已有的时区 MUST 也出现在 Recent 组、带对勾且不可再选」。
   - 同步契约约束 36 / 78、spec.md FR-068、data-model.md §2.3、research.md D44。
 
+- [X] T111 用户反馈轮（2026-12-25）：**上面的时区选择框也用同一套「置灰 + 打勾」** —— 上面浮层里把**当前选中的输入时区**置灰 + 打勾（与下面「已在清单里」的标记同一套外观）；清单里的其它时区照常可选（输入时区与清单仍相互独立）；对勾的无障碍名称区分 `Already added` / `Currently selected`
+  - 实现：`TimezonePanel` 新增 `currentId` 属性；`TimezoneSelect` 传当前值。
+  - 实测（有头 Chrome 159）：当前项 `Asia/Shanghai` → 置灰（文字色 rgb(112,112,112)）+ 对勾 + 不可选；其它候选 `Asia/Tokyo` → 正常可选；换成 Asia/Tokyo 后标记跟着走，旧的 Asia/Shanghai 恢复可选。
+  - 单测：`tests/unit/timezone-select.test.ts` 新增 2 条（当前项 MUST 置灰 + 打勾 / 其它候选 MUST 照常可选）；原「选中 → 回调 + 面板收起」用例改选另一个时区（选当前项现在本就是无意义动作）。
+  - 同步契约约束 79、spec.md FR-062、research.md D45。
+
 **Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择框（可搜索、已持久化）；输入框为草稿 + 应用键；两个时区选择框共用 Recent
 
 ---
