@@ -296,6 +296,10 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - `pnpm typecheck` 0 errors · `pnpm lint` 0 warnings · `pnpm format:check` 通过 · `pnpm test` **540 passed（38 个文件）** · `pnpm build` 成功。
   - 浏览器实测（Chrome 158 headless + CDP 装载 `build/chrome-mv3-prod/`）：日期时间输入框 x=21 宽 204、刷新键距输入框右缘 **32px**（**不压**原生选择器图标）、时区选择框 x=231..379；时区浮层 119..379 × 177..346 **完整落在画布内**（高度按可用空间限高）。
   - 功能实测：墙上时间 `2026-12-16 16:13:20` 在 Asia/Shanghai 下显示 `2026-12-16 16:13:20`；切到 America/New_York 后**墙上时间不变**、Shanghai 变成 `2026-12-17 05:13:20`（+13h）；刷新回填所选时区的当前时刻；选中的时区写入 `settings.inputTimezone`。
+- [X] T103 缺陷修复（用户反馈「刷新按钮和控件按钮重叠了」）：**隐藏 UA 自绘的原生日历图标**（`::-webkit-calendar-picker-indicator`，位置随平台变，写死偏移迟早会压上 —— 无头 Chrome 量到 14~24px、真机是 23~33px），改由**自建**的日历图标按钮调 `showPicker()` 打开同一个原生选择器；两个按钮各占 24px 槽位（刷新键 `right-1`、日历键 `right-7`），输入框留 `pr-14`；同步契约约束 72 与 research.md D42
+  - 复现 → 定位 → 修复 → 验证均按章程原则十走完（用户已确认复现结果与修复方案）。
+  - 有头 Chrome 159 实测：原生日历图标**已消失**；自建日历键 173~197、刷新键 197~221，**零重叠**；点日历键 `showPicker()` 未抛错。
+  - `pnpm typecheck` 0 errors · `pnpm lint` 0 warnings · `pnpm format:check` 通过 · `pnpm test` **542 passed（38 个文件）** · `pnpm build` 成功。
 
 **Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择器（可搜索、已持久化）
 

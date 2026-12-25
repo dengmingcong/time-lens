@@ -1,4 +1,5 @@
-import { RotateCw } from 'lucide-react';
+import { useCallback, useRef } from 'react';
+import { Calendar, RotateCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,6 +53,30 @@ export default function ConverterInput({
 
   const isDatetime = mode === 'datetime';
 
+  /** 日期时间输入框的 DOM 节点 —— 日历按钮要用它调 `showPicker()`。 */
+  const datetimeInputRef = useRef<HTMLInputElement>(null);
+
+  /**
+   * 打开**原生**日期时间选择器。
+   *
+   * 原生图标被隐藏了（位置随平台变，见下），所以我们自己画一个按钮来调
+   * `showPicker()` —— 打开的仍是 Chrome 那个原生选择器，体验不变。
+   *
+   * ⚠️ `showPicker()` 需要**用户手势**，且在个别环境下会抛错（元素不可见 /
+   * 无手势）→ 抛错时退化为「聚焦输入框」，用户仍可逐段键入。
+   */
+  const openDateTimePicker = useCallback(() => {
+    const input = datetimeInputRef.current;
+    if (!input) {
+      return;
+    }
+    try {
+      input.showPicker();
+    } catch {
+      input.focus();
+    }
+  }, []);
+
   return (
     <div className="flex flex-col gap-1">
       {/*
@@ -86,20 +111,52 @@ export default function ConverterInput({
         <div className="flex items-start gap-1.5">
           <div className="relative min-w-0 flex-1">
             <Input
+              ref={datetimeInputRef}
               type="datetime-local"
               step="1"
               value={value}
               spellCheck={false}
               autoComplete="off"
               aria-label="Date and time"
-              className="h-8 w-full pl-2.5 pr-16 text-xs"
+              /*
+               * ⚠️ 原生的日历图标**必须隐藏**（`data-native-picker-hidden` →
+               * `src/style.css` 里的 `::-webkit-calendar-picker-indicator` 规则）。
+               *
+               * 它是 **UA 自绘**的控件：位置与宽度随 Chrome 版本、操作系统、语言、
+               * 显示缩放而变（实测：距输入框右边缘 **23~33px**，而无头 Chrome 里
+               * 只有 14~24px）。拿写死的偏移去定位我们的按钮，迟早会在别的机器上
+               * 再压一次 —— 这就是「刷新键与日历图标重叠」的根因。
+               *
+               * 改成：**自己画一个日历图标按钮**（见下），点它调 `showPicker()`
+               * 打开**同一个**原生选择器 —— 选择体验不变，位置却完全由我们说了算。
+               */
+              data-native-picker-hidden="true"
+              className="h-8 w-full pl-2.5 pr-14 text-xs"
               onChange={(event) => onChange(event.target.value)}
             />
+            {/*
+             * 日历按钮 —— 打开**原生**日期时间选择器（`showPicker()`）。
+             *
+             * 位置：`right-7`（距输入框右边缘 28px），刷新键在 `right-1`（4px）——
+             * 两个按钮各占 24px 的槽位，中间留 2px，**永远不可能重叠**。
+             * 输入框留 `pr-14`（56px），文字 MUST NOT 跑到按钮底下。
+             */}
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="absolute right-8 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="absolute right-7 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+              aria-label="Open date and time picker"
+              title="Open date and time picker"
+              onClick={openDateTimePicker}
+            >
+              <Calendar />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
               aria-label="Refresh to the current time"
               title="Refresh to the current time"
               onClick={onRefresh}

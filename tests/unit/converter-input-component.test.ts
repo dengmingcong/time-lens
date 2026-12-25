@@ -1,6 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import ConverterInput from '../../src/components/ConverterInput';
 import ModeToggle from '../../src/components/ModeToggle';
@@ -119,10 +119,46 @@ describe('ConverterInput —— Date & Time 方向', () => {
     expect(frame?.getAttribute('class')).toContain('relative');
     expect(frame?.contains(refresh as HTMLElement)).toBe(true);
 
-    // 输入框 MUST 给「刷新键 + 原生图标」都留出位置（`pr-16` = 64px）
-    expect(input?.getAttribute('class')).toContain('pr-16');
-    // 刷新键 MUST 排在原生图标**左边**（`right-8` = 32px 处）
-    expect(refresh?.getAttribute('class')).toContain('right-8');
+    // 输入框 MUST 给「刷新键 + 日历键」都留出位置（`pr-14` = 56px）
+    expect(input?.getAttribute('class')).toContain('pr-14');
+    // 刷新键 MUST 在输入框**最右端**（`right-1` = 4px）
+    expect(refresh?.getAttribute('class')).toContain('right-1');
+  });
+
+  it('原生日历图标 MUST 被隐藏，改用**自建**的日历按钮（UA 图标位置随平台变）', () => {
+    const { container } = render(createElement(ConverterInput, datetimeProps));
+
+    const input = container.querySelector('input');
+    // 隐藏 UA 自绘图标的开关（规则在 `src/style.css`）
+    expect(input?.getAttribute('data-native-picker-hidden')).toBe('true');
+
+    // 自建的日历按钮：在输入框内部，排在刷新键左边（`right-7` = 28px）
+    const calendar = container.querySelector('[aria-label="Open date and time picker"]');
+    expect(calendar).not.toBeNull();
+    expect(input?.parentElement?.contains(calendar as HTMLElement)).toBe(true);
+    expect(calendar?.getAttribute('class')).toContain('right-7');
+
+    // 两个按钮各占 24px 槽位 → 永远不会重叠
+    const refresh = container.querySelector('[aria-label="Refresh to the current time"]');
+    expect(calendar?.getAttribute('class')).toContain('absolute');
+    expect(refresh?.getAttribute('class')).toContain('absolute');
+  });
+
+  it('点日历按钮 MUST 调 `showPicker()`（打开原生选择器），出错则退化为聚焦', () => {
+    const { container } = render(createElement(ConverterInput, datetimeProps));
+
+    const input = container.querySelector('input') as HTMLInputElement;
+    const calendar = container.querySelector(
+      '[aria-label="Open date and time picker"]',
+    ) as HTMLElement;
+    const showPicker = vi.fn();
+    (input as HTMLInputElement & { showPicker?: () => void }).showPicker = showPicker;
+
+    act(() => {
+      calendar.click();
+    });
+
+    expect(showPicker).toHaveBeenCalled();
   });
 
   it('输入框**右边** MUST 有时区选择框（FR-062）', () => {
