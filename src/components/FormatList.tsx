@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import { formatByPattern, getLocalTimezoneId } from '../lib/format-parser';
 import FormatEditor from '@/components/FormatEditor';
+import MixedScriptText from '@/components/MixedScriptText';
 import { useReorder } from '@/components/use-reorder';
 import type { DateTimeFormatItem } from '../shared/types';
 
@@ -212,7 +213,9 @@ export default function FormatList({
                               className="min-w-0 shrink truncate rounded bg-muted px-1 py-0.5 text-left font-mono text-[10px] text-card-foreground hover:bg-accent focus-visible:underline"
                               onClick={() => openEditor(item.id, 'pattern')}
                             >
-                              <code className="font-mono">{item.pattern}</code>
+                              <code className="font-mono">
+                                <MixedScriptText text={item.pattern} />
+                              </code>
                             </button>
                           </TooltipTrigger>
                           <TooltipContent>Click to edit the format string</TooltipContent>
@@ -296,7 +299,7 @@ export default function FormatList({
 
                   {/* 第 2 行 = 预览（两行结构不变） */}
                   <span className="truncate font-mono text-xs text-muted-foreground">
-                    {previews.get(item.id) ?? 'invalid format'}
+                    <MixedScriptText text={previews.get(item.id) ?? 'invalid format'} />
                   </span>
                 </div>
               </>

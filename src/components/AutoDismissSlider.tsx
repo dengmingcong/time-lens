@@ -22,7 +22,7 @@ function formatSeconds(milliseconds: number): string {
  * 页面内浮层的自动消失时长滑块（FR-027 / FR-028）。
  *
  * - MUST 用 shadcn `Slider`；右侧 MUST **显示当前值**（如 `5s`）。
- * - 范围 `[3000, 30000]` 毫秒（**上限 30 秒**）。
+ * - 范围 `[3000, 10000]` 毫秒（**上限 10 秒**）。
  * - 调整 MUST **即时生效**。
  */
 export default function AutoDismissSlider({

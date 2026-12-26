@@ -11,6 +11,7 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import MixedScriptText from '@/components/MixedScriptText';
 import type { DateTimeFormatItem } from '../shared/types';
 
 interface FormatComboboxProps {
@@ -108,7 +109,7 @@ export default function FormatCombobox({
             {effective?.name ?? 'No format'}
           </span>
           <span className="ml-auto min-w-0 truncate font-mono text-[10px] text-muted-foreground">
-            {effective?.pattern ?? ''}
+            <MixedScriptText text={effective?.pattern ?? ''} />
           </span>
           <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
         </Button>
@@ -146,7 +147,7 @@ export default function FormatCombobox({
                 >
                   <span className="truncate text-xs font-medium">{item.name}</span>
                   <span className="ml-auto truncate font-mono text-[10px] text-muted-foreground">
-                    {item.pattern}
+                    <MixedScriptText text={item.pattern} />
                   </span>
                 </CommandItem>
               ))}

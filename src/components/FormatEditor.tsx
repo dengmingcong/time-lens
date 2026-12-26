@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import FormatTokenHelp from '@/components/FormatTokenHelp';
+import MixedScriptText from '@/components/MixedScriptText';
 import { formatByPattern, getLocalTimezoneId } from '../lib/format-parser';
 
 interface FormatEditorProps {
@@ -145,7 +146,11 @@ export default function FormatEditor({
         <span className="flex min-w-0 items-baseline gap-1 text-xs text-muted-foreground">
           Preview:
           <span className="truncate font-mono text-foreground">
-            {preview ?? <span className="italic">invalid format</span>}
+            {preview === null ? (
+              <span className="italic">invalid format</span>
+            ) : (
+              <MixedScriptText text={preview} />
+            )}
           </span>
         </span>
 

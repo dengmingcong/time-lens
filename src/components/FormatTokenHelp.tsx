@@ -3,6 +3,7 @@ import { CircleHelp } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import MixedScriptText from '@/components/MixedScriptText';
 import { formatByPattern, getLocalTimezoneId } from '../lib/format-parser';
 import {
   FORMAT_PATTERN_EXAMPLES,
@@ -156,7 +157,7 @@ export default function FormatTokenHelp({ onPick }: FormatTokenHelpProps): React
                       {example.label}
                     </span>
                     <code className="block truncate font-mono text-[10px] text-muted-foreground">
-                      {example.pattern}
+                      <MixedScriptText text={example.pattern} />
                     </code>
                   </span>
                   <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/80">

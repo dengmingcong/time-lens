@@ -11,7 +11,7 @@ import {
 /**
  * 自动消失时长滑块的单测（v0.4.0 由「步进器」改为 shadcn `Slider`）。
  *
- * 覆盖：右侧显示当前值、值域为 `[3000, 30000]`（上限 30 秒）、调整即时生效。
+ * 覆盖：右侧显示当前值、值域为 `[3000, 10000]`（上限 10 秒）、调整即时生效。
  */
 
 declare global {
@@ -42,7 +42,7 @@ describe('AutoDismissSlider', () => {
     expect(container.textContent).toContain('7.5s');
   });
 
-  it('上限显示 30s', () => {
+  it('上限显示 10s', () => {
     const { container } = render(
       createElement(AutoDismissSlider, {
         value: MAX_AUTO_DISMISS_MS,
@@ -50,10 +50,10 @@ describe('AutoDismissSlider', () => {
       }),
     );
 
-    expect(container.textContent).toContain('30s');
+    expect(container.textContent).toContain('10s');
   });
 
-  it('滑块的值域为 [3000, 30000]', () => {
+  it('滑块的值域为 [3000, 10000]', () => {
     const { container } = render(
       createElement(AutoDismissSlider, { value: 5000, onValueChange: () => undefined }),
     );

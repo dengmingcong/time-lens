@@ -92,6 +92,32 @@ describe('草稿与清单', () => {
     expect(applyButton(container)?.getAttribute('class')).not.toContain('bg-primary');
   });
 
+  it('输入框里按 **Enter** MUST 等同于点「应用键」（清单立刻更新）', async () => {
+    const { container } = renderPopup();
+
+    await waitFor(() => {
+      expect(zoneRow(container)).not.toBeNull();
+    });
+
+    // 打字 —— 清单 MUST NOT 变
+    await act(async () => {
+      fireEvent.change(input(container) as HTMLInputElement, {
+        target: { value: '1704686400' },
+      });
+    });
+    expect(zoneRow(container)?.textContent).not.toContain('2024-01-08 12:00:00');
+
+    // 按回车 —— 清单更新（= 点应用键）
+    await act(async () => {
+      input(container)?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }),
+      );
+    });
+    expect(zoneRow(container)?.textContent).toContain('2024-01-08 12:00:00');
+    // 已应用 → 应用键不再点亮
+    expect(applyButton(container)?.getAttribute('class')).not.toContain('bg-primary');
+  });
+
   it('Date & Time 方向：打字 MUST NOT 更新清单，点「→」才更新', async () => {
     const { container } = renderPopup();
 

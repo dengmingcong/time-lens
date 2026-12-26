@@ -30,7 +30,7 @@
 | `settings.timezones` | local | `TimezoneConfig[]` | 结构不变；**上限为 4**（3 → 5 → 4，用户反馈轮） |
 | `settings.inputTimezone` | local | `string` | 🆕 输入时区（Date & Time 方向的墙上时间属于哪个时区）；仅本地，缺省 = 浏览器本地时区 |
 | `settings.dateTimeFormats` | local | `DateTimeFormatItem[]` | 🆕 用户自维护的格式列表（取代 `settings.dateTimeFormat`） |
-| `settings.autoDismissMs` | local | `number` | 值域 `[3000, 30000]`，**上限 10s → 30s** |
+| `settings.autoDismissMs` | local | `number` | 值域 `[3000, 10000]`，**上限 30s → 10s**（v0.4.1） |
 | `settings.searchHistory` | local | `SearchHistoryEntry[]` | 结构不变；上限 10 条 |
 | `settings.recentTimezones` | local | `RecentTimezoneEntry[]` | 🆕 Recent 分组（最多 3 条）；**两个时区选择框共用**（FR-068） |
 | `settings.siteFormat` | local | `Record<origin, formatId>` | 🆕 按站点记住格式选择 |
@@ -164,7 +164,7 @@
 |------|-----|
 | 默认 | `5000`（5 秒） |
 | 下限 | `3000` |
-| **上限** | **`30000`**（原 10000 —— FR-028） |
+| **上限** | **`10000`**（原 30000 —— 用户反馈轮，2026-12-26） |
 | 步长 | `500`（滑块实现可按整秒，MUST NOT 产生越界值） |
 
 > `normalizeAutoDismissMs()` 的**夹取逻辑 MUST 保留** —— 滑块不产生越界值，但该逻辑是防御性兜底。
@@ -291,7 +291,7 @@ epochMs ──► formatZoneLine(epochMs, tzId, pattern)
 | 2 | 时间戳范围：`0 ≤ epochMs ≤ 4102444800000`（2100-01-01，含端点） | `lib/timestamp.ts`（**不改**） |
 | 3 | 时区清单 1–5 条，`order` 压紧，非法 ID 丢弃，重复保留首条 | `shared/storage.ts` |
 | 4 | 格式列表至少 1 条，`name` / `pattern` 非空且可解析，`order` 压紧 | `shared/storage.ts` |
-| 5 | 时长 ∈ `[3000, 30000]`，按 500ms 对齐 | `shared/storage.ts` |
+| 5 | 时长 ∈ `[3000, 10000]`，按 1000ms 对齐 | `shared/storage.ts` |
 | 6 | Recent ≤ 3 条，按 `addedAt` 降序 | `shared/storage.ts` |
 | 7 | 搜索历史 ≤ 10 条，`useCount` 缺失视为 1 | `shared/storage.ts`（**不改**） |
 | 8 | 站点格式偏好：目标格式不存在 → 视为未设置并清理记录 | `shared/storage.ts` |

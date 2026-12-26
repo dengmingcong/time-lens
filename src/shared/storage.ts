@@ -183,8 +183,8 @@ function normalizeTimezones(value: unknown): TimezoneConfig[] {
 }
 
 /**
- * 规范化自动消失时长：非数字回退默认；越界夹取到 `[3000, 30000]`；
- * 非 500 的整数倍向下取整到 500 的整数倍（且不低于 3000）。
+ * 规范化自动消失时长：非数字回退默认；越界夹取到 `[3000, 10000]`；
+ * 非 1 秒整数倍的向下取整到 1 秒的整数倍（且不低于 3000）。
  */
 function normalizeAutoDismissMs(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -323,7 +323,7 @@ export async function ensureDefaultTimezone(): Promise<TimezoneConfig[]> {
   return [item];
 }
 
-/** 读取弹窗自动消失时长（毫秒，已夹取到 `[3000, 30000]` 并对齐 500ms 步长）。 */
+/** 读取弹窗自动消失时长（毫秒，已夹取到 `[3000, 10000]` 并对齐 1 秒步长）。 */
 export async function getAutoDismissMs(): Promise<number> {
   const raw = await readArea('local', STORAGE_KEY_AUTO_DISMISS);
   if (raw === undefined) {

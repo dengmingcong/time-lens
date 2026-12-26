@@ -66,7 +66,8 @@ describe('ConverterInput', () => {
     expect(refresh?.getAttribute('class')).toContain('absolute');
 
     // 输入框 MUST 给按钮留出位置（文字 MUST NOT 跑到按钮底下）
-    expect(input?.getAttribute('class')).toContain('pr-7');
+    // ⚠️ Unix Time 方向：文字最多写到离左边 112px（给右边的状态列让位）
+    expect(input?.getAttribute('class')).toContain('pr-[calc(100%_-_113px)]');
   });
 
   it('输入框里的文字 MUST 是 **12px**（`text-xs`，契约 §2.2 的「正文」档）', () => {
@@ -201,7 +202,7 @@ describe('ConverterInput —— Date & Time 方向', () => {
   });
 });
 
-describe('ConverterInput —— 应用键（→）', () => {
+describe('ConverterInput —— 应用键（✓）', () => {
   const datetimeProps = {
     mode: 'datetime' as const,
     value: '2024-01-08T04:00:00',
@@ -239,6 +240,28 @@ describe('ConverterInput —— 应用键（→）', () => {
     }
   });
 
+  it('图标 MUST 是 **✓（对勾）**，MUST NOT 再是箭头', () => {
+    for (const mode of ['timestamp', 'datetime'] as const) {
+      const { container } = render(
+        createElement(ConverterInput, {
+          ...datetimeProps,
+          mode,
+          ...(mode === 'timestamp' ? { inputTimezone: undefined } : {}),
+        }),
+      );
+
+      const apply = container.querySelector('[aria-label="Apply to the time zones below"]');
+      const svg = apply?.querySelector('svg');
+      expect(svg).not.toBeNull();
+      // lucide 的对勾：`Check` 的路径；箭头 `ArrowRight` 的路径 MUST NOT 出现
+      expect(svg?.innerHTML).toContain('M20 6 9 17l-5-5');
+      expect(svg?.innerHTML).not.toContain('M5 12h14');
+      expect(svg?.innerHTML).not.toContain('m12 5 7 7-7 7');
+
+      cleanup();
+    }
+  });
+
   it('点应用键 MUST 调 `onApply`', () => {
     const onApply = vi.fn();
     const { container } = render(createElement(ConverterInput, { ...datetimeProps, onApply }));
@@ -249,6 +272,62 @@ describe('ConverterInput —— 应用键（→）', () => {
     });
 
     expect(onApply).toHaveBeenCalledTimes(1);
+  });
+
+  it('输入框里按 **Enter** MUST 等同于点应用键（两个方向都要）', () => {
+    for (const mode of ['timestamp', 'datetime'] as const) {
+      const onApply = vi.fn();
+      const { container } = render(
+        createElement(ConverterInput, {
+          ...datetimeProps,
+          mode,
+          onApply,
+          ...(mode === 'timestamp' ? { inputTimezone: undefined } : {}),
+        }),
+      );
+
+      const input = container.querySelector('input');
+      act(() => {
+        input?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }),
+        );
+      });
+
+      expect(onApply).toHaveBeenCalledTimes(1);
+
+      cleanup();
+    }
+  });
+
+  it('按**别的键** MUST NOT 触发应用', () => {
+    const onApply = vi.fn();
+    const { container } = render(createElement(ConverterInput, { ...datetimeProps, onApply }));
+
+    const input = container.querySelector('input');
+    act(() => {
+      input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', bubbles: true }));
+    });
+
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it('**输入法组字中**按 Enter MUST NOT 触发应用（那时的回车是「确认候选词」）', () => {
+    const onApply = vi.fn();
+    const { container } = render(createElement(ConverterInput, { ...datetimeProps, onApply }));
+
+    const input = container.querySelector('input');
+    act(() => {
+      input?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          code: 'Enter',
+          bubbles: true,
+          isComposing: true,
+        }),
+      );
+    });
+
+    expect(onApply).not.toHaveBeenCalled();
   });
 
   it('有**未应用的改动**时 MUST 点亮（`bg-primary`）；没有时 MUST 是幽灵按钮', () => {

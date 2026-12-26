@@ -1,5 +1,5 @@
-import { useCallback, useRef } from 'react';
-import { ArrowRight, Calendar, RotateCw } from 'lucide-react';
+import { useCallback, useMemo, useRef } from 'react';
+import { Calendar, Check, RotateCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { TimezoneSelect } from '@/components/TimezonePanel';
 import { cn } from '@/lib/utils';
 import type { ConverterMode } from '@/components/converter-actions';
+import { describeTimestampDigits, TIMESTAMP_DIGIT_HINT } from '@/components/converter-actions';
 
 interface ConverterInputProps {
   /** 当前方向。 */
@@ -68,6 +69,42 @@ export default function ConverterInput({
    */
 
   const isDatetime = mode === 'datetime';
+
+  /**
+   * 输入框里按 **Enter** = 点「应用键」（用户反馈第 3 条）。
+   *
+   * 用户改完输入框，按回车就能提交 —— 不用再去够那个按钮。
+   *
+   * ⚠️ MUST NOT 在**输入法组字中**触发 —— 那时的 Enter 是「确认候选词」，
+   * 不是「应用」（中文用户用拼音输内容时尤其重要）。
+   *
+   * ⚠️ 解析失败时**照样**触发 —— 行为与点按钮**完全一致**（给英文内联提示，
+   * 不清空输入）。
+   */
+  const handleInputKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (event.key !== 'Enter') {
+        return;
+      }
+      if (event.nativeEvent.isComposing) {
+        return;
+      }
+      event.preventDefault();
+      onApply();
+    },
+    [onApply],
+  );
+
+  /**
+   * **位数计数器** —— 只在 Unix Time 方向有（Date & Time 方向没有「位数」这回事）。
+   *
+   * 它读的是**输入框的当前文本**（草稿）→ 用户每敲一个字符都会更新。
+   */
+  const digitInfo = useMemo(() => describeTimestampDigits(value), [value]);
+  const digitCount = digitInfo.digits;
+  const digitState = digitInfo.state;
+  /** 跟在数字后面的说明 —— 说明这个数字是什么、哪些才算对。 */
+  const digitNote = digitInfo.note;
 
   /** 日期时间输入框的 DOM 节点 —— 日历按钮要用它调 `showPicker()`。 */
   const datetimeInputRef = useRef<HTMLInputElement>(null);
@@ -162,6 +199,7 @@ export default function ConverterInput({
                */
               className="h-8 w-full pl-2.5 pr-11 text-xs"
               onChange={(event) => onChange(event.target.value)}
+              onKeyDown={handleInputKeyDown}
             />
             {/*
              * 日历按钮 —— 打开**原生**日期时间选择器（`showPicker()`）。
@@ -194,10 +232,13 @@ export default function ConverterInput({
           </div>
 
           {/*
-           * **应用键（→）** —— 把输入框的**草稿**提交给下面的时区清单（FR-066）。
+           * **应用键（✓）** —— 把输入框的**草稿**提交给下面的时区清单（FR-066）。
            *
            * 为什么要有它：输入框是**草稿**，打字不该让下面每一行都跟着跳。
-           * 用户改完再点一下 →，清单才更新。
+           * 用户改完再点一下 ✓，清单才更新。
+           *
+           * ⚠️ 图标由 `→` 改为 **✓（`Check`）**（用户拍板）—— 箭头看着像
+           * 「往右走」，而这个动作其实是「**确认 / 应用**」。
            *
            * ⚠️ 它在输入框**外面**（右侧），不是输入框里的第三个图标 ——
            * 它的动作作用于**下面的清单**，不是作用于输入框本身。
@@ -217,7 +258,7 @@ export default function ConverterInput({
             title="Apply to the time zones below"
             onClick={onApply}
           >
-            <ArrowRight />
+            <Check />
           </Button>
         </div>
       ) : (
@@ -230,9 +271,70 @@ export default function ConverterInput({
               inputMode="numeric"
               placeholder="1765900000.123"
               aria-label="Unix timestamp"
-              className="h-8 w-full pl-2.5 pr-7 font-mono text-xs tabular-nums"
+              title={TIMESTAMP_DIGIT_HINT}
+              /*
+               * `pr-[calc(100%_-_113px)]`：右内边距 = 输入框宽度 − 113px
+               * → 输入框里的文字**最多写到离左边 112px 的地方**（= 1px 边框 +
+               * 10px 左内边距 + 101px 文字，正好放下最宽的合法输入
+               * `1765900000.123`）。
+               *
+               * ⚠️ 这样文字 MUST NOT 滑到下面的**状态列**底下（那截文字会被
+               * 状态列的不透明背景挡住，看起来像凭空消失了一截）。
+               */
+              className="h-8 w-full pl-2.5 pr-[calc(100%_-_113px)] font-mono text-xs tabular-nums"
               onChange={(event) => onChange(event.target.value)}
+              onKeyDown={handleInputKeyDown}
             />
+            {/*
+             * **位数计数器 + 说明** —— 常驻显示「现在输入了几位」（用户反馈第 1 条）。
+             *
+             * ## 位置是**固定**的
+             *
+             * 用户反馈：「统计数字和说明文字的位置应该是固定的，不要随着输入数字的
+             * 改变而左右移动」→ 它待在输入框里一条**固定的状态列**
+             * （`left-[126px]` = 离左边 126px）。
+             *
+             * ⚠️ `inset-y-px`（**不是** `inset-y-0`）—— 状态列的**不透明背景**
+             * MUST NOT 盖住输入框的**上下边框**（盖住的那截会变成白的，
+             * 输入框看着像断了一截；用户反馈：「原先输入框的边框有一部分变成
+             * 白色了」）。缩进 1px = 正好落在边框**内侧**。
+             *
+             * ## 它看起来 MUST 是**嵌在**输入框里的
+             *
+             * 状态列的背景与输入框**同一个色**（`bg-background`）→ 看不见接缝。
+             *
+             * ⚠️ 早先那版把它做成「跟着文字跑」（用一层透明镜像量出文字宽度）——
+             * 用户明确否掉了：位置一动，视线就得重新找。
+             *
+             * ## 这一层 MUST `pointer-events-none`
+             *
+             * 它盖在输入框上面，抢走点击就会让用户没法把光标放进输入框。
+             *
+             * ## 背景 MUST 不透明
+             *
+             * 状态列盖住输入框的一截 → 用户输入了过长内容时，文字会滑到它下面；
+             * 不透明背景把那截文字挡住，状态列看着就是输入框的一部分。
+             */}
+            <div className="pointer-events-none absolute inset-y-px left-[126px] right-7 flex items-center overflow-hidden bg-background pl-1">
+              <span
+                className={cn(
+                  'shrink-0 font-mono text-[10px] font-medium leading-none tabular-nums',
+                  digitState === 'good' && 'text-emerald-600 dark:text-emerald-400',
+                  digitState === 'warn' && 'text-amber-600 dark:text-amber-400',
+                  digitState === 'bad' && 'text-destructive',
+                  digitState === 'empty' && 'text-muted-foreground/60',
+                )}
+                data-testid="timestamp-digit-count"
+              >
+                {digitCount}
+              </span>
+              <span
+                className="ml-1 min-w-0 truncate text-[10px] leading-none text-muted-foreground"
+                data-testid="timestamp-digit-note"
+              >
+                {digitNote}
+              </span>
+            </div>
             <Button
               type="button"
               variant="ghost"
@@ -246,7 +348,7 @@ export default function ConverterInput({
             </Button>
           </div>
 
-          {/* 应用键（→）—— 与 Date & Time 方向**同一个**动作（FR-066）。 */}
+          {/* 应用键（✓）—— 与 Date & Time 方向**同一个**动作（FR-066）。 */}
           <Button
             type="button"
             variant={pending ? 'default' : 'ghost'}
@@ -260,7 +362,7 @@ export default function ConverterInput({
             title="Apply to the time zones below"
             onClick={onApply}
           >
-            <ArrowRight />
+            <Check />
           </Button>
         </div>
       )}

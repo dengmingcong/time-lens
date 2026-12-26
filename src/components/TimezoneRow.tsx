@@ -3,6 +3,7 @@ import { Check, Copy, GripVertical, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import MixedScriptText from '@/components/MixedScriptText';
 import { cn } from '@/lib/utils';
 import type { ReorderHandleProps } from '@/components/use-reorder';
 
@@ -134,8 +135,13 @@ export default function TimezoneRow({
 
         {/* 第 2 行：时间字符串 + 操作区（复制 / 删除） */}
         <div className="flex items-center justify-between gap-2">
+          {/*
+           * 时间字符串用 `MixedScriptText` 渲染 —— 用户的格式里可能带汉字
+           * （如 `YYYY年MM月DD日 HH:mm:ss`），汉字是全角、两侧零留白，
+           * 跟数字贴在一起看着很挤（用户反馈：「英文和中文显得特别挤」）。
+           */}
           <span className="truncate font-mono text-xs tabular-nums text-muted-foreground">
-            {timeText}
+            <MixedScriptText text={timeText} />
           </span>
 
           {deleting ? (

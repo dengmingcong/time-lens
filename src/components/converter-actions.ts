@@ -39,6 +39,108 @@ export const TIMESTAMP_ERROR =
 /** 日期时间方向的错误提示（英文）。 */
 export const DATETIME_ERROR = 'Invalid date and time. Pick a valid date and time.';
 
+/**
+ * 时间戳输入框里的**位数计数器**的提示语（悬停显示，英文）。
+ *
+ * 说清「该输几位」：10 位（秒级）、13 位（毫秒级），或 10 位带小数（秒级 + 毫秒）。
+ */
+export const TIMESTAMP_DIGIT_HINT =
+  'Enter a 10-digit or 13-digit Unix timestamp (10 digits with a decimal fraction also works).';
+
+/** 位数计数器的档位。 */
+export type TimestampDigitState = 'empty' | 'good' | 'warn' | 'bad';
+
+/** 位数计数器的结果。 */
+export interface TimestampDigitInfo {
+  /** **小数点前**的数字个数（用户拍板：数整数部分）。 */
+  digits: number;
+  /** 颜色档位：`good` 绿 / `warn` 黄 / `bad` 红 / `empty` 灰。 */
+  state: TimestampDigitState;
+  /** 跟在数字后面的**说明**（英文）—— 讲清这个数字是什么、哪些才算对。 */
+  note: string;
+}
+
+/** 说明：位数正确。 */
+const NOTE_CORRECT = 'digits — 10 or 13 is correct';
+/** 说明：位数不对。 */
+const NOTE_USE_10_OR_13 = 'digits — use 10 or 13 digits';
+/** 说明：13 位后面不该跟小数（秒级才允许小数毫秒部分）。 */
+const NOTE_NO_FRACTION_AFTER_13 = 'digits — no fraction after 13';
+/** 说明：10 位后面跟了小数点，但小数还没写完。 */
+const NOTE_FINISH_FRACTION = 'digits — finish the fraction';
+/** 说明：混进了非数字字符。 */
+const NOTE_NUMBERS_ONLY = 'digits — numbers only';
+
+/**
+ * 统计时间戳输入的**位数**，并给出颜色档位与说明。
+ *
+ * ## 数的是**小数点前**的数字个数
+ *
+ * 用户拍板：`1765900000.123` → **10** 位（提示语说的是「10 位带小数」——
+ * 小数位不算进「位数」）；`1765900000000` → **13** 位。
+ *
+ * ## 档位
+ *
+ * - `good`（绿）—— 正是引擎认得的形态：10 位整数、13 位整数、10 位整数 + 小数；
+ * - `warn`（黄）—— **差一位**的形态：9 / 11 / 12 位；或 13 位后面跟了小数
+ *   （引擎不认 —— 小数毫秒部分只属于**秒级**）；
+ * - `bad`（红）—— 明显不对：≤8 位、≥14 位，或混进了非数字字符；
+ * - `empty`（灰）—— 还没输入。
+ *
+ * ## 说明 MUST 与数字**不矛盾**
+ *
+ * 用户反馈：「如果是 13 位加小数的话，这个提示就没法匹配上，因为按照提示，
+ * 13 位加小数也是正确的」→ 说明按**形态**分别给，而不是一句话套所有情况
+ * （否则会出现「数字写着 13，说明却说『用 10 或 13 位』」这种自相矛盾）。
+ *
+ * ⚠️ `good` MUST 与 `parseTimestamp` 认得的形态**一致** —— 计数器说绿、
+ * 解析却失败，比没有计数器更让人困惑。
+ */
+export function describeTimestampDigits(text: string): TimestampDigitInfo {
+  const trimmed = text.trim();
+  if (trimmed === '') {
+    return { digits: 0, state: 'empty', note: NOTE_USE_10_OR_13 };
+  }
+
+  const dotCount = (trimmed.match(/\./g) ?? []).length;
+  const dotIndex = trimmed.indexOf('.');
+  const hasDot = dotIndex >= 0;
+  const integerPart = hasDot ? trimmed.slice(0, dotIndex) : trimmed;
+  const fractionPart = hasDot ? trimmed.slice(dotIndex + 1) : '';
+  const digits = (integerPart.match(/\d/g) ?? []).length;
+
+  /** 非法字符：除数字与**至多一个**小数点以外的东西。 */
+  const junk = /[^0-9.]/.test(trimmed) || dotCount > 1;
+
+  // ① 混进了非数字字符
+  if (junk) {
+    return { digits, state: 'bad', note: NOTE_NUMBERS_ONLY };
+  }
+
+  // ② 整数部分不是 10 位、也不是 13 位
+  if (digits !== 10 && digits !== 13) {
+    const near = digits === 9 || digits === 11 || digits === 12;
+    return { digits, state: near ? 'warn' : 'bad', note: NOTE_USE_10_OR_13 };
+  }
+
+  // ③ 没有小数点 → 10 位或 13 位整数，合法
+  if (!hasDot) {
+    return { digits, state: 'good', note: NOTE_CORRECT };
+  }
+
+  // ④ 13 位后面跟小数 → 引擎不认（小数毫秒部分只属于秒级）
+  if (digits === 13) {
+    return { digits, state: 'warn', note: NOTE_NO_FRACTION_AFTER_13 };
+  }
+
+  // ⑤ 10 位 + 小数：小数部分必须写完（`1234567890.` 还不是合法形态）
+  if (fractionPart === '' || !/^\d+$/.test(fractionPart)) {
+    return { digits, state: 'warn', note: NOTE_FINISH_FRACTION };
+  }
+
+  return { digits, state: 'good', note: NOTE_CORRECT };
+}
+
 /** 时间戳方向的预填文本：当前时刻，10 位整数 + 三位小数。 */
 export function buildTimestampPrefill(now: number): string {
   return formatTimestampByShape(DEFAULT_TIMESTAMP_SHAPE, now);
