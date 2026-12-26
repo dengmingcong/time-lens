@@ -109,39 +109,16 @@ export function parseTimestamp(raw: string): ParsedTimestamp | null {
  * ------------------------------------------------------------------ */
 
 /**
- * 用户粘贴的时间戳**形态**。
+ * 时间戳的**书写形态**。
  *
  * - `seconds10` —— 10 位整数秒级（如 `1765900000`）
  * - `millis13` —— 13 位整数毫秒级（如 `1765900000000`）
  * - `seconds10fraction` —— 10 位整数 + 小数秒（如 `1765900000.123`）
  *
- * 主页的「刷新」按钮 MUST 保持用户粘贴时的形态（FR-031），因此需要单独记录形态
- * ——`parseTimestamp` 只返回归一化后的 `epochMs`，形态信息已丢失。
+ * ⚠️ 主页的刷新键**不再**保持用户粘贴时的形态（用户反馈：刷新一律回填默认形态
+ * 「10 位 + 三位小数」）→ 形态只剩**格式化**这一处用途。
  */
 export type TimestampShape = 'seconds10' | 'millis13' | 'seconds10fraction';
-
-/**
- * 识别文本属于哪种时间戳形态。
- *
- * 判定规则与 `parseTimestamp` **完全一致**（同一批正则）—— MUST NOT 出现第二套
- * 识别规则，否则「能解析但识别不出形态」会成为一类难查的缺陷。
- *
- * @returns 形态；文本不是合法时间戳时返回 `null`
- */
-export function detectTimestampShape(raw: string): TimestampShape | null {
-  const text = raw.trim();
-
-  if (MILLIS_PATTERN.test(text)) {
-    return 'millis13';
-  }
-  if (SECONDS_PATTERN.test(text)) {
-    return 'seconds10';
-  }
-  if (SECONDS_WITH_FRACTION_PATTERN.test(text)) {
-    return 'seconds10fraction';
-  }
-  return null;
-}
 
 /**
  * 把某个时刻按指定形态格式化为文本（FR-030 / FR-031）。

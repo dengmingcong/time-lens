@@ -20,7 +20,6 @@ import {
   buildTimestampPrefill,
   parseDatetimeInput,
   parseTimestampInput,
-  resolveTimestampShape,
 } from '@/components/converter-actions';
 import type { ConverterMode } from '@/components/converter-actions';
 import { extractOrigin } from './shared/origin';
@@ -152,9 +151,6 @@ export default function Popup(): React.JSX.Element {
    * （`YYYY-MM-DDTHH:mm:ss`，**墙上时间**，不带时区信息）。
    */
   const [datetimeText, setDatetimeText] = useState(initial.datetime);
-  const [timestampShape, setTimestampShape] = useState<
-    'seconds10' | 'millis13' | 'seconds10fraction'
-  >('seconds10fraction');
 
   /**
    * **输入时区** —— Date & Time 方向下「输入的墙上时间属于哪个时区」。
@@ -326,14 +322,10 @@ export default function Popup(): React.JSX.Element {
       inputTouchedRef.current = true;
       setInputText(next);
 
-      if (mode === 'timestamp') {
-        setTimestampShape(resolveTimestampShape(next, timestampShape));
-      }
-
       // 上一次的报错已经过时（用户又改了）→ 清掉
       setParseError(null);
     },
-    [mode, setInputText, timestampShape],
+    [mode, setInputText],
   );
 
   /**
@@ -377,10 +369,7 @@ export default function Popup(): React.JSX.Element {
   const handleRefresh = useCallback(() => {
     inputTouchedRef.current = true;
     const now = Date.now();
-    const text = buildRefreshText(mode, now, {
-      shape: timestampShape,
-      timezoneId: inputTimezone,
-    });
+    const text = buildRefreshText(mode, now, { timezoneId: inputTimezone });
     setInputText(text);
     setParseError(null);
 
@@ -397,7 +386,7 @@ export default function Popup(): React.JSX.Element {
       setEpochMs(result.epochMs);
       setApplied((current) => ({ ...current, datetime: text }));
     }
-  }, [mode, setInputText, timestampShape, inputTimezone]);
+  }, [mode, setInputText, inputTimezone]);
 
   /**
    * 切换**输入时区** —— 同一个墙上时间按**新时区**重新解释（FR-033）。

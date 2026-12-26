@@ -15,7 +15,7 @@
  * 4. 日期时间方向 MUST **不展示、复制或以任何形式呈现 Unix 时间戳**（FR-035）。
  */
 
-import { detectTimestampShape, formatTimestampByShape, parseTimestamp } from '../lib/timestamp';
+import { formatTimestampByShape, parseTimestamp } from '../lib/timestamp';
 import type { TimestampShape } from '../lib/timestamp';
 import { formatDateTimeLocalValue, parseDateTimeLocalInput } from '../lib/format-parser';
 
@@ -66,15 +66,15 @@ export interface TimestampDigitInfo {
  * ⚠️ 文案 MUST **短** —— 它与计数徽标并排待在输入框里（框宽固定 300px，
  * 徽标占 24px，留给说明的只有 ≈114px）。
  */
-const NOTE_CORRECT = '10 or 13 is correct';
+const NOTE_CORRECT = 'digits - 10 or 13 is correct';
 /** 说明：位数不对。 */
-const NOTE_USE_10_OR_13 = 'use 10 or 13 digits';
+const NOTE_USE_10_OR_13 = 'digits - use 10 or 13 digits';
 /** 说明：13 位后面不该跟小数（秒级才允许小数毫秒部分）。 */
-const NOTE_NO_FRACTION_AFTER_13 = 'no fraction after 13';
+const NOTE_NO_FRACTION_AFTER_13 = 'digits - no fraction after 13';
 /** 说明：10 位后面跟了小数点，但小数还没写完。 */
-const NOTE_FINISH_FRACTION = 'finish the fraction';
+const NOTE_FINISH_FRACTION = 'digits - finish the fraction';
 /** 说明：混进了非数字字符。 */
-const NOTE_NUMBERS_ONLY = 'numbers only';
+const NOTE_NUMBERS_ONLY = 'digits - numbers only';
 
 /**
  * 统计时间戳输入的**位数**，并给出颜色档位与说明。
@@ -175,15 +175,6 @@ export function parseTimestampInput(text: string): TimestampParseResult {
 }
 
 /**
- * 识别用户粘贴的时间戳形态 —— 决定刷新时用什么形态回填（FR-031）。
- *
- * 识别不出（非法输入）时返回 `null`，调用方保持原有形态。
- */
-export function resolveTimestampShape(text: string, fallback: TimestampShape): TimestampShape {
-  return detectTimestampShape(text) ?? fallback;
-}
-
-/**
  * 解析日期时间方向的输入。
  *
  * 值是**墙上时间**（原生选择控件的形态），按**所选输入时区**理解（FR-033）。
@@ -204,16 +195,20 @@ export function parseDatetimeInput(text: string, timezoneId: string): DatetimePa
 /**
  * 刷新时该回填什么内容。
  *
- * - 时间戳方向：保持**用户粘贴的形态**（`shape`）。
+ * - 时间戳方向：**永远**回填默认形态（10 位整数 + 三位小数）——
+ *   不管输入框里现在是几位、有没有小数（用户反馈：「不管输入框里面的时间戳是
+ *   几位、有没有小数，点击刷新后都变成默认的 10 位数字加小数的样式」）。
+ *   早先那版会**保持用户粘贴的形态**（FR-031）→ 刷新出来的位数会时变时不变，
+ *   不可预测。
  * - 日期时间方向：回填**所选输入时区**下的当前时刻（FR-032）。
  */
 export function buildRefreshText(
   mode: ConverterMode,
   now: number,
-  options: { shape: TimestampShape; timezoneId: string },
+  options: { timezoneId: string },
 ): string {
   if (mode === 'timestamp') {
-    return formatTimestampByShape(options.shape, now);
+    return formatTimestampByShape(DEFAULT_TIMESTAMP_SHAPE, now);
   }
   return formatDateTimeLocalValue(now, options.timezoneId);
 }

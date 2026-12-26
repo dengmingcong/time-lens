@@ -361,6 +361,14 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - 单测：`tests/unit/storage.test.ts`（夹取区间）、`tests/unit/duration-stepper.test.ts`（上限显示 10s、值域）同步更新。
   - 同步契约约束 53、spec.md FR-028、data-model.md §2.1 / §2.2、章程 v1.7.0。
 
+- [X] T117 用户反馈轮（2026-12-26）：**说明加回「digits -」前缀** + **刷新一律回填默认形态**
+  - **① 说明加回前缀**：徽标里的数字是「几位」→ 说明 MUST 以 `digits - ` 开头：`digits - 10 or 13 is correct` / `digits - no fraction after 13` / `digits - use 10 or 13 digits` / `digits - numbers only` / `digits - finish the fraction`。实测（有头 Chrome 159）：最宽的一条 129px，状态列可用 142px → **均未被截断**。
+  - **② 刷新一律默认形态**：用户反馈「不管输入框里面的时间戳是几位、有没有小数，点击刷新后都变成默认的 10 位数字加小数的样式」→ `buildRefreshText()` 的时间戳分支**永远**用 `DEFAULT_TIMESTAMP_SHAPE`（10 位 + 三位小数），`shape` 选项随之移除。
+    - ⚠️ 随之**移除形态识别**（`detectTimestampShape`）与 `resolveTimestampShape()` —— 它们唯一的用途就是「刷新保持形态」，现在没有去处了（章程原则四：不留没有去处的机制）。
+    - ⚠️ 这**推翻了 FR-031 的旧规则**（「刷新保持用户粘贴时的形态」）→ FR-031 / 用户故事表 / 契约约束 75 同步改写。
+  - 单测：`tests/unit/converter-input.test.ts`（「刷新后一律回到默认形态」4 条）、`tests/unit/popup-apply-flow.test.ts`（「点刷新 MUST 把时间戳变回默认形态」）、`tests/unit/timestamp-shape.test.ts`（去掉形态识别，改为「形态 → 文本 → 解析回同一时刻」）、`tests/unit/timestamp-digit-counter.test.ts`（说明文案）。
+  - 同步契约约束 75 / 80-b、spec.md FR-030 / FR-031。
+
 - [X] T116 用户反馈轮（2026-12-26）：**位数计数器改成徽标 + 短说明**、**应用键图标改 `ArrowDownToLine`（↓ 到横线）**、**按 Enter 后输入框失焦**
   - **① 布局**：用户反馈「统计数字和提示的位置看起来还是有点奇怪」。先按业界规范查了一轮（Material Design 3 / Visa 设计系统 / NN/g / List Apart 的内联校验实验）→ 结论是「框内不该塞长句」，但用户指出**说明必须留在框里**（框下加一行会在「Unix Time ↔ Date & Time」切换时造成**高度跳动**）→ 改按「保持框内、让位置更和谐」来解：做了 4 个候选的并排对比（现状 / 右对齐 / chip / 值右对齐），用户拍板**方案 A：计数做成徽标 + 说明缩短**。
   - 实现：计数改成**徽标**（`bg-muted`、圆角、**宽度固定 24px** → 说明的起点也随之固定，「9」→「10」时说明不会跳 6px）；说明文案全部缩短（去掉 `digits — ` 前缀）：`10 or 13 is correct` / `no fraction after 13` / `use 10 or 13 digits` / `numbers only` / `finish the fraction`。

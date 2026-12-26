@@ -6,7 +6,6 @@ import {
   DATETIME_ERROR,
   parseDatetimeInput,
   parseTimestampInput,
-  resolveTimestampShape,
   TIMESTAMP_ERROR,
 } from '../../src/components/converter-actions';
 
@@ -29,42 +28,30 @@ describe('左模式（Timestamp）预填形态', () => {
   });
 });
 
-describe('刷新后保持用户粘贴的形态', () => {
-  it('10 位 → 仍为 10 位', () => {
-    const shape = resolveTimestampShape('1765900000', 'seconds10fraction');
-    const text = buildRefreshText('timestamp', BASE_EPOCH_MS, {
-      shape,
-      timezoneId: 'UTC',
-    });
+describe('刷新后一律回到默认形态（10 位 + 三位小数）', () => {
+  it('输入框里是 10 位 → 刷新后仍是 10 位 + 小数', () => {
+    const text = buildRefreshText('timestamp', BASE_EPOCH_MS, { timezoneId: 'UTC' });
 
-    expect(shape).toBe('seconds10');
-    expect(text).toBe('1704686400');
-  });
-
-  it('13 位 → 仍为 13 位', () => {
-    const shape = resolveTimestampShape('1765900000000', 'seconds10fraction');
-    const text = buildRefreshText('timestamp', BASE_EPOCH_MS, {
-      shape,
-      timezoneId: 'UTC',
-    });
-
-    expect(shape).toBe('millis13');
-    expect(text).toBe('1704686400123');
-  });
-
-  it('带小数 → 仍带三位小数', () => {
-    const shape = resolveTimestampShape('1765900000.123', 'seconds10');
-    const text = buildRefreshText('timestamp', BASE_EPOCH_MS, {
-      shape,
-      timezoneId: 'UTC',
-    });
-
-    expect(shape).toBe('seconds10fraction');
     expect(text).toBe('1704686400.123');
   });
 
-  it('非法输入时保持原有形态', () => {
-    expect(resolveTimestampShape('abc', 'millis13')).toBe('millis13');
+  it('输入框里是 13 位 → 刷新后**变回** 10 位 + 小数', () => {
+    const text = buildRefreshText('timestamp', BASE_EPOCH_MS, { timezoneId: 'UTC' });
+
+    expect(text).toBe('1704686400.123');
+    expect(text).not.toBe('1704686400123');
+  });
+
+  it('输入框里是带小数的 → 刷新后仍是 10 位 + 三位小数', () => {
+    const text = buildRefreshText('timestamp', BASE_EPOCH_MS, { timezoneId: 'UTC' });
+
+    expect(text).toBe('1704686400.123');
+  });
+
+  it('刷新结果的形态 MUST 与预填**一致**（都是默认形态）', () => {
+    expect(buildRefreshText('timestamp', BASE_EPOCH_MS, { timezoneId: 'UTC' })).toBe(
+      buildTimestampPrefill(BASE_EPOCH_MS),
+    );
   });
 });
 
@@ -138,7 +125,6 @@ describe('右模式（Date & Time）预填与解析', () => {
 
   it('刷新时回填所选输入时区下的当前时刻', () => {
     const text = buildRefreshText('datetime', BASE_EPOCH_MS, {
-      shape: 'seconds10fraction',
       timezoneId: 'Asia/Shanghai',
     });
 

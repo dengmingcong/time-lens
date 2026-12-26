@@ -147,6 +147,30 @@ describe('草稿与清单', () => {
     expect(zoneRow(container)?.textContent).toContain('2024-01-08 12:00:00');
   });
 
+  it('点刷新 MUST 把时间戳**变回默认形态**（10 位 + 三位小数），不管之前是几位', async () => {
+    const { container } = renderPopup();
+
+    await waitFor(() => {
+      expect(zoneRow(container)).not.toBeNull();
+    });
+
+    // 输入一个 13 位的时间戳
+    await act(async () => {
+      fireEvent.change(input(container) as HTMLInputElement, {
+        target: { value: '1704686400000' },
+      });
+    });
+    expect((input(container) as HTMLInputElement).value).toBe('1704686400000');
+
+    // 刷新 → 变回**默认形态**（10 位整数 + 三位小数）
+    await act(async () => {
+      container
+        .querySelector('[aria-label="Refresh to the current time"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect((input(container) as HTMLInputElement).value).toMatch(/^\d{10}\.\d{3}$/);
+  });
+
   it('点刷新 MUST **立即**更新清单（不必再点应用）', async () => {
     const { container } = renderPopup();
 
