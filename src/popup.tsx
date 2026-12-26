@@ -35,7 +35,10 @@ import {
   setInputTimezone as saveInputTimezone,
 } from './shared/input-timezone-storage';
 import { addRecentTimezone } from './shared/recent-storage';
-import { getSiteFormatId, setSiteFormatId } from './shared/site-format-storage';
+import {
+  getSelectedFormatId,
+  setSelectedFormatId as saveSelectedFormatId,
+} from './shared/selected-format-storage';
 import { isSiteEnabled } from './shared/site-storage';
 import {
   getAutoDismissMs,
@@ -265,17 +268,12 @@ export default function Popup(): React.JSX.Element {
         }));
       }
 
-      // 「按站点记住的格式」—— 只在有 origin 时才有意义
-      const remembered = site.origin
-        ? await getSiteFormatId(
-            site.origin,
-            loadedFormats.map((item) => item.id),
-          )
-        : null;
+      // 当前选中的格式 —— **全局一份**（不管在哪个网站，选的都是同一个）
+      const selectedId = await getSelectedFormatId(loadedFormats.map((item) => item.id));
       if (cancelled) {
         return;
       }
-      setSelectedFormatId(remembered);
+      setSelectedFormatId(selectedId);
     })();
 
     return () => {
@@ -548,18 +546,18 @@ export default function Popup(): React.JSX.Element {
       });
   }, []);
 
-  const handleSelectFormat = useCallback(
-    (formatId: string) => {
-      setSelectedFormatId(formatId);
-      if (!siteOrigin) {
-        return;
-      }
-      void setSiteFormatId(siteOrigin, formatId).catch((error: unknown) => {
-        console.warn('[TimeLens] Failed to remember the site format', error);
-      });
-    },
-    [siteOrigin],
-  );
+  /**
+   * 选中一个格式 —— **全局生效**（不管在哪个网站都是同一个选择）。
+   *
+   * ⚠️ 早先是「按站点记」（`settings.siteFormat`）；用户反馈「不用为每一个网站
+   * 记录选择」→ 改为单一全局键 `settings.selectedFormatId`。
+   */
+  const handleSelectFormat = useCallback((formatId: string) => {
+    setSelectedFormatId(formatId);
+    void saveSelectedFormatId(formatId).catch((error: unknown) => {
+      console.warn('[TimeLens] Failed to persist the selected format', error);
+    });
+  }, []);
 
   /* ---------------------------------------------------------------- *
    * 站点开关 / 自动消失时长

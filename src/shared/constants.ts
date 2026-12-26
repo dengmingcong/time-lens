@@ -14,8 +14,14 @@ export const STORAGE_KEY_AUTO_DISMISS = 'settings.autoDismissMs';
 export const STORAGE_KEY_SEARCH_HISTORY = 'settings.searchHistory';
 /** 最近添加的时区（v0.4.0 新增）。 */
 export const STORAGE_KEY_RECENT_TIMEZONES = 'settings.recentTimezones';
-/** 按站点记住的格式选择（v0.4.0 新增，仅本地）。 */
-export const STORAGE_KEY_SITE_FORMAT = 'settings.siteFormat';
+/**
+ * 当前选中的日期时间格式 ID（v0.4.3 新增，仅本地）—— **全局一份**。
+ *
+ * ⚠️ 早先按站点分别记（`settings.siteFormat` = origin → formatId 的映射）；
+ * 用户反馈「不管切换到哪个网站，都使用相同的选择，不用为每一个网站记录选择」
+ * → 改为**一个** ID，对所有网站生效。
+ */
+export const STORAGE_KEY_SELECTED_FORMAT = 'settings.selectedFormatId';
 /** 输入时区（v0.4.2 新增，仅本地）—— Date & Time 方向的墙上时间属于哪个时区。 */
 export const STORAGE_KEY_INPUT_TIMEZONE = 'settings.inputTimezone';
 /** 被关闭站点清单的**本地镜像**（v0.4.0 新增，离线兜底）。 */
@@ -36,6 +42,12 @@ export const SYNC_KEY_PREFIX = 'disabledSite:';
 export const LEGACY_STORAGE_KEY_FORMAT = 'settings.dateTimeFormat';
 /** v0.3.0 的「已启用站点（允许清单）」键 —— 语义已反转，**不做值迁移**，直接删除。 */
 export const LEGACY_STORAGE_KEY_ENABLED_SITES = 'enabledSites';
+/**
+ * v0.4.x 的「按站点记住的格式选择」键（origin → formatId 的映射）——
+ * v0.4.3 改为**全局一份**后直接删除（**不做值迁移**：那张表没有时间戳，
+ * 无法判断「最近用过哪个」，猜测性迁移会让用户看到意料之外的格式）。
+ */
+export const LEGACY_STORAGE_KEY_SITE_FORMAT = 'settings.siteFormat';
 
 /* ------------------------------------------------------------------ *
  * 限额与默认值

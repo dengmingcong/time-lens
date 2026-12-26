@@ -45,15 +45,17 @@ datetime mode.
 - Maintain a list of format strings: add, edit, delete and reorder them.
 - Every format has a **live preview** rendered with the current time.
 - The first entry is the default (`YYYY-MM-DD HH:mm:ss`).
-- The format you pick on a site is **remembered for that site**; other sites keep their own
-  choice. If the remembered format is deleted later, the first entry is used again.
+- The format you pick is **remembered globally** — the same format is used on every website,
+  no matter which site you are on. If the remembered format is deleted later, the first entry
+  is used again.
 
 Supported tokens: `YYYY` `YY` `MM` `M` `DD` `D` `HH` `H` `hh` `h` `mm` `m` `ss` `s` `SSS`
 `A` `a` `Z` `ZZ`.
 
 Not sure how to write one? The question-mark button inside the format-string field opens a
 cheat sheet: a table of every token (what it does, what it renders) plus ready-made formats
-— click one and it drops straight into the field.
+— click one and it fills **both** the name and the format string. The **View all tokens**
+link in that cheat sheet opens a full reference page in a new tab.
 
 ### On-page overlay
 

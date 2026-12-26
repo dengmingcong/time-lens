@@ -304,6 +304,34 @@ describe('格式列表项：两行结构', () => {
     expect(editingRow?.getAttribute('class')).not.toContain('px-2');
   });
 
+  it('名称框 MUST **更窄**、格式串框 MUST **更宽**（用户反馈）', () => {
+    const { container } = renderList();
+
+    const rows = container.querySelectorAll('[data-reorder-id]');
+    const edit = Array.from(rows[1]?.querySelectorAll('button') ?? []).find((button) =>
+      button.textContent?.includes('US Date'),
+    );
+    act(() => {
+      (edit as HTMLElement | undefined)?.click();
+    });
+
+    const nameInput = container.querySelector('input[aria-label="Format name"]');
+    const patternInput = container.querySelector('input[aria-label="Format string"]');
+    expect(nameInput).not.toBeNull();
+    expect(patternInput).not.toBeNull();
+
+    // 名称框：**固定宽度** + 不许被压扁 → 格式串框就能占更多地方
+    const nameClass = (nameInput?.getAttribute('class') ?? '').split(/\s+/);
+    expect(nameClass).toContain('shrink-0');
+    expect(nameClass.some((token) => token.startsWith('w-['))).toBe(true);
+
+    // 格式串框吃掉**剩下的全部**宽度
+    const patternWrapperClass = (patternInput?.parentElement?.getAttribute('class') ?? '').split(
+      /\s+/,
+    );
+    expect(patternWrapperClass).toContain('flex-1');
+  });
+
   it('编辑带 MUST 只有**两行**（两个输入框一行、预览 + 按钮一行）', () => {
     const { container } = renderList();
 

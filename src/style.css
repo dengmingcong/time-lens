@@ -95,11 +95,18 @@
 
 @layer base {
   /**
-   * 弹窗的根元素尺寸（契约 `contracts/popup-ui.md` §1.2）。
+   * 页面**根元素**的基础尺寸 —— 弹窗与标签页**共用**。
    *
-   * - 固定宽度 MUST 挂在 `html`（初始包含块基准），MUST NOT 挂 `body`。
-   * - `body` MUST NOT 是滚动容器 —— 滚动只发生在清单区。
-   * - MUST NOT 在 `html` / `body` / 祖先上放 `transform` / `filter` /
+   * - `margin: 0` / `padding: 0` / `box-sizing: border-box` —— 所有页面都一样。
+   * - 字体族与抗锯齿 —— 所有页面都一样。
+   *
+   * ⚠️ **弹窗专属**的尺寸（`html { width: 400px }`、`body { max-height: 560px;
+   * overflow: hidden }`）MUST NOT 放在这里 —— 它们会被**标签页**继承：
+   * 记号页与批量转换页会变成「400px 宽、560px 高且滚不动」（用户反馈：
+   * 「打开的页面只占了左边页面的一部分，并且无法滚动」）。
+   * 那两条规则住在 `src/popup.css`（只有 `src/popup.tsx` 引入）。
+   *
+   * ⚠️ MUST NOT 在 `html` / `body` / 祖先上放 `transform` / `filter` /
    *   `backdrop-filter` / `will-change` / `contain` / `perspective`
    *   —— 它们会成为 `position: fixed` 的包含块，打破 Radix popper 的定位计算。
    */
@@ -110,15 +117,7 @@
     box-sizing: border-box;
   }
 
-  html {
-    width: 400px;
-  }
-
   body {
-    max-height: var(--popup-max-height);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
     font-family:
       -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans',
       sans-serif;
@@ -127,22 +126,8 @@
 }
 
 /*
- * 弹窗的**高度上限** —— 一个值，两处用（契约约束 2 / 5）。
- *
- * ⚠️ 为什么 `body` 与**画布**都要限高：
- *
- * `body` 是 `height: auto` 的 flex 容器 —— 它的主尺寸是**不确定**的，
- * 于是在 flex 布局里，子项的百分比 `flex-basis`（画布的 `flex-1` = `0%`）
- * 会退化成「内容尺寸」：画布的高度 = 内容的自然高度（5 个时区时 ≈ 623px）。
- * `body` 的 `max-height` 只把**结果**裁到 560px，**不参与**中间的布局 ——
- * 于是画布仍按 623px 排版，内容溢出画布、文档冒出滚动条
- * （实测：文档滚动高度 623px > 600px 上限，底部的「添加时区」入口被裁掉）。
- *
- * 给画布**同样**限高，它的高度就变成 560px 这个**确定值** → 画布内部
- * 的 flex 布局随之确定 → 清单区（`flex: 1 1 auto` + `min-height: 0` +
- * `overflow-y: auto`）接管多出来的行，**清单自己滚**（契约约束 10 / 11）。
- *
- * 内容不足 560px 时画布仍是它自己的高度 → 弹窗**随内容收缩**（约束 2）。
+ * 弹窗的**高度上限** —— 定义在 `:root`（`--popup-max-height`），两处用
+ * （契约约束 2 / 5）：`body` 与画布（规则住在 `src/popup.css`）。
  */
 
 /*

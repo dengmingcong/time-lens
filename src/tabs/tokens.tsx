@@ -72,99 +72,115 @@ export default function FormatTokensPage(): React.JSX.Element {
   };
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-4xl flex-col gap-4 bg-muted p-6 text-foreground">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-lg font-semibold">Time Lens — Format tokens</h1>
-        <p className="text-sm text-muted-foreground">
-          Every token a date &amp; time format string understands. Write them in the format string
-          box in Settings; anything else is copied as-is.
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Click a common format below to copy it — then paste it into the format string box.
-        </p>
-      </header>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Tokens</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="text-muted-foreground">
-                <th scope="col" className="w-[80px] pb-2 pr-3 font-medium">
-                  Token
-                </th>
-                <th scope="col" className="pb-2 font-medium">
-                  What it does
-                </th>
-                <th scope="col" className="w-[90px] pb-2 text-right font-medium">
-                  Example
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {FORMAT_TOKEN_DOCS.map((doc) => (
-                <tr key={doc.token} className="border-t border-border/60">
-                  <td className="py-1.5 pr-3 align-top">
-                    <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">
-                      {doc.token}
-                    </code>
-                  </td>
-                  <td className="py-1.5 align-top text-muted-foreground">{doc.meaning}</td>
-                  <td className="py-1.5 align-top text-right font-mono text-muted-foreground/80">
-                    {doc.example}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-3 text-xs leading-relaxed text-muted-foreground/80">
-            {FORMAT_TOKEN_FOOTNOTE}
+    /*
+     * 整页铺满：**外层**负责底色与高度（`min-h-screen` + `bg-muted`），
+     * **内层**才限宽居中。
+     *
+     * ⚠️ 早先是一层 `mx-auto max-w-4xl bg-muted` → 限宽的那层**同时**负责底色
+     * → 视口比它宽的地方露出 `body` 的白底 → 看着像「页面只占了左边一部分」
+     * （用户反馈）。拆成两层后，底色铺满整个视口。
+     *
+     * ⚠️ 页面能滚了 —— 早先 `body { max-height: 560px; overflow: hidden }`
+     * 是**弹窗专属**规则却被标签页继承（那两条规则已移进 `src/popup.css`），
+     * 超出 560px 的内容被裁掉且滚不动（用户反馈：「并且无法滚动」）。
+     */
+    <div className="min-h-screen bg-muted text-foreground">
+      <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
+        <header className="flex flex-col gap-1">
+          <h1 className="text-lg font-semibold">Time Lens — Format tokens</h1>
+          <p className="text-sm text-muted-foreground">
+            Every token a date &amp; time format string understands. Write them in the format string
+            box in Settings; anything else is copied as-is.
           </p>
-        </CardContent>
-      </Card>
+          <p className="text-xs text-muted-foreground">
+            Click a common format below to copy it — then paste it into the format string box.
+          </p>
+        </header>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Common formats</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col gap-0.5">
-            {examples.map((example) => (
-              <button
-                key={example.pattern}
-                type="button"
-                className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label={`Copy the format string ${example.pattern}`}
-                onClick={() => void copyPattern(example.pattern)}
-              >
-                <span className="min-w-0">
-                  <span className="block text-xs font-medium text-foreground">{example.label}</span>
-                  <code className="block truncate font-mono text-[11px] text-muted-foreground">
-                    {example.pattern}
-                  </code>
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="font-mono text-[11px] tabular-nums text-muted-foreground/80">
-                    {example.preview}
-                  </span>
-                  {copied === example.pattern ? (
-                    <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  ) : (
-                    <Copy className="h-4 w-4 text-muted-foreground/60" />
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
-          {copied ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Copied — paste it into the format string.
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Tokens</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="text-muted-foreground">
+                  <th scope="col" className="w-[80px] pb-2 pr-3 font-medium">
+                    Token
+                  </th>
+                  <th scope="col" className="pb-2 font-medium">
+                    What it does
+                  </th>
+                  <th scope="col" className="w-[90px] pb-2 text-right font-medium">
+                    Example
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {FORMAT_TOKEN_DOCS.map((doc) => (
+                  <tr key={doc.token} className="border-t border-border/60">
+                    <td className="py-1.5 pr-3 align-top">
+                      <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">
+                        {doc.token}
+                      </code>
+                    </td>
+                    <td className="py-1.5 align-top text-muted-foreground">{doc.meaning}</td>
+                    <td className="py-1.5 align-top text-right font-mono text-muted-foreground/80">
+                      {doc.example}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground/80">
+              {FORMAT_TOKEN_FOOTNOTE}
             </p>
-          ) : null}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Common formats</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col gap-0.5">
+              {examples.map((example) => (
+                <button
+                  key={example.pattern}
+                  type="button"
+                  className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={`Copy the format string ${example.pattern}`}
+                  onClick={() => void copyPattern(example.pattern)}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-xs font-medium text-foreground">
+                      {example.label}
+                    </span>
+                    <code className="block truncate font-mono text-[11px] text-muted-foreground">
+                      {example.pattern}
+                    </code>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground/80">
+                      {example.preview}
+                    </span>
+                    {copied === example.pattern ? (
+                      <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <Copy className="h-4 w-4 text-muted-foreground/60" />
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {copied ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Copied — paste it into the format string.
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

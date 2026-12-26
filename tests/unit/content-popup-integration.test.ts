@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { selectAndDetect, setupContentScriptEnvironment } from '../helpers/content-script';
+
 /**
  * 内容脚本的端到端接线回归测试（缺陷修复：弹窗显示「当前时间」而非被选中的时间戳）。
  *
@@ -22,70 +24,9 @@ const EXPECTED_TIME = '2024-01-08 16:00:00';
 const TIMEZONE_ID = 'Asia/Shanghai';
 
 beforeEach(() => {
-  document.body.innerHTML = '';
-  document.getElementById('timelens-root')?.remove();
-
-  // 存储替身（local + sync 两个区域都要有 —— v0.4.0 起存储层是区域感知的）
-  const localStore = new Map<string, unknown>([
-    ['settings.timezones', [{ id: TIMEZONE_ID, displayName: 'China Standard Time', order: 0 }]],
-    ['settings.dateTimeFormat', 'iso'],
-    ['settings.autoDismissMs', 5000],
-  ]);
-  const syncStore = new Map<string, unknown>();
-
-  const area = (store: Map<string, unknown>) => ({
-    get: vi.fn(async (keys: string[] | null) => {
-      const result: Record<string, unknown> = {};
-      if (keys === null) {
-        for (const [key, value] of store.entries()) {
-          result[key] = value;
-        }
-        return result;
-      }
-      for (const key of keys) {
-        if (store.has(key)) {
-          result[key] = store.get(key);
-        }
-      }
-      return result;
-    }),
-    set: vi.fn(async (items: Record<string, unknown>) => {
-      for (const [key, value] of Object.entries(items)) {
-        store.set(key, value);
-      }
-    }),
-    remove: vi.fn(async (keys: string[]) => {
-      for (const key of keys) {
-        store.delete(key);
-      }
-    }),
+  setupContentScriptEnvironment({
+    timezones: [{ id: TIMEZONE_ID, displayName: 'China Standard Time', order: 0 }],
   });
-
-  vi.stubGlobal('chrome', {
-    storage: {
-      local: area(localStore),
-      sync: area(syncStore),
-      onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
-    },
-    runtime: { onMessage: { addListener: vi.fn() }, sendMessage: vi.fn(async () => undefined) },
-  });
-
-  // 让影子根可读（仅为测试）
-  const original = Element.prototype.attachShadow;
-  vi.spyOn(Element.prototype, 'attachShadow').mockImplementation(function (
-    this: Element,
-    init: ShadowRootInit,
-  ): ShadowRoot {
-    return original.call(this, { ...init, mode: 'open' });
-  });
-
-  // jsdom 没有布局引擎 → Range.getBoundingClientRect 不存在，补一个固定矩形
-  if (typeof Range.prototype.getBoundingClientRect !== 'function') {
-    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
-      value: () => new DOMRect(0, 0, 80, 18),
-      configurable: true,
-    });
-  }
 });
 
 afterEach(() => {
@@ -103,17 +44,7 @@ describe('内容脚本 —— 弹窗显示被选中的时间戳', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
 
     // 构造选区并触发 mouseup（模拟双击选中）
-    const span = document.createElement('span');
-    span.textContent = SELECTED_RAW;
-    document.body.appendChild(span);
-
-    const range = document.createRange();
-    range.selectNodeContents(span);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-
-    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true }));
+    selectAndDetect(SELECTED_RAW);
 
     await new Promise((resolve) => setTimeout(resolve, 50));
 

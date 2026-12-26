@@ -17,6 +17,7 @@ import {
   LEGACY_FORMAT_MIGRATION,
   LEGACY_STORAGE_KEY_ENABLED_SITES,
   LEGACY_STORAGE_KEY_FORMAT,
+  LEGACY_STORAGE_KEY_SITE_FORMAT,
   MAX_AUTO_DISMISS_MS,
   MAX_SEARCH_HISTORY,
   MAX_TIMEZONES,
@@ -145,6 +146,16 @@ async function runMigrations(): Promise<void> {
   const legacyEnabledSites = await readRawArea('local', LEGACY_STORAGE_KEY_ENABLED_SITES);
   if (legacyEnabledSites !== undefined) {
     await removeArea('local', LEGACY_STORAGE_KEY_ENABLED_SITES);
+  }
+
+  // ③ `settings.siteFormat`（按站点记的格式选择）—— 改为**全局一份**后直接删除
+  //
+  // ⚠️ **不做值迁移**：那张表（origin → formatId）**没有时间戳** → 无法判断
+  // 「用户最近用过哪个格式」。猜一个会把用户看到的格式改成他没选过的那个，
+  // 宁可回落到列表首项（那是可见的默认值）。
+  const legacySiteFormat = await readRawArea('local', LEGACY_STORAGE_KEY_SITE_FORMAT);
+  if (legacySiteFormat !== undefined) {
+    await removeArea('local', LEGACY_STORAGE_KEY_SITE_FORMAT);
   }
 }
 

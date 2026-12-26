@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp, ExternalLink } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -12,14 +12,19 @@ import {
 } from '../lib/format-tokens';
 
 interface FormatTokenHelpProps {
-  /** 选一个常用整串 → 写进格式串输入框。 */
-  onPick: (pattern: string) => void;
+  /**
+   * 选一个常用整串 → **同时**写进名称输入框与格式串输入框。
+   *
+   * @param pattern 常用整串（格式串）
+   * @param label 这条整串的现成名字（一起写进名称输入框）
+   */
+  onPick: (pattern: string, label: string) => void;
 }
 
 /**
  * 「格式串怎么写」帮助 —— 入口是**格式串输入框内部**的一个问号图标，
  * 点开是一张**浮窗**：上半部分**记号表**（记号 | 作用 | 示例），
- * 下半部分**常用整串**（点一下直接填进输入框）。
+ * 下半部分**常用整串**（点一下**同时**换掉名字与格式串）。
  *
  * ## 为什么入口放在输入框**里面**
  *
@@ -111,13 +116,18 @@ export default function FormatTokenHelp({ onPick }: FormatTokenHelpProps): React
                * `chrome-extension://<id>/popup.html`，相对路径正好落在
                * `chrome-extension://<id>/tabs/tokens.html`（Plasmo 的标签页
                * 约定：`src/tabs/tokens.tsx` → `tabs/tokens.html`）。
+               *
+               * ⚠️ 它 MUST **一眼看得见**（用户反馈：「『View all tokens』要更明显
+               * 一点」）—— 早先那版是 11px 的灰色文字链接，夹在标题旁边几乎注意不到。
+               * 现在它是一个**带边框的胶囊按钮**：12px 粗体 + 外链图标 + 反色底。
                */}
               <a
                 href="tabs/tokens.html"
                 target="_blank"
                 rel="noreferrer"
-                className="shrink-0 rounded text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 View all tokens
               </a>
             </div>
@@ -156,13 +166,13 @@ export default function FormatTokenHelp({ onPick }: FormatTokenHelpProps): React
             </p>
           </div>
 
-          {/* 常用整串 —— 点一下直接填进输入框 */}
+          {/* 常用整串 —— 点一下**同时**换掉名字与格式串 */}
           <div className="border-t border-border p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Common formats
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground/80">
-              Click one to put it in the format string.
+              Click one to replace the name and the format string.
             </p>
             <div className="mt-1.5 flex flex-col gap-0.5">
               {examples.map((example) => (
@@ -171,7 +181,7 @@ export default function FormatTokenHelp({ onPick }: FormatTokenHelpProps): React
                   type="button"
                   className="flex items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => {
-                    onPick(example.pattern);
+                    onPick(example.pattern, example.label);
                     setOpen(false);
                   }}
                 >

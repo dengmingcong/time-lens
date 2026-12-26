@@ -6,7 +6,7 @@
 >
 > 变更集中在三处：① 站点启用由**允许清单**反转为**拒绝清单**（并迁移到同步介质）；
 > ② 日期时间格式由**固定 4 预设**变为**用户自维护的列表**；
-> ③ 新增**按站点记忆格式**与 **Recent 分组**两条新数据。
+> ③ 新增**选中的格式**（全局一份，2026-12-26 起）与 **Recent 分组**两条新数据。
 >
 > 本文件记录**实体、存储契约、验证规则与状态流转**，供实现与验证阶段对照。
 
@@ -18,7 +18,7 @@
 
 | 介质 | 用途 | 理由 |
 |------|------|------|
-| `chrome.storage.local` | 全部用户配置（时区清单、格式列表、时长、搜索历史、Recent、按站点格式偏好） | 本地、即时、无限额 |
+| `chrome.storage.local` | 全部用户配置（时区清单、格式列表、时长、搜索历史、Recent、选中的格式） | 本地、即时、无限额 |
 | `chrome.storage.sync` | **仅**「被关闭站点清单」 | 需求 3 要求跨设备同步；其余配置**不进同步** |
 
 > ✅ **同步范围严格限定**。MUST NOT 把时区清单、格式列表、时长、搜索历史纳入同步。
@@ -33,11 +33,12 @@
 | `settings.autoDismissMs` | local | `number` | 值域 `[3000, 10000]`，**上限 30s → 10s**（v0.4.1） |
 | `settings.searchHistory` | local | `SearchHistoryEntry[]` | 结构不变；上限 10 条 |
 | `settings.recentTimezones` | local | `RecentTimezoneEntry[]` | 🆕 Recent 分组（最多 3 条）；**两个时区选择框共用**（FR-068） |
-| `settings.siteFormat` | local | `Record<origin, formatId>` | 🆕 按站点记住格式选择 |
+| `settings.selectedFormatId` | local | `string` | 🆕 **全局**选中的格式（一个 ID，对所有网站生效；取代 `settings.siteFormat`） |
 | `disabledSites.mirror` | local | `Record<origin, number>` | 🆕 拒绝清单的**本地镜像**（离线兜底 + 读缓存） |
 | `disabledSite:<origin>` | **sync** | `number`（关闭时间戳 ms） | 🆕 每站点一个键（见 §5） |
 | ~~`settings.dateTimeFormat`~~ | — | — | 🗑️ **删除**（被 `settings.dateTimeFormats` 取代） |
 | ~~`enabledSites`~~ | — | — | 🗑️ **删除**（语义反转为拒绝清单） |
+| ~~`settings.siteFormat`~~ | — | — | 🗑️ **删除**（改为全局一份的 `settings.selectedFormatId`） |
 
 ### 1.3 迁移规则（v0.3.0 → v0.4.0）
 
@@ -46,6 +47,7 @@
 | `settings.dateTimeFormat`（`'iso' \| 'us' \| 'eu' \| 'long'`） | `settings.dateTimeFormats[0]` | 把 4 个固定预设的 `pattern` 转成用户列表的首项，`name` 取英文标签（`ISO 8601` / `US Style` / `European Style` / `Long Date`）；**只迁移命中的那一个**（其余预设丢弃——用户从未自定义过） |
 | `enabledSites[]`（允许清单） | `disabledSite:<origin>` | **语义反转**，**不做值迁移**：v0.3.0 里「已启用」的站点在 v0.4.0 默认就是启用的；「未启用」的站点在 v0.4.0 也默认启用（只有用户**主动关闭**的才进拒绝清单）。即：**拒绝清单初始为空** |
 | `settings.timezones` / `settings.searchHistory` / `settings.autoDismissMs` | 同名 | 原样保留 |
+| `settings.siteFormat`（`Record<origin, formatId>`） | — | **删除，不做值迁移**（无时间戳 → 无法判断「最近用过哪个」）；全局选择回落到列表首项 |
 
 > ⚠️ **迁移是单向且幂等的**：读不到旧键时使用默认值，不得报错。
 
@@ -115,21 +117,21 @@
 > Recent（用户反馈：「两个时区选择框共用 recent 数据」）。字段名沿用 `addedAt`，
 > 语义上更接近「最近一次被选中的时刻」。
 
-### 2.4 `SiteFormatPreference` 🆕
+### 2.4 `SelectedFormat` 🆕（**全局一份**）
 
 | 字段 | 类型 | 约束 |
 |------|------|------|
-| key | `origin` | `scheme://host[:port]`（与站点开关同粒度） |
-| value | `formatId` | 指向 `DateTimeFormatItem.id` |
+| key | `settings.selectedFormatId` | 固定键名 |
+| value | `formatId` | 指向 `DateTimeFormatItem.id`；**一个** ID，MUST NOT 是映射 |
 
 **验证规则**：
 
 | 规则 | 说明 |
 |------|------|
-| 格式被删除时 MUST 回退 | 该站点的记忆指向已删除的格式 → 视为未设置，回退到列表首项（FR-051） |
-| 不同站点相互独立 | 写入 A 站点 MUST NOT 影响 B 站点（FR-049） |
-| 失效记录 MUST 被清理 | 读取时发现目标格式不存在 → 删除该记录并回退 |
+| 格式被删除时 MUST 回退 | 指向已删除的格式 → 视为未设置，回退到列表首项（FR-051） |
+| **对所有网站一致** | 换网站 MUST NOT 换掉格式；MUST NOT 存在「按站点各记一份」的机制（FR-048 / FR-049） |
 | **只存本地** | MUST NOT 进入同步范围 |
+| 旧的 `settings.siteFormat` MUST 被删除 | 迁移时一次性删除，**不做值迁移**（FR-072） |
 
 ### 2.5 `DisabledSite` 🆕（同步介质）
 
@@ -186,6 +188,7 @@
 | `deleteConfirmId` | `string \| null` | 行内删除确认的行 ID（FR-039 / FR-020） |
 | `editingFormatId` | `string \| null` | 原地编辑态的格式 ID（FR-021） |
 | `draftFormat` | `{ name, pattern }` | 编辑态草稿（实时预览用，FR-022） |
+| `selectedFormatId` | `string \| null` | **全局**选中的格式 ID（`settings.selectedFormatId`）；`null` = 未设置 → 回退到列表首项（FR-048 / FR-051） |
 | `copiedRowId` | `string \| null` | 复制反馈态，≈2 秒后自动清空（FR-038） |
 | `dragId` | `string \| null` | 拖拽中的行 ID（FR-040 / FR-023） |
 
@@ -294,7 +297,7 @@ epochMs ──► formatZoneLine(epochMs, tzId, pattern)
 | 5 | 时长 ∈ `[3000, 10000]`，按 1000ms 对齐 | `shared/storage.ts` |
 | 6 | Recent ≤ 3 条，按 `addedAt` 降序 | `shared/storage.ts` |
 | 7 | 搜索历史 ≤ 10 条，`useCount` 缺失视为 1 | `shared/storage.ts`（**不改**） |
-| 8 | 站点格式偏好：目标格式不存在 → 视为未设置并清理记录 | `shared/storage.ts` |
+| 8 | 选中的格式（全局）：目标格式不存在 → 视为未设置，回退到列表首项 | `shared/selected-format-storage.ts` |
 | 9 | 拒绝清单：origin 格式校验、幂等、重新开启即删除键 | `shared/storage.ts` |
 | 10 | 记号引擎：未知记号 MUST 报错，MUST NOT 静默丢弃 | `lib/format-parser.ts`（**新**） |
 | 11 | 记号引擎：非法时区回退 `UTC`；AM/PM 手算；`Intl` 固定配置 | `lib/format-parser.ts`（**新**，继承既有防御） |

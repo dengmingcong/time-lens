@@ -49,7 +49,7 @@ TimeLens v0.3.0 已交付：自建 Vite 三次构建 + 手写 CSS 的工具栏�
 | D12 | 新增 `@testing-library/react` + jsdom polyfill 装置 | Radix 组件在 jsdom 下无法直接交互；既有「规则外提」手法保留（research.md D4） |
 | D13 | Plasmo 版本**精确锁定 0.90.5**（不跟 `latest`、不用 `lab` tag） | `lab` tag（0.65.4-lab.0）比 latest 还旧；`main` 未发布。构建必须可复现（research.md D5） |
 | D14 | 内容脚本用 **`.ts`（非 `.tsx`）** | Plasmo 只为 `.tsx` 内容脚本打包 React 运行时；`.ts` 天然满足「内容脚本零依赖」分层约束（research.md D5） |
-| D15 | 沿用既有 `src/shared/storage.ts`，**不引入** `@plasmohq/storage` | 后者只是 `chrome.storage` 的薄封装；本项目的规范化逻辑（丢弃非法 ID / 压紧 order / 夹取时长 / 按站点记忆回退）是资产（research.md D5） |
+| D15 | 沿用既有 `src/shared/storage.ts`，**不引入** `@plasmohq/storage` | 后者只是 `chrome.storage` 的薄封装；本项目的规范化逻辑（丢弃非法 ID / 压紧 order / 夹取时长 / 失效选择回退）是资产（research.md D5） |
 | D16 | Radix 用**各个 `@radix-ui/react-*` 包**，不用新版统一包 `radix-ui` | **理由经实测修正**：体积上两者**完全等价**（A/B 实测 259.26 vs 259.24 kB，`sideEffects: false` 摇树生效）；真正的原因是 shadcn `new-york` 组件源码的 import 路径就是各个包，统一包是 v4 时代 `radix-*` 风格的产物（research.md D8） |
 | D17 | `darkMode: 'media'`，深色令牌放 `@media (prefers-color-scheme: dark)` | 这是对 shadcn v3 默认 `class` 策略的**刻意偏离** —— 弹窗里的 `prefers-color-scheme` 跟随 Chrome 外观设置，零 JS 且不受扩展 CSP 的内联脚本限制（research.md D7 / D8） |
 | D18 | **跳过** shadcn 的独立 `combobox` 组件，用 **Popover + Command** | `radix-*` 风格的 `combobox` 实际包的是 **Base UI**，实测单独带来 **+117 kB raw / +40 kB gzip**；且 Base UI 的 API 与 Radix 不同（`render` 而非 `asChild`）→ 混用两套原语不划算。Popover+Command 还额外满足「可搜索」「可分组」「限高不出界」（research.md D8） |
@@ -107,7 +107,7 @@ TimeLens v0.3.0 已交付：自建 Vite 三次构建 + 手写 CSS 的工具栏�
 | `settings.autoDismissMs` | local | `number` | 值域 `[3000, 30000]`，上限从 10s → **30s** |
 | `settings.searchHistory` | local | `SearchHistoryEntry[]` | 结构不变；上限 10 条 |
 | `settings.recentTimezones` | local | `RecentTimezoneEntry[]` | 🆕 Recent 分组（最近 3 条添加） |
-| `settings.siteFormat` | local | `Record<origin, formatId>` | 🆕 按站点记住格式选择 |
+| `settings.selectedFormatId` | local | `string` | 🆕 **全局**选中的格式（取代 `settings.siteFormat`） |
 | `disabledSites.mirror` | local | `Record<origin, number>` | 🆕 拒绝清单的本地镜像（离线兜底） |
 | `disabledSite:<origin>` | **sync** | `number`（关闭时间戳 ms） | 🆕 每站点一个键（D3） |
 

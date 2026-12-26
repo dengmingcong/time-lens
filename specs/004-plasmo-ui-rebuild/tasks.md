@@ -396,7 +396,22 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - 单测：`tests/unit/converter-input-component.test.ts`（图标断言改为 `ArrowDownToLine` 的路径 + 新增「按 Enter 后失焦」）、`tests/unit/timestamp-digit-counter.test.ts`（说明文案同步）。
   - 同步契约约束 74 / 80 / 80-b / 81 / 83、spec.md FR-066 / FR-069。
 
-**Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择框（可搜索、已持久化）；输入框为草稿 + 应用键；两个时区选择框共用 Recent
+- [X] T119 用户反馈轮（2026-12-26）：**格式选择全局化** + **编辑带布局** + **「View all tokens」更明显** + **记号页全宽可滚** + **常用整串同时替换名字与格式串**
+  - **① 格式选择改为全局（不再按站点记）**：用户反馈「时区列表顶部选择了格式化样式后，不管切换到哪个网站，都使用相同的选择，不用为每一个网站记录选择」。
+    - 删掉 `settings.siteFormat`（origin → formatId 的映射）与 `shared/site-format-storage.ts`；改为**单一全局**键 `settings.selectedFormatId`（`shared/selected-format-storage.ts`）。
+    - 弹窗（`popup.tsx`）与页面内浮层（`contents/timelens.ts`）都读这一份 → 换网站仍是同一个格式。
+    - 迁移：`settings.siteFormat` 一次性**删除**（无时间戳 → 无法判断「最近用过哪个」，不做猜测性迁移）→ 全局选择回落到列表首项。
+    - 同步契约 §2.1 / §4.2、spec.md FR-048 / FR-049 / FR-051、data-model.md §2.4。
+  - **② 编辑带布局**：用户反馈「名字输入框占用的宽度减小，增加格式字符串输入框的宽度」→ 名称框固定 **84px**（`shrink-0`），格式串框吃掉剩余宽度（`flex-1`）。
+  - **③ 「View all tokens」更明显**：从 11px 灰色文字链接改成**带边框的胶囊按钮**（12px + `ExternalLink` 图标 + `border` + `bg-background`）。
+  - **④ 记号页全宽 + 可滚**：根因是 `style.css` 里的**弹窗专属**规则被标签页继承：`html { width: 400px }`（页面只有 400px 宽 → 只占左边一部分）+ `body { max-height: 560px; overflow: hidden }`（超出部分被裁掉且**滚不动**）→ 把这两条**移进 `popup.css`**（只有弹窗引入），标签页恢复整页宽 + 原生滚动。
+  - **⑤ 常用整串同时替换名字与格式串**：浮窗里点一条常用整串 → **名字 + 格式串一起换**（`FormatTokenHelp.onPick(pattern, label)` → `FormatEditor` 同时 `setName` / `setPattern`）。
+  - 单测：`tests/unit/selected-format-storage.test.ts`（**新增**，替换 `site-format-storage.test.ts`；9 条：读写 / 未设置 / 失效回退 / 迁移删除旧键 / 幂等 / 只存本地）、`tests/unit/content-popup-global-format.test.ts`（**新增** —— 页面内浮层用**全局选中的**格式）、`tests/unit/format-token-help.test.ts`（常用整串同时换名字与格式串；链接要醒目）、`tests/unit/format-list-component.test.ts`（名称框窄 / 格式串框宽）、`tests/unit/format-tokens-page.test.ts`（整页底色 + 弹窗专属样式不许漏到标签页）。
+    - ⚠️ 顺手抽出 `tests/helpers/content-script.ts`（内容脚本的 DOM + `chrome.*` 测试环境）—— 内容脚本入口是 **IIFE**，探测器会一直挂在 `document` 上 → **一个测试文件里只能 import 一次**（否则两个探测器都响应 → 页面里两个浮层，断言拿到的是第一个）。
+  - 实测（有头 Chrome 159）：旧键 `settings.siteFormat` 迁移后消失、存储里只剩 `settings.selectedFormatId`；工具条显示所选格式；名称框 **84px** / 格式串框 **226px**；「View all tokens」**120×26px**、12px、1px 边框、font-weight 500、带图标；记号页视口 1440 → 文档宽 1425、文档高 1242 > 视口 900、**滚得动**、`body` 的 `overflow` 回到 `visible`；弹窗仍是 **400px** 宽、`body` 限高 560px（搬 CSS 无回归）；批量转换页**顺带**修好（同样继承了那两条规则）。
+  - 同步契约约束 85 / 86 / 87 / 88 / 89、spec.md FR-048 / FR-049 / FR-051 / FR-072 ~ FR-076、data-model.md §1.2 / §1.3 / §2.4 / §3.1、research.md D46。
+
+**Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择框（可搜索、已持久化）；输入框为草稿 + 应用键；两个时区选择框共用 Recent；格式选择**全局生效**（不按站点记）
 
 ---
 

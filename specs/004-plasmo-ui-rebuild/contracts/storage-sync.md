@@ -12,12 +12,12 @@
 
 | 介质 | 承载内容 | 约束 |
 |------|---------|------|
-| `chrome.storage.local` | 时区清单、格式列表、时长、搜索历史、Recent、按站点格式偏好、拒绝清单**本地镜像** | 全部读写的默认介质 |
+| `chrome.storage.local` | 时区清单、格式列表、时长、搜索历史、Recent、**选中的格式（全局一份）**、拒绝清单**本地镜像** | 全部读写的默认介质 |
 | `chrome.storage.sync` | **仅**被关闭站点清单 | MUST NOT 写入任何其它键 |
 
 | # | 约束 | 原因 |
 |---|------|------|
-| 1 | MUST NOT 把时区清单 / 格式列表 / 时长 / 搜索历史 / Recent / 站点格式偏好写入 `sync` | FR-012 的同步范围严格限定 |
+| 1 | MUST NOT 把时区清单 / 格式列表 / 时长 / 搜索历史 / Recent / 选中的格式写入 `sync` | FR-012 的同步范围严格限定 |
 | 2 | MUST NOT 为使用 `sync` 新增任何权限（`storage` 已声明） | FR-054；`chrome.storage.sync` 由 `storage` 权限覆盖 |
 | 3 | MUST NOT 引入自有服务端、账号注册或网络请求 | 章程附加约束「数据存储」 |
 
@@ -34,7 +34,7 @@
 | `settings.autoDismissMs` | `number` | `5000` | `[3000, 30000]`，500ms 对齐 |
 | `settings.searchHistory` | `SearchHistoryEntry[]` | `[]` | 10 条 |
 | `settings.recentTimezones` | `RecentTimezoneEntry[]` | `[]` | 3 条 |
-| `settings.siteFormat` | `Record<origin, formatId>` | `{}` | 键为 origin |
+| `settings.selectedFormatId` | `string` | `""`（未设置） | 格式 ID；**全局一份**，对所有网站生效 |
 | `disabledSites.mirror` | `Record<origin, number>` | `{}` | 拒绝清单的**本地镜像**（离线兜底） |
 
 ### 2.2 `sync` 键
@@ -122,7 +122,7 @@ async function enableSite(origin: string): Promise<void> {
 | `settings.autoDismissMs` | 非数字 → 默认值；夹取到 `[3000, 30000]`；向下取整到 500ms 的倍数（不低于 3000） |
 | `settings.searchHistory` | 丢弃非法项 → 同 ID 合并（取较大 `useCount`，同值取较新 `searchedAt`）→ 按「`useCount` 降序 → `searchedAt` 降序 → 原始索引」排序（**显式第三级 tiebreak，不依赖 `Array.sort` 稳定性**）→ 截断到 10 条 |
 | `settings.recentTimezones` | 丢弃非法 ID → 同 ID 合并（保留较新 `addedAt`）→ 按 `addedAt` 降序 → 截断到 3 条 |
-| `settings.siteFormat` | 丢弃非法 origin → 丢弃指向不存在格式的项 → **空对象即未设置** |
+| `settings.selectedFormatId` | 非字符串 / 空串 → 未设置；指向**不存在**的格式 → 未设置（回退到列表首项，FR-051） |
 | `disabledSites.mirror` | 丢弃非法 origin → 丢弃非数字时间戳 |
 
 ### 4.3 `useCount` 的向后兼容（MUST 保留）
@@ -183,4 +183,5 @@ async function isSiteEnabled(origin: string): Promise<boolean> {
 | 28 | v0.3.0 的 `settings.dateTimeFormat` MUST 在首次读取时迁移为 `settings.dateTimeFormats` 的**唯一一项**（`name` 用英文标签），MUST 随后删除旧键 |
 | 29 | v0.3.0 的 `enabledSites` MUST **不做值迁移**、MUST 被删除；v0.4.0 的拒绝清单初始为**空**（= 全部站点默认启用） |
 | 30 | 迁移 MUST **幂等**：重复执行 MUST NOT 产生重复项或报错 |
+| 32 | `settings.siteFormat`（按站点记的格式选择）MUST 被**删除**（语义改为全局一份），MUST **不做值迁移** | 那张表（origin → formatId）**没有时间戳** → 无法判断「最近用过哪个」；猜一个会让用户看到意料之外的格式，宁可回落到列表首项（可见的默认值） |
 | 31 | 迁移失败 MUST NOT 阻塞扩展启动；MUST 回退默认值 |

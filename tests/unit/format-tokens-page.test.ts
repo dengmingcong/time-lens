@@ -1,5 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import FormatTokensPage from '../../src/tabs/tokens';
@@ -18,6 +20,19 @@ import {
  * ⚠️ 记号数据 MUST 与浮窗**共用同一份**（`lib/format-tokens.ts`）—— 否则
  * 引擎、浮窗、页面三处会漂移。
  */
+
+/**
+ * 读仓库里的源文件（用于守住「弹窗专属样式不许漏到标签页」这条线）。
+ *
+ * ⚠️ **注释先剥掉** —— 注释里也会提到这两条规则（解释「为什么它们不能放在
+ * 共用样式里」），要查的是**真正生效的规则**。
+ */
+function readSource(relativePath: string): string {
+  return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+}
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -64,5 +79,38 @@ describe('格式记号页', () => {
   it('记号集 MUST 与**说明书**是同一份（MUST NOT 各抄一份）', () => {
     // 页面渲染的记号数 = 说明书里的记号数（这里断言数据源本身一致）
     expect(FORMAT_TOKEN_DOCS.length).toBe(19);
+  });
+});
+
+describe('页面版式（用户反馈：「只占了左边页面的一部分，并且无法滚动」）', () => {
+  it('底色 MUST 铺满**整个视口**，限宽的只是**内层**那一列', () => {
+    const { container } = render(createElement(FormatTokensPage));
+
+    const outer = container.firstElementChild as HTMLElement;
+    const outerClass = (outer?.getAttribute('class') ?? '').split(/\s+/);
+    expect(outerClass).toContain('min-h-screen');
+    expect(outerClass).toContain('bg-muted');
+
+    // 内层才限宽居中
+    const inner = outer?.firstElementChild as HTMLElement;
+    const innerClass = (inner?.getAttribute('class') ?? '').split(/\s+/);
+    expect(innerClass).toContain('mx-auto');
+    expect(innerClass.some((token) => token.startsWith('max-w-'))).toBe(true);
+  });
+
+  it('**弹窗专属**的尺寸 MUST NOT 出现在共用样式里（否则标签页会被压成 400px 且滚不动）', () => {
+    const shared = readSource('../../src/style.css');
+
+    // `html { width: 400px }` → 标签页继承 → 页面只占屏幕左边一小块
+    expect(shared).not.toContain('width: 400px');
+    // `body { overflow: hidden }` → 标签页继承 → 超出部分被裁掉且滚不动
+    expect(shared).not.toContain('overflow: hidden');
+  });
+
+  it('那两条规则 MUST 住在**只有弹窗引入**的 `popup.css` 里', () => {
+    const popup = readSource('../../src/popup.css');
+
+    expect(popup).toContain('width: 400px');
+    expect(popup).toContain('overflow: hidden');
   });
 });

@@ -76,6 +76,11 @@ function patternInput(container: HTMLElement): HTMLInputElement | null {
   return container.querySelector<HTMLInputElement>('input[aria-label="Format string"]');
 }
 
+/** 名称输入框。 */
+function nameInput(container: HTMLElement): HTMLInputElement | null {
+  return container.querySelector<HTMLInputElement>('input[aria-label="Format name"]');
+}
+
 /** 帮助按钮。 */
 function helpButton(container: HTMLElement): HTMLButtonElement | null {
   return container.querySelector<HTMLButtonElement>(
@@ -168,7 +173,7 @@ describe('记号表', () => {
 });
 
 describe('常用整串', () => {
-  it('点一下 MUST **写进格式串输入框**', () => {
+  it('点一下 MUST **同时写进名称与格式串输入框**', () => {
     const { container } = renderEditor();
 
     act(() => {
@@ -185,6 +190,8 @@ describe('常用整串', () => {
     });
 
     expect(patternInput(container)?.value).toBe('MM/DD/YYYY hh:mm A');
+    // ⚠️ 名字**一起换**（用户反馈：「同时替换名字和格式字符串」）
+    expect(nameInput(container)?.value).toBe('US date');
   });
 
   it('挑完 MUST 收起浮窗', () => {
@@ -265,5 +272,24 @@ describe('关闭', () => {
     expect(link).not.toBeNull();
     // MUST 在**新标签页**打开（弹窗是临时的 → 原标签页会跟着关掉）
     expect(link?.getAttribute('target')).toBe('_blank');
+  });
+
+  it('「View all tokens」MUST **一眼看得见**（用户反馈：要更明显一点）', () => {
+    const { container } = renderEditor();
+
+    act(() => {
+      helpButton(container)?.click();
+    });
+
+    const link = document.querySelector<HTMLAnchorElement>('a[href="tabs/tokens.html"]');
+    expect(link).not.toBeNull();
+
+    const className = link?.getAttribute('class') ?? '';
+    // MUST NOT 是「夹在标题旁边的一行小灰字」→ 要有边框、粗体、前景色
+    expect(className).toContain('border');
+    expect(className).toContain('font-medium');
+    expect(className).not.toContain('text-muted-foreground');
+    // MUST 带一个外链图标 → 一眼看出「会开新标签页」
+    expect(link?.querySelector('svg')).not.toBeNull();
   });
 });

@@ -69,11 +69,18 @@ export default function FormatEditor({
   }, [pattern]);
 
   /**
-   * 从帮助浮窗里挑一个常用整串 → **写进格式串输入框**。
+   * 从帮助浮窗里挑一个常用整串 → **同时换掉名字与格式串**。
    *
-   * 挑完把焦点还回输入框：用户接着就能改（不必再点一次）。
+   * 用户反馈：「点击 COMMON FORMATS 下的某一项后，同时替换名字和格式字符串」。
+   *
+   * ⚠️ 名字**一起换**：那些整串都自带一个现成的名字（`ISO 8601` / `US date` …），
+   * 用户点它多半就是想要这一整套 —— 名字留着旧的、只换格式串，反而会得到
+   * 「叫 A 的格式其实是 B」这种自相矛盾的一条。
+   *
+   * 挑完把焦点还回格式串输入框：用户接着就能改（不必再点一次）。
    */
-  const handlePickPattern = (next: string): void => {
+  const handlePickPattern = (next: string, label: string): void => {
+    setName(label);
     setPattern(next);
     window.setTimeout(() => patternRef.current?.focus(), 0);
   };
@@ -113,13 +120,17 @@ export default function FormatEditor({
          * 与主页的转换输入框同一档（契约 §2.2 的「正文 12px · 输入值」）。
          * 14px 的名称与格式串在 32px 高的框里偏大，抢了预览的戏
          * （用户反馈：「编辑格式的输入框字体也需要减小」）。
+         *
+         * ⚠️ **名称框固定 84px**（用户反馈：「名字输入框占用的宽度减小，
+         * 增加格式字符串输入框的宽度」）→ 格式串框吃掉剩下的全部宽度。
+         * 名称只是个标签（短），格式串才是要盯着改的长串。
          */}
         <Input
           ref={nameRef}
           value={name}
           placeholder="Name"
           aria-label="Format name"
-          className="h-8 min-w-0 flex-1 text-xs"
+          className="h-8 w-[84px] shrink-0 text-xs"
           onChange={(event) => setName(event.target.value)}
         />
         {/*
@@ -127,7 +138,7 @@ export default function FormatEditor({
          * （与转换输入框里的刷新键同款：它作用于**这个**输入框，契约约束 50-c）。
          * 输入框留出 `pr-8`：文字 MUST NOT 跑到按钮底下。
          */}
-        <div className="relative flex min-w-0 flex-[1.6]">
+        <div className="relative flex min-w-0 flex-1">
           <Input
             ref={patternRef}
             value={pattern}

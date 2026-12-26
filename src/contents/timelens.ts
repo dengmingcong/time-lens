@@ -22,7 +22,7 @@ import cssText from 'data-text:../content/content.css';
 
 import { getAutoDismissMs, getTimezones, onStorageChanged } from '../shared/storage';
 import { getDateTimeFormats } from '../shared/format-storage';
-import { getSiteFormatId } from '../shared/site-format-storage';
+import { getSelectedFormatId } from '../shared/selected-format-storage';
 import { isSiteEnabled } from '../shared/site-storage';
 import { isTlMessage, TL_MESSAGES } from '../shared/messages';
 import { startAutoDismiss } from '../content/auto-dismiss';
@@ -65,7 +65,7 @@ let active: ActivePopup | null = null;
 let disabled = false;
 /** 检测器控制器（供弹窗抑制检测器用）。 */
 let detector: DetectorController | null = null;
-/** 当前页面自身的 origin（用于读取「按站点记住的格式」）。 */
+/** 当前页面自身的 origin（用于判定站点是否被关闭）。 */
 const pageOrigin = (() => {
   try {
     const { protocol, origin } = window.location;
@@ -95,8 +95,8 @@ let settings: Settings = {
 /**
  * 读取配置（直接读 `chrome.storage.local`）。
  *
- * 显示格式优先取「**当前站点**记住的那一条」，没有则取列表首项 —— 与主页的
- * 行为一致（FR-048）。
+ * 显示格式取「**全局选中的那个**」，没有则取列表首项 —— 与主页的行为一致
+ * （FR-048：格式是全局设置，不按站点分别记）。
  */
 async function loadSettings(): Promise<void> {
   const [timezones, formats, autoDismissMs] = await Promise.all([
@@ -105,17 +105,9 @@ async function loadSettings(): Promise<void> {
     getAutoDismissMs(),
   ]);
 
-  let pattern = formats[0]?.pattern ?? 'YYYY-MM-DD HH:mm:ss';
-  if (pageOrigin) {
-    const rememberedId = await getSiteFormatId(
-      pageOrigin,
-      formats.map((item) => item.id),
-    );
-    const remembered = formats.find((item) => item.id === rememberedId);
-    if (remembered) {
-      pattern = remembered.pattern;
-    }
-  }
+  const selectedId = await getSelectedFormatId(formats.map((item) => item.id));
+  const selected = formats.find((item) => item.id === selectedId);
+  const pattern = selected?.pattern ?? formats[0]?.pattern ?? 'YYYY-MM-DD HH:mm:ss';
 
   settings = { timezones, pattern, autoDismissMs };
 }
