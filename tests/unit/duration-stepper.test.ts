@@ -1,7 +1,9 @@
 import { cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import AutoDismissSlider from '../../src/components/AutoDismissSlider';
+import AutoDismissSlider, {
+  AUTO_DISMISS_VISUAL_MIN_MS,
+} from '../../src/components/AutoDismissSlider';
 import {
   AUTO_DISMISS_STEP_MS,
   MAX_AUTO_DISMISS_MS,
@@ -11,7 +13,8 @@ import {
 /**
  * 自动消失时长滑块的单测（v0.4.0 由「步进器」改为 shadcn `Slider`）。
  *
- * 覆盖：右侧显示当前值、值域为 `[3000, 10000]`（上限 10 秒）、调整即时生效。
+ * 覆盖：右侧显示当前值、值域为 `[3000, 10000]`（上限 10 秒）、调整即时生效，
+ * 以及「**最小值 MUST NOT 停在最左端**」（2026-12-26 用户反馈轮）。
  */
 
 declare global {
@@ -88,5 +91,48 @@ describe('AutoDismissSlider', () => {
 
     // 5s → 6s（而不是 5.5s）
     expect(onValueChange).toHaveBeenCalledWith(6000);
+  });
+});
+
+describe('最小值 MUST NOT 停在**最左端**（用户反馈轮）', () => {
+  it('轨道 MUST 从**比真实下限小一格**的地方起画', () => {
+    // 3 秒时滑块停在 12.5% 而不是 0% → 左边留一段已填充的短条
+    expect(AUTO_DISMISS_VISUAL_MIN_MS).toBe(MIN_AUTO_DISMISS_MS - AUTO_DISMISS_STEP_MS);
+    expect(AUTO_DISMISS_VISUAL_MIN_MS).toBeLessThan(MIN_AUTO_DISMISS_MS);
+  });
+
+  it('无障碍上报的最小值 MUST 仍是**能选到的那个**（3 秒），不是轨道起点', () => {
+    const { container } = render(
+      createElement(AutoDismissSlider, { value: 3000, onValueChange: () => undefined }),
+    );
+
+    const thumb = container.querySelector('[role="slider"]');
+    expect(thumb?.getAttribute('aria-valuemin')).toBe(String(MIN_AUTO_DISMISS_MS));
+    expect(thumb?.getAttribute('aria-valuenow')).toBe('3000');
+  });
+
+  it('往左拖 MUST **夹回 3 秒**（最小值不能减小）', () => {
+    const onValueChange = vi.fn();
+    const { container } = render(
+      createElement(AutoDismissSlider, { value: MIN_AUTO_DISMISS_MS, onValueChange }),
+    );
+
+    const thumb = container.querySelector('[role="slider"]');
+    thumb?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+
+    // Radix 给的是 2000（轨道起点）→ 夹回 3000
+    expect(onValueChange).toHaveBeenCalledWith(MIN_AUTO_DISMISS_MS);
+  });
+
+  it('往右拖 MUST 照常**加一格**（3s → 4s）', () => {
+    const onValueChange = vi.fn();
+    const { container } = render(
+      createElement(AutoDismissSlider, { value: MIN_AUTO_DISMISS_MS, onValueChange }),
+    );
+
+    const thumb = container.querySelector('[role="slider"]');
+    thumb?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+
+    expect(onValueChange).toHaveBeenCalledWith(MIN_AUTO_DISMISS_MS + AUTO_DISMISS_STEP_MS);
   });
 });
