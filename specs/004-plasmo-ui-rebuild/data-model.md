@@ -180,7 +180,7 @@
 | `view` | `'home' \| 'settings'` | 设置视图覆盖主页（FR-016） |
 | `mode` | `'timestamp' \| 'datetime'` | **输入类型**，不是转换方向（FR-029）；两个方向的输出相同 |
 | `inputText` | `string` | 输入框原文（各方向**独立维护**，切换方向 MUST NOT 带入 —— FR-035） |
-| `timestampShape` | `'seconds10' \| 'millis13' \| 'seconds10fraction' \| null` | 用户粘贴时间的形态（FR-031）；决定刷新时用什么形态回填 |
+| ~~`timestampShape`~~ | — | **已移除**：刷新键一律回填默认形态（FR-031），形态不再有去处 → 连同 `detectTimestampShape` / `resolveTimestampShape` 一并删掉 |
 | `parseError` | `string \| null` | 英文内联提示（FR-034） |
 | `loading` | `boolean` | 读取配置期间 |
 | `deleteConfirmId` | `string \| null` | 行内删除确认的行 ID（FR-039 / FR-020） |
@@ -303,6 +303,8 @@ epochMs ──► formatZoneLine(epochMs, tzId, pattern)
 | 14 | 存储读取**永不抛异常**，数据非法回退默认值 | `shared/storage.ts`（**不改**） |
 | 15 | 存储写入失败 MUST 抛错，由 UI 层转成英文内联提示 | `shared/storage.ts`（**不改**） |
 | 16 | 所有读取 MUST 显式传 `timeZone`，MUST NOT 依赖进程 TZ | 全部 `lib/**` |
+| 17 | 记号**说明书数据只有一份** —— 帮助浮窗与完整记号页 MUST 共用 `lib/format-tokens.ts` | `lib/format-tokens.ts`（**共用**） |
+| 18 | 浏览态的时区候选 MUST 列出**全部 419 条**，MUST NOT 按洲截断 | `components/TimezonePanel.tsx` |
 
 ---
 

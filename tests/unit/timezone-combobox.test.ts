@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TimezoneCombobox from '../../src/components/TimezoneCombobox';
 import { TooltipProvider } from '../../src/components/ui/tooltip';
 import { setupChromeStorage } from '../helpers/chrome-storage';
+import { getTimezoneCatalog } from '../../src/lib/timezone';
 import type { TimezoneConfig } from '../../src/shared/types';
 
 /**
@@ -17,7 +18,9 @@ import type { TimezoneConfig } from '../../src/shared/types';
  * 3. 输入即筛选（城市 / 缩写 / 偏移都能命中）；
  * 4. 选中结果 → 回调 + 面板收起；
  * 5. `Esc` 关闭面板，MUST NOT 关闭弹窗；
- * 6. 满 4 条时入口**保留在原位但禁用**，且有**看得见**的上限说明。
+ * 6. 满 4 条时入口**保留在原位但禁用**，且有**看得见**的上限说明；
+ * 7. 浏览态 MUST 列出**全部**时区（早先每洲只列前 12 条 → 用户反馈
+ *    「时区下拉列表显示所有时区，不要隐藏」）。
  */
 
 declare global {
@@ -201,6 +204,19 @@ describe('收起态', () => {
 });
 
 describe('展开态：悬浮在主页上方的搜索面板', () => {
+  it('浏览态 MUST 列出**全部**时区（不按洲截断）', () => {
+    const { container } = renderCombobox();
+
+    act(() => {
+      trigger(container)?.click();
+    });
+
+    // 早先每洲只列前 12 条（≈105 条）→ 用户反馈「显示所有时区，不要隐藏」
+    const items = container.querySelectorAll('[cmdk-item]');
+    expect(items.length).toBe(getTimezoneCatalog().length);
+    expect(items.length).toBeGreaterThan(400);
+  });
+
   it('点开后出现真正的输入框，且不是 Radix 浮层', () => {
     const { container } = renderCombobox();
 

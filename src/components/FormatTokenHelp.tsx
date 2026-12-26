@@ -95,9 +95,32 @@ export default function FormatTokenHelp({ onPick }: FormatTokenHelpProps): React
         <div className="max-h-[var(--radix-popover-content-available-height)] overflow-y-auto">
           {/* 记号表 —— 「这个记号是干什么的」 */}
           <div className="p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Tokens
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Tokens
+              </p>
+              {/*
+               * **完整参考页**的链接（用户反馈：「给一个链接，点击链接跳转到页面
+               * 打开包含所有格式化 token 的页面」）。
+               *
+               * ⚠️ 用 `<a target="_blank">` —— 不需要任何权限，也不需要
+               * `chrome.tabs`（那是**读**标签页才要的）。新标签页会拿走焦点 →
+               * 弹窗随之关闭（这正是契约里的弹窗销毁模型）。
+               *
+               * ⚠️ 相对路径 `tabs/tokens.html` —— 弹窗在
+               * `chrome-extension://<id>/popup.html`，相对路径正好落在
+               * `chrome-extension://<id>/tabs/tokens.html`（Plasmo 的标签页
+               * 约定：`src/tabs/tokens.tsx` → `tabs/tokens.html`）。
+               */}
+              <a
+                href="tabs/tokens.html"
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 rounded text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                View all tokens
+              </a>
+            </div>
             <table className="mt-1.5 w-full text-left text-[11px]">
               <thead>
                 <tr className="text-muted-foreground">

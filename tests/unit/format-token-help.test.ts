@@ -17,7 +17,8 @@ import { FORMAT_TOKEN_DOCS } from '../../src/lib/format-tokens';
  * 3. 说明书 MUST 与**引擎的记号集同步**（引擎多一个记号，说明书就得跟上）；
  * 4. 常用整串**点一下写进输入框**；
  * 5. 浮层用 portal → MUST 跑出格式列表的卡片（卡片 `overflow-hidden`）；
- * 6. `Esc` 关闭浮窗。
+ * 6. `Esc` 关闭浮窗；
+ * 7. 浮窗里 MUST 有一个指向**完整记号页**的链接（用户反馈）。
  */
 
 declare global {
@@ -250,5 +251,19 @@ describe('关闭', () => {
     });
 
     expect(panel()).toBeNull();
+  });
+
+  it('浮窗里 MUST 有一个指向**完整记号页**的链接（新标签页打开）', () => {
+    const { container } = renderEditor();
+
+    act(() => {
+      helpButton(container)?.click();
+    });
+    expect(panel()).not.toBeNull();
+
+    const link = document.querySelector<HTMLAnchorElement>('a[href="tabs/tokens.html"]');
+    expect(link).not.toBeNull();
+    // MUST 在**新标签页**打开（弹窗是临时的 → 原标签页会跟着关掉）
+    expect(link?.getAttribute('target')).toBe('_blank');
   });
 });

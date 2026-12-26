@@ -174,13 +174,7 @@ describe('展开态', () => {
       trigger(container)?.click();
     });
 
-    // 浏览态每洲只列前 12 条 → Asia/Shanghai 不在其中，搜出来才看得见
-    act(() => {
-      fireEvent.change(searchInput(container) as HTMLInputElement, {
-        target: { value: 'Shanghai' },
-      });
-    });
-
+    // 浏览态列出**全部**时区 → Asia/Shanghai 直接就在其中
     const item = Array.from(container.querySelectorAll('[cmdk-item]')).find((element) =>
       element.textContent?.includes('Asia/Shanghai'),
     );

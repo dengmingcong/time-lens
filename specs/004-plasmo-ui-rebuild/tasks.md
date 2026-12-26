@@ -361,6 +361,24 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - 单测：`tests/unit/storage.test.ts`（夹取区间）、`tests/unit/duration-stepper.test.ts`（上限显示 10s、值域）同步更新。
   - 同步契约约束 53、spec.md FR-028、data-model.md §2.1 / §2.2、章程 v1.7.0。
 
+- [X] T118 用户反馈轮（2026-12-26）：**时区下拉列出全部时区** + **帮助浮窗加「完整记号页」链接**
+  - **① 时区下拉不再截断**：删掉 `MAX_ITEMS_PER_CONTINENT = 12` → 浏览态列出**全部 419 个**时区。
+    - **性能实测（有头 Chrome 159，A/B 对比同一台机器）**：
+
+      | | 基线（每洲 12 条，105 条） | 现在（全部 419 条） |
+      |---|---|---|
+      | 点开浮层 → 画完 | 41.5ms | **52.5ms**（另一轮 64.4ms） |
+      | 首键耗时 | 5.2ms | 17.5ms（cmdk 给 419 条打分） |
+      | 后续每键 | 0.3~1ms | 0.1~0.4ms |
+      | DOM 节点 | — | 1826 |
+
+      → 结论：**影响很小**。多出来的一次性渲染 ≈ 11~23ms；检索仍是 419 条线性扫描（结果上限 50 条），每键 < 0.5ms。章程「时区检索 MUST 在 100ms 内返回结果」依然满足（实测远低于）。
+    - ⚠️ 实际代价是**滚动**而非性能：浮层是 280px 的有界滚动区 → 419 条要滚 13804px（早先 105 条是 3465px）。**检索依然是最快的路径**（每键 < 0.5ms）。
+  - **② 完整记号页**：新增 `src/tabs/tokens.tsx`（Plasmo 标签页约定 → `tabs/tokens.html`）—— 列出全部 19 个记号（记号 / 作用 / 示例）、脚注、7 条常用整串（带实时预览，**点一下复制**到剪贴板）。帮助浮窗的「TOKENS」标题右侧加了 `View all tokens` 链接（`<a target="_blank">`，**不需要任何权限**、不需要 `chrome.tabs`）。
+    - ⚠️ 记号数据**只有一份**（`lib/format-tokens.ts`）→ 浮窗与页面共用，MUST NOT 各抄一份。
+  - 单测：`tests/unit/timezone-combobox.test.ts`（浏览态 MUST 列出全部时区）、`tests/unit/timezone-select.test.ts`（当前项在浏览态直接可见）、`tests/unit/format-token-help.test.ts`（链接的 href 与 target）、`tests/unit/format-tokens-page.test.ts`（新增，4 条）。
+  - 同步契约约束 36-c / 84、spec.md FR-061 + 关键实体、data-model.md §3。
+
 - [X] T117 用户反馈轮（2026-12-26）：**说明加回「digits -」前缀** + **刷新一律回填默认形态**
   - **① 说明加回前缀**：徽标里的数字是「几位」→ 说明 MUST 以 `digits - ` 开头：`digits - 10 or 13 is correct` / `digits - no fraction after 13` / `digits - use 10 or 13 digits` / `digits - numbers only` / `digits - finish the fraction`。实测（有头 Chrome 159）：最宽的一条 129px，状态列可用 142px → **均未被截断**。
   - **② 刷新一律默认形态**：用户反馈「不管输入框里面的时间戳是几位、有没有小数，点击刷新后都变成默认的 10 位数字加小数的样式」→ `buildRefreshText()` 的时间戳分支**永远**用 `DEFAULT_TIMESTAMP_SHAPE`（10 位 + 三位小数），`shape` 选项随之移除。

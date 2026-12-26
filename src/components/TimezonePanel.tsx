@@ -18,9 +18,6 @@ import { onStorageChanged } from '../shared/storage';
 import { STORAGE_KEY_RECENT_TIMEZONES } from '../shared/constants';
 import type { RecentTimezoneEntry } from '../shared/types';
 
-/** 每个洲在「未搜索」状态下最多展示的条目数（避免一次渲染 400+ 个节点）。 */
-const MAX_ITEMS_PER_CONTINENT = 12;
-
 export interface TimezonePanelProps {
   /**
    * **已加入清单**的时区（带对勾、不可再选）。
@@ -153,6 +150,13 @@ export function TimezonePanel({
    * 就有），下面的浮层里 Recent 是空的 —— 看着就像两边的数据不是一份。
    *
    * 用户拍板：**允许重复** —— Recent 里也显示它（带对勾），洲分组里照旧也有它。
+   *
+   * ⚠️ 浏览态 MUST 列出**全部**时区（419 条），MUST NOT 按洲截断 ——
+   * 用户反馈：「时区下拉列表显示所有时区，不要隐藏」。
+   *
+   * 性能实测（有头 Chrome 159）：一次性渲染 419 个条目 **≈ 33ms**，
+   * 面板仍是 280px 的**有界滚动区**（多出来的只是滚动范围，不是布局变化），
+   * 检索仍走 419 条的线性扫描（每键 < 5ms，结果上限 50 条）。
    */
   const groups = useMemo(() => {
     if (query.trim()) {
@@ -169,7 +173,7 @@ export function TimezonePanel({
     }
     return [...byContinent.entries()].map(([continent, items]) => ({
       continent,
-      items: items.slice(0, MAX_ITEMS_PER_CONTINENT),
+      items,
     }));
   }, [query]);
 
