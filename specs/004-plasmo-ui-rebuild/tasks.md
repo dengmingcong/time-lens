@@ -361,6 +361,15 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - 单测：`tests/unit/storage.test.ts`（夹取区间）、`tests/unit/duration-stepper.test.ts`（上限显示 10s、值域）同步更新。
   - 同步契约约束 53、spec.md FR-028、data-model.md §2.1 / §2.2、章程 v1.7.0。
 
+- [X] T116 用户反馈轮（2026-12-26）：**位数计数器改成徽标 + 短说明**、**应用键图标改 `ArrowDownToLine`（↓ 到横线）**、**按 Enter 后输入框失焦**
+  - **① 布局**：用户反馈「统计数字和提示的位置看起来还是有点奇怪」。先按业界规范查了一轮（Material Design 3 / Visa 设计系统 / NN/g / List Apart 的内联校验实验）→ 结论是「框内不该塞长句」，但用户指出**说明必须留在框里**（框下加一行会在「Unix Time ↔ Date & Time」切换时造成**高度跳动**）→ 改按「保持框内、让位置更和谐」来解：做了 4 个候选的并排对比（现状 / 右对齐 / chip / 值右对齐），用户拍板**方案 A：计数做成徽标 + 说明缩短**。
+  - 实现：计数改成**徽标**（`bg-muted`、圆角、**宽度固定 24px** → 说明的起点也随之固定，「9」→「10」时说明不会跳 6px）；说明文案全部缩短（去掉 `digits — ` 前缀）：`10 or 13 is correct` / `no fraction after 13` / `use 10 or 13 digits` / `numbers only` / `finish the fraction`。
+  - **② 图标**：用户反馈「转换图标现在是对勾，到 lucide 找一个更合适的」。扫了整个图标库并按**真实尺寸**（24px 按钮里的 16px 图标）渲染 16 个候选对比 → 用户拍板 **`ArrowDownToLine`（↓ 到横线）**：这个动作是「把值放到下面的清单去」，向下的箭头与布局一致；`✓` 的问题是它表示「确认 / 勾选」，且与清单里「已添加」的绿勾长得像。
+  - **③ 失焦**：用户反馈「按 Enter 后，输入框的状态要由对焦状态改为失焦状态」→ `handleInputKeyDown` 里在 `onApply()` 之后 `event.currentTarget.blur()`。
+  - 实测（有头 Chrome 159，浅色 + 深色）：按 Enter 后焦点落到 `BODY`、弹窗**不关闭**、清单更新为 `2024-01-08 12:00:00`；徽标与短说明在两种主题下都清晰、说明均未被截断。
+  - 单测：`tests/unit/converter-input-component.test.ts`（图标断言改为 `ArrowDownToLine` 的路径 + 新增「按 Enter 后失焦」）、`tests/unit/timestamp-digit-counter.test.ts`（说明文案同步）。
+  - 同步契约约束 74 / 80 / 80-b / 81 / 83、spec.md FR-066 / FR-069。
+
 **Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择框（可搜索、已持久化）；输入框为草稿 + 应用键；两个时区选择框共用 Recent
 
 ---

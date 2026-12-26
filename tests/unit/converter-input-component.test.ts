@@ -240,7 +240,7 @@ describe('ConverterInput —— 应用键（✓）', () => {
     }
   });
 
-  it('图标 MUST 是 **✓（对勾）**，MUST NOT 再是箭头', () => {
+  it('图标 MUST 是 **↓ 到横线**（`ArrowDownToLine`），MUST NOT 再是对勾', () => {
     for (const mode of ['timestamp', 'datetime'] as const) {
       const { container } = render(
         createElement(ConverterInput, {
@@ -253,10 +253,13 @@ describe('ConverterInput —— 应用键（✓）', () => {
       const apply = container.querySelector('[aria-label="Apply to the time zones below"]');
       const svg = apply?.querySelector('svg');
       expect(svg).not.toBeNull();
-      // lucide 的对勾：`Check` 的路径；箭头 `ArrowRight` 的路径 MUST NOT 出现
-      expect(svg?.innerHTML).toContain('M20 6 9 17l-5-5');
+      // lucide 的 `ArrowDownToLine`：一根竖线 + 一个箭头 + 一根横线
+      expect(svg?.innerHTML).toContain('M12 17V3');
+      expect(svg?.innerHTML).toContain('M19 21H5');
+      // 对勾（`Check`）MUST NOT 再出现
+      expect(svg?.innerHTML).not.toContain('M20 6 9 17l-5-5');
+      // 旧箭头（`ArrowRight`）MUST NOT 再出现
       expect(svg?.innerHTML).not.toContain('M5 12h14');
-      expect(svg?.innerHTML).not.toContain('m12 5 7 7-7 7');
 
       cleanup();
     }
@@ -294,6 +297,34 @@ describe('ConverterInput —— 应用键（✓）', () => {
       });
 
       expect(onApply).toHaveBeenCalledTimes(1);
+
+      cleanup();
+    }
+  });
+
+  it('按 Enter 后输入框 MUST **失焦**（提交完了不该还留着插入符）', () => {
+    for (const mode of ['timestamp', 'datetime'] as const) {
+      const { container } = render(
+        createElement(ConverterInput, {
+          ...datetimeProps,
+          mode,
+          ...(mode === 'timestamp' ? { inputTimezone: undefined } : {}),
+        }),
+      );
+
+      const input = container.querySelector('input') as HTMLInputElement;
+      act(() => {
+        input.focus();
+      });
+      expect(document.activeElement).toBe(input);
+
+      act(() => {
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }),
+        );
+      });
+
+      expect(document.activeElement).not.toBe(input);
 
       cleanup();
     }

@@ -103,16 +103,16 @@ describe('describeTimestampDigits —— 计数与配色', () => {
   });
 
   it('说明 MUST 按**形态**分别给（每种形态都能对上号）', () => {
-    expect(describeTimestampDigits('1765900000').note).toBe('digits — 10 or 13 is correct');
-    expect(describeTimestampDigits('1765900000000').note).toBe('digits — 10 or 13 is correct');
-    expect(describeTimestampDigits('1765900000.123').note).toBe('digits — 10 or 13 is correct');
-    expect(describeTimestampDigits('1765900000000.123').note).toBe('digits — no fraction after 13');
-    expect(describeTimestampDigits('176590000').note).toBe('digits — use 10 or 13 digits');
-    expect(describeTimestampDigits('1765900').note).toBe('digits — use 10 or 13 digits');
+    expect(describeTimestampDigits('1765900000').note).toBe('10 or 13 is correct');
+    expect(describeTimestampDigits('1765900000000').note).toBe('10 or 13 is correct');
+    expect(describeTimestampDigits('1765900000.123').note).toBe('10 or 13 is correct');
+    expect(describeTimestampDigits('1765900000000.123').note).toBe('no fraction after 13');
+    expect(describeTimestampDigits('176590000').note).toBe('use 10 or 13 digits');
+    expect(describeTimestampDigits('1765900').note).toBe('use 10 or 13 digits');
     // 小数点打了但小数没写完
-    expect(describeTimestampDigits('1765900000.').note).toBe('digits — finish the fraction');
+    expect(describeTimestampDigits('1765900000.').note).toBe('finish the fraction');
     // 混进了非数字字符
-    expect(describeTimestampDigits('17659000ab').note).toBe('digits — numbers only');
+    expect(describeTimestampDigits('17659000ab').note).toBe('numbers only');
   });
 
   it('「绿」MUST 与解析器认得的形态**一致**（计数器说绿、解析却失败 = 更让人困惑）', () => {
@@ -143,8 +143,9 @@ describe('ConverterInput —— 位数计数器', () => {
     const { container } = renderInput('1765900000');
 
     const note = container.querySelector('[data-testid="timestamp-digit-note"]');
-    expect(note?.textContent).toContain('digits');
+    // 说明讲清「哪些位数是对的」
     expect(note?.textContent).toContain('10 or 13');
+    expect(note?.textContent).toContain('is correct');
   });
 
   it('说明 MUST 随档位变化（对的时候说「对」，不对的时候说「该输几位」）', () => {

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { Calendar, Check, RotateCw } from 'lucide-react';
+import { ArrowDownToLine, Calendar, RotateCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -80,6 +80,10 @@ export default function ConverterInput({
    *
    * ⚠️ 解析失败时**照样**触发 —— 行为与点按钮**完全一致**（给英文内联提示，
    * 不清空输入）。
+   *
+   * ⚠️ 提交后 MUST 让输入框**失焦**（用户反馈：「按 Enter 后，输入框的状态要由
+   * 对焦状态改为失焦状态，就是说我一按 Enter，这个时候不要还保持在输入框里面」）
+   * —— 提交完了还留着插入符，像是「还没提交完」，人会想再按一次。
    */
   const handleInputKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -91,6 +95,7 @@ export default function ConverterInput({
       }
       event.preventDefault();
       onApply();
+      event.currentTarget.blur();
     },
     [onApply],
   );
@@ -237,8 +242,11 @@ export default function ConverterInput({
            * 为什么要有它：输入框是**草稿**，打字不该让下面每一行都跟着跳。
            * 用户改完再点一下 ✓，清单才更新。
            *
-           * ⚠️ 图标由 `→` 改为 **✓（`Check`）**（用户拍板）—— 箭头看着像
-           * 「往右走」，而这个动作其实是「**确认 / 应用**」。
+           * ⚠️ 图标由 `→` 改为 **`ArrowDownToLine`（↓ 到横线）**（用户拍板）——
+           * 这个动作是「**把输入框里的值放到下面��清单去**」，向下的箭头与
+           * 布局一致（结果就在下方）；横线是「落点」。
+           * 之前用过 `Check`（✓）—— 但对勾是「确认 / 勾选」的意思，
+           * 而且与时区清单里「已添加」的绿勾长得像。
            *
            * ⚠️ 它在输入框**外面**（右侧），不是输入框里的第三个图标 ——
            * 它的动作作用于**下面的清单**，不是作用于输入框本身。
@@ -258,7 +266,7 @@ export default function ConverterInput({
             title="Apply to the time zones below"
             onClick={onApply}
           >
-            <Check />
+            <ArrowDownToLine />
           </Button>
         </div>
       ) : (
@@ -286,7 +294,7 @@ export default function ConverterInput({
               onKeyDown={handleInputKeyDown}
             />
             {/*
-             * **位数计数器 + 说明** —— 常驻显示「现在输入了几位」（用户反馈第 1 条）。
+             * **位数计数徽标 + 说明** —— 常驻显示「现在输入了几位」（用户反馈第 1 条）。
              *
              * ## 位置是**固定**的
              *
@@ -298,6 +306,15 @@ export default function ConverterInput({
              * MUST NOT 盖住输入框的**上下边框**（盖住的那截会变成白的，
              * 输入框看着像断了一截；用户反馈：「原先输入框的边框有一部分变成
              * 白色了」）。缩进 1px = 正好落在边框**内侧**。
+             *
+             * ## 计数做成**徽标**、说明**缩短**（用户拍板方案 A）
+             *
+             * 之前那一长句（`digits — 10 or 13 is correct`）**浮在框中间**，
+             * 看着「飘」—— 它既没有边界，位置又与数字长度无关（10 位时差 45px、
+             * 14 位时差 18px）。
+             *
+             * 现在：计数是一个**小徽标**（有底色、有边界 → 一眼看出是个读数），
+             * 说明**缩短**后跟在徽标后面。
              *
              * ## 它看起来 MUST 是**嵌在**输入框里的
              *
@@ -316,9 +333,13 @@ export default function ConverterInput({
              * 不透明背景把那截文字挡住，状态列看着就是输入框的一部分。
              */}
             <div className="pointer-events-none absolute inset-y-px left-[126px] right-7 flex items-center overflow-hidden bg-background pl-1">
+              {/*
+               * 计数徽标 —— **宽度固定**（24px）→ 说明文字的起点也随之固定
+               * （否则「9」变成「10」时，说明会跳 6px）。
+               */}
               <span
                 className={cn(
-                  'shrink-0 font-mono text-[10px] font-medium leading-none tabular-nums',
+                  'flex h-[18px] w-6 shrink-0 items-center justify-center rounded bg-muted font-mono text-[10px] font-medium leading-none tabular-nums',
                   digitState === 'good' && 'text-emerald-600 dark:text-emerald-400',
                   digitState === 'warn' && 'text-amber-600 dark:text-amber-400',
                   digitState === 'bad' && 'text-destructive',
@@ -329,7 +350,7 @@ export default function ConverterInput({
                 {digitCount}
               </span>
               <span
-                className="ml-1 min-w-0 truncate text-[10px] leading-none text-muted-foreground"
+                className="ml-1.5 min-w-0 truncate text-[10px] leading-none text-muted-foreground"
                 data-testid="timestamp-digit-note"
               >
                 {digitNote}
@@ -362,7 +383,7 @@ export default function ConverterInput({
             title="Apply to the time zones below"
             onClick={onApply}
           >
-            <Check />
+            <ArrowDownToLine />
           </Button>
         </div>
       )}

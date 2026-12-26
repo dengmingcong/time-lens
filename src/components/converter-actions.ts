@@ -60,16 +60,21 @@ export interface TimestampDigitInfo {
   note: string;
 }
 
-/** 说明：位数正确。 */
-const NOTE_CORRECT = 'digits — 10 or 13 is correct';
+/**
+ * 说明：位数正确。
+ *
+ * ⚠️ 文案 MUST **短** —— 它与计数徽标并排待在输入框里（框宽固定 300px，
+ * 徽标占 24px，留给说明的只有 ≈114px）。
+ */
+const NOTE_CORRECT = '10 or 13 is correct';
 /** 说明：位数不对。 */
-const NOTE_USE_10_OR_13 = 'digits — use 10 or 13 digits';
+const NOTE_USE_10_OR_13 = 'use 10 or 13 digits';
 /** 说明：13 位后面不该跟小数（秒级才允许小数毫秒部分）。 */
-const NOTE_NO_FRACTION_AFTER_13 = 'digits — no fraction after 13';
+const NOTE_NO_FRACTION_AFTER_13 = 'no fraction after 13';
 /** 说明：10 位后面跟了小数点，但小数还没写完。 */
-const NOTE_FINISH_FRACTION = 'digits — finish the fraction';
+const NOTE_FINISH_FRACTION = 'finish the fraction';
 /** 说明：混进了非数字字符。 */
-const NOTE_NUMBERS_ONLY = 'digits — numbers only';
+const NOTE_NUMBERS_ONLY = 'numbers only';
 
 /**
  * 统计时间戳输入的**位数**，并给出颜色档位与说明。
