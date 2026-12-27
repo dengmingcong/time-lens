@@ -1,19 +1,15 @@
-import { act, createElement } from 'react';
-import { createRoot } from 'react-dom/client';
-import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import SiteToggle from '../../src/popup/components/SiteToggle';
-import { TL_MESSAGES } from '../../src/shared/messages';
+import { cleanup, render } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import SiteSwitch from '../../src/components/SiteSwitch';
+import { originToHostname } from '../../src/shared/origin';
 
 /**
- * 「在本页启用 / 停用」开关的单测。
+ * 主页头部「站点开关」的单测（v0.4.0 由「启用 / 停用按钮」改为「开关 + 域名」）。
  *
- * 覆盖 US3 场景 2/3 与 Chromium issue 40278832 的手势约束：
- * `chrome.permissions.request()` MUST 在用户手势的**同步调用栈**内被调用
- * —— 其前不得有任何 `await`（await 之后再调用会丢失 transient activation）。
- *
- * 说明：本文件用 `.ts` 扩展名（vitest 的 include 只匹配 `*.test.ts`），
- * 因此用 `createElement` 而非 JSX —— 不改动 vitest 配置。
+ * 覆盖：反映当前站点的启用状态、旁显示域名（不含协议 / 端口 / 路径）、
+ * 说明文字讲清「开了会怎样」、说明文字可点击、开关**不挂**悬浮提示、
+ * 不支持站点开关的页面不渲染开关。
  */
 
 declare global {
@@ -22,128 +18,168 @@ declare global {
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const ORIGIN = 'https://example.com';
-
-let container: HTMLDivElement;
-let root: Root;
-
-/** chrome.permissions.request 的模拟实现。 */
-let requestImpl: (permissions: { origins: string[] }) => Promise<boolean>;
-/** chrome.runtime.sendMessage 的模拟实现。 */
-let sendMessageImpl: (message: unknown) => Promise<unknown>;
-
-const request = vi.fn(async (permissions: { origins: string[] }) => requestImpl(permissions));
-const sendMessage = vi.fn(async (message: unknown) => sendMessageImpl(message));
-
-/** 渲染组件并等待 React 完成提交。 */
-async function render(props: Partial<React.ComponentProps<typeof SiteToggle>> = {}): Promise<void> {
-  await act(async () => {
-    root.render(
-      createElement(SiteToggle, {
-        origin: ORIGIN,
-        tabId: 7,
-        enabled: false,
-        onChanged: () => {},
-        onError: () => {},
-        ...props,
-      }),
-    );
-  });
-}
-
-/** 找出文案匹配的按钮。 */
-function buttonByText(text: string): HTMLButtonElement | undefined {
-  return Array.from(container.querySelectorAll('button')).find(
-    (button) => button.textContent === text,
+/** 渲染站点开关（不带 TooltipProvider —— 开关上已经没有提示了）。 */
+function renderSwitch(props: {
+  origin: string | null;
+  enabled: boolean;
+  pending?: boolean;
+  onToggle?: (next: boolean) => void;
+}): { container: HTMLElement } {
+  const { container } = render(
+    createElement(SiteSwitch, {
+      origin: props.origin,
+      enabled: props.enabled,
+      pending: props.pending ?? false,
+      onToggle: props.onToggle ?? (() => undefined),
+    }),
   );
+  return { container };
 }
 
-beforeEach(() => {
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
-  requestImpl = async () => true;
-  sendMessageImpl = async () => ({ ok: true });
-
-  vi.stubGlobal('chrome', {
-    permissions: { request },
-    runtime: { sendMessage },
+describe('originToHostname', () => {
+  it('去掉协议、端口与路径', () => {
+    expect(originToHostname('https://example.com')).toBe('example.com');
+    expect(originToHostname('http://localhost:8080/path?x=1')).toBe('localhost');
+    expect(originToHostname('not an origin')).toBe('not an origin');
   });
 });
 
-afterEach(async () => {
-  await act(async () => {
-    root.unmount();
-  });
-  container.remove();
-  vi.unstubAllGlobals();
-});
+describe('SiteSwitch', () => {
+  it('显示当前站点的域名', () => {
+    const { container } = renderSwitch({ origin: 'https://example.com', enabled: true });
 
-describe('站点启停开关', () => {
-  it('US3 场景 2：未启用时渲染「在本页启用」按钮', async () => {
-    await render({ enabled: false });
-
-    expect(buttonByText('在本页启用')).toBeDefined();
-    expect(buttonByText('停用')).toBeUndefined();
+    expect(container.textContent).toContain('example.com');
   });
 
-  it('US3 场景 3：已启用时渲染「停用」按钮', async () => {
-    await render({ enabled: true });
+  it('开关的可访问名说明的是「**将执行的动作**」', () => {
+    const enabled = renderSwitch({ origin: 'https://example.com', enabled: true });
+    const toggle = enabled.container.querySelector<HTMLElement>('[role="switch"]');
+    // 开启态 → 点击会关掉 → 动作是「Disable」
+    expect(toggle?.getAttribute('aria-label')).toBe('Disable on this page');
 
-    expect(buttonByText('停用')).toBeDefined();
-    expect(buttonByText('在本页启用')).toBeUndefined();
+    const disabled = renderSwitch({ origin: 'https://example.com', enabled: false });
+    const toggle2 = disabled.container.querySelector<HTMLElement>('[role="switch"]');
+    expect(toggle2?.getAttribute('aria-label')).toBe('Enable on this page');
   });
 
-  it('点击「在本页启用」时 chrome.permissions.request 是第一个调用（其前无 await）', async () => {
-    await render({ enabled: false });
-
-    await act(async () => {
-      buttonByText('在本页启用')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-      // 点击的**同步调用栈**内已发起权限请求 —— 说明其前没有任何 await
-      expect(request).toHaveBeenCalledTimes(1);
-      expect(request).toHaveBeenCalledWith({ origins: [`${ORIGIN}/*`] });
-      // 此时尚未走到 service worker 消息（说明 request 之前没有异步等待）
-      expect(sendMessage).not.toHaveBeenCalled();
+  it('切换时回调新的状态', () => {
+    const onToggle = vi.fn();
+    const { container } = renderSwitch({
+      origin: 'https://example.com',
+      enabled: true,
+      onToggle,
     });
 
-    expect(sendMessage).toHaveBeenCalledTimes(1);
-    expect(sendMessage).toHaveBeenCalledWith({
-      type: TL_MESSAGES.ENABLE_SITE,
-      payload: { origin: ORIGIN, tabId: 7 },
-    });
+    const toggle = container.querySelector<HTMLElement>('[role="switch"]');
+    toggle?.click();
+
+    expect(onToggle).toHaveBeenCalledWith(false);
   });
 
-  it('用户拒绝授权时中止后续流程，不发送 TL_ENABLE_SITE', async () => {
-    requestImpl = async () => false;
-    const onChanged = vi.fn();
+  it('不支持站点开关的页面（origin 为 null）不渲染开关，且不报错', () => {
+    const { container } = renderSwitch({ origin: null, enabled: true });
 
-    await render({ enabled: false, onChanged });
-
-    await act(async () => {
-      buttonByText('在本页启用')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(sendMessage).not.toHaveBeenCalled();
-    expect(onChanged).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="switch"]')).toBeNull();
+    expect(container.textContent).toContain('unavailable');
   });
 
-  it('点击「停用」发送 TL_MESSAGES.DISABLE_SITE', async () => {
-    const onChanged = vi.fn();
-    await render({ enabled: true, onChanged });
+  it('有**可见的说明文字**说清这个开关控制的是「选中文字后弹出日期时间」', () => {
+    const { container } = renderSwitch({ origin: 'https://example.com', enabled: true });
 
-    await act(async () => {
-      buttonByText('停用')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(container.textContent).toContain('Show the date & time above selected text');
+  });
+
+  it('点击说明文字等同于切换开关', () => {
+    const onToggle = vi.fn();
+    const { container } = renderSwitch({
+      origin: 'https://example.com',
+      enabled: true,
+      onToggle,
     });
 
-    expect(request).not.toHaveBeenCalled();
-    expect(sendMessage).toHaveBeenCalledTimes(1);
-    expect(sendMessage).toHaveBeenCalledWith({
-      type: TL_MESSAGES.DISABLE_SITE,
-      payload: { origin: ORIGIN },
+    const label = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Show the date & time above selected text'),
+    );
+    expect(label).not.toBeUndefined();
+
+    label?.click();
+    expect(onToggle).toHaveBeenCalledWith(false);
+  });
+
+  it('说明文字 hover 时 MUST NOT 出现下划线', () => {
+    const { container } = renderSwitch({ origin: 'https://example.com', enabled: true });
+
+    const description = Array.from(container.querySelectorAll('span')).find((span) =>
+      span.textContent?.includes('Show the date & time above selected text'),
+    );
+    expect(description).toBeDefined();
+    expect(description?.className).not.toContain('underline');
+  });
+
+  it('开关 MUST NOT 挂悬浮提示（说明文字已经把话说清楚了）', () => {
+    const { container } = renderSwitch({ origin: 'https://example.com', enabled: true });
+
+    // 没有 Radix Tooltip 的触发结构（`data-state="closed"` 的 trigger 包裹层）
+    const trigger = container.querySelector('[data-radix-tooltip-trigger]');
+    expect(trigger).toBeNull();
+  });
+
+  it('开关自身的 data-state MUST 反映真实状态', () => {
+    const { container } = renderSwitch({ origin: 'https://example.com', enabled: true });
+
+    const toggle = container.querySelector<HTMLElement>('[role="switch"]');
+    expect(toggle?.getAttribute('data-state')).toBe('checked');
+  });
+
+  it('布局 MUST 是业界的「设置行」：域名在上、说明在下、开关右对齐', () => {
+    const { container } = renderSwitch({ origin: 'https://example.com', enabled: true });
+
+    // 域名与说明在**同一个按钮**里上下叠放（不是一个挤在一行的三元组）
+    const label = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Show the date & time above selected text'),
+    );
+    expect(label).not.toBeUndefined();
+
+    const hostname = Array.from(container.querySelectorAll('span')).find((span) =>
+      span.textContent?.trim().startsWith('example.com'),
+    );
+    expect(hostname).not.toBeUndefined();
+
+    // 说明文字 MUST 在域名的**下面**（DOM 顺序 + 视觉顺序都是「先上后下」）
+    const children = Array.from(label?.children ?? []);
+    const hostnameIndex = children.findIndex((child) => child.textContent?.includes('example.com'));
+    const descriptionIndex = children.findIndex((child) =>
+      child.textContent?.includes('Show the date & time above selected text'),
+    );
+    expect(hostnameIndex).toBeGreaterThanOrEqual(0);
+    expect(descriptionIndex).toBeGreaterThan(hostnameIndex);
+
+    // 开关 MUST 在行的**最右边**（`justify-between` 的两端）
+    const row = label?.parentElement;
+    expect(row?.className).toContain('justify-between');
+    const toggle = container.querySelector<HTMLElement>('[role="switch"]');
+    expect(toggle).not.toBeNull();
+    expect(row?.lastElementChild?.contains(toggle as HTMLElement)).toBe(true);
+  });
+
+  it('状态未读取完成时 MUST NOT 渲染开关（否则会先画一个猜的状态再动画过去）', () => {
+    const { container } = renderSwitch({
+      origin: 'https://example.com',
+      enabled: true,
+      pending: true,
     });
-    expect(onChanged).toHaveBeenCalledWith(false);
+
+    // 没有开关 —— 一出现就是最终状态，不会有「从开到关」的滑动
+    expect(container.querySelector('[role="switch"]')).toBeNull();
+
+    // 但**占位**与真实行同尺寸（`h-5 w-9`）→ 状态到达时不跳位
+    const placeholder = container.querySelector('span.h-5');
+    expect(placeholder).not.toBeNull();
+    expect(placeholder?.getAttribute('class')).toContain('w-9');
   });
 });

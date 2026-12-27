@@ -12,7 +12,7 @@
  * 五条关键约束：
  *
  * 1. **永不抛异常**：所有失败路径都以 `{ ok: false, error }` 返回 —— 库返回的是
- *    英文错误消息，MUST NOT 直接暴露给用户，必须映射为中文提示。
+ *    英文错误消息，MUST NOT 直接暴露给用户，必须映射为可读的英文提示。
  * 2. **`null` 与 `[]` 必须可区分**（FR-006）：前者是「路径不存在」（not-found），
  *    后者是「路径存在但无元素」（empty）。
  * 3. **数值区间判定 ≠ 字符串长度判定**：批量转换拿到的是 JSON **数值**（已丢失
@@ -44,7 +44,7 @@ export type BatchErrorKind =
 /** 批量转换的错误。 */
 export interface BatchError {
   kind: BatchErrorKind;
-  /** 面向用户的中文提示。 */
+  /** 面向用户的英文提示。 */
   message: string;
   /** 出错位置（JSON 解析错误时为字符位置，其余为 undefined）。 */
   position?: number;
@@ -106,18 +106,18 @@ function extractJsonErrorPosition(message: string, text: string): number | undef
   return undefined;
 }
 
-/** 把库的英文执行错误映射为中文原因（contracts/batch-conversion.md §6）。 */
+/** 把库的英文执行错误映射为可读的英文原因（contracts/batch-conversion.md §6）。 */
 function describeSearchFailure(message: string): string {
   if (/node count/i.test(message)) {
-    return '表达式过于复杂，请简化后重试';
+    return 'The expression is too complex. Simplify it and try again.';
   }
   if (/output size/i.test(message)) {
-    return '提取结果过多（上限 5000 条），请缩小匹配范围';
+    return 'Too many results (up to 5000). Narrow down the match.';
   }
   if (/timed out/i.test(message)) {
-    return '表达式执行超时，请简化后重试';
+    return 'The expression timed out. Simplify it and try again.';
   }
-  return '请检查表达式后重试';
+  return 'Check the expression and try again.';
 }
 
 /* ------------------------------------------------------------------ *
@@ -137,7 +137,7 @@ export function parseJsonInput(
       ok: false,
       error: {
         kind: 'input-too-large',
-        message: '粘贴内容过大（上限 5 MB），请精简后再试',
+        message: 'The pasted content is too large (limit 5 MB). Trim it and try again.',
       },
     };
   }
@@ -147,13 +147,13 @@ export function parseJsonInput(
   } catch (cause) {
     const reason = cause instanceof Error ? cause.message : String(cause);
     const position = extractJsonErrorPosition(reason, text);
-    const positionText = position === undefined ? '' : `（位置 ${position}）`;
+    const positionText = position === undefined ? '' : ` (position ${position})`;
 
     return {
       ok: false,
       error: {
         kind: 'json-invalid',
-        message: `JSON 解析失败：${reason}${positionText}`,
+        message: `JSON parse failed: ${reason}${positionText}`,
         ...(position === undefined ? {} : { position }),
       },
     };
@@ -213,7 +213,7 @@ export function extractTimestamps(
       ok: false,
       error: {
         kind: 'expression-invalid',
-        message: `JMESPath 表达式语法错误：${validation.error ?? '表达式无法解析'}`,
+        message: `JMESPath syntax error: ${validation.error ?? 'the expression could not be parsed'}`,
       },
     };
   }
@@ -228,7 +228,7 @@ export function extractTimestamps(
       ok: false,
       error: {
         kind: 'expression-failed',
-        message: `表达式执行失败：${describeSearchFailure(reason)}`,
+        message: `Expression failed: ${describeSearchFailure(reason)}`,
       },
     };
   }

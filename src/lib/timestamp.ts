@@ -104,6 +104,47 @@ export function parseTimestamp(raw: string): ParsedTimestamp | null {
   return null;
 }
 
+/* ------------------------------------------------------------------ *
+ * 形态识别与按形态格式化（v0.4.0 新增）
+ * ------------------------------------------------------------------ */
+
+/**
+ * 时间戳的**书写形态**。
+ *
+ * - `seconds10` —— 10 位整数秒级（如 `1765900000`）
+ * - `millis13` —— 13 位整数毫秒级（如 `1765900000000`）
+ * - `seconds10fraction` —— 10 位整数 + 小数秒（如 `1765900000.123`）
+ *
+ * ⚠️ 主页的刷新键**不再**保持用户粘贴时的形态（用户反馈：刷新一律回填默认形态
+ * 「10 位 + 三位小数」）→ 形态只剩**格式化**这一处用途。
+ */
+export type TimestampShape = 'seconds10' | 'millis13' | 'seconds10fraction';
+
+/**
+ * 把某个时刻按指定形态格式化为文本（FR-030 / FR-031）。
+ *
+ * - `seconds10` → `1765900000`
+ * - `millis13` → `1765900000000`
+ * - `seconds10fraction` → `1765900000.123`
+ *
+ * ⚠️ 小数部分用 `slice(0, 3)` **截断**（与 `parseTimestamp` 的语义一致），
+ * 而非四舍五入。
+ */
+export function formatTimestampByShape(shape: TimestampShape, epochMs: number): string {
+  const milliseconds = Math.floor(epochMs);
+  const seconds = Math.floor(milliseconds / 1000);
+  const fraction = milliseconds % 1000;
+
+  switch (shape) {
+    case 'seconds10':
+      return String(seconds);
+    case 'millis13':
+      return String(milliseconds);
+    case 'seconds10fraction':
+      return `${seconds}.${String(fraction).padStart(3, '0')}`;
+  }
+}
+
 /**
  * 从选区中提取候选时间戳文本。
  *

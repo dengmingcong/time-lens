@@ -15,6 +15,12 @@ export const TL_MESSAGES = {
   DISABLE_SITE: 'TL_DISABLE_SITE',
   SITE_DISABLED: 'TL_SITE_DISABLED',
   SETTINGS_UPDATED: 'TL_SETTINGS_UPDATED',
+  /** v0.4.0：查询某站点是否被关闭（拒绝清单判定）。 */
+  GET_SITE_ENABLED_STATE: 'TL_GET_SITE_ENABLED_STATE',
+  /** v0.4.0：把某站点标记为「已关闭」。 */
+  MARK_SITE_DISABLED: 'TL_MARK_SITE_DISABLED',
+  /** v0.4.0：取消某站点的「已关闭」标记。 */
+  UNMARK_SITE_DISABLED: 'TL_UNMARK_SITE_DISABLED',
 } as const;
 
 /** 全部受支持的消息类型。 */
@@ -44,7 +50,10 @@ export type TlMessage =
   | { type: typeof TL_MESSAGES.ENABLE_SITE; payload: EnableSitePayload }
   | { type: typeof TL_MESSAGES.DISABLE_SITE; payload: SiteOriginPayload }
   | { type: typeof TL_MESSAGES.SITE_DISABLED; payload?: EmptyPayload }
-  | { type: typeof TL_MESSAGES.SETTINGS_UPDATED; payload?: EmptyPayload };
+  | { type: typeof TL_MESSAGES.SETTINGS_UPDATED; payload?: EmptyPayload }
+  | { type: typeof TL_MESSAGES.GET_SITE_ENABLED_STATE; payload: SiteOriginPayload }
+  | { type: typeof TL_MESSAGES.MARK_SITE_DISABLED; payload: SiteOriginPayload }
+  | { type: typeof TL_MESSAGES.UNMARK_SITE_DISABLED; payload: SiteOriginPayload };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -80,6 +89,9 @@ export function isTlMessage(message: unknown): message is TlMessage {
   switch (type) {
     case TL_MESSAGES.GET_SITE_STATE:
     case TL_MESSAGES.DISABLE_SITE:
+    case TL_MESSAGES.GET_SITE_ENABLED_STATE:
+    case TL_MESSAGES.MARK_SITE_DISABLED:
+    case TL_MESSAGES.UNMARK_SITE_DISABLED:
       return isOriginPayload(payload);
     case TL_MESSAGES.ENABLE_SITE:
       return isEnablePayload(payload);

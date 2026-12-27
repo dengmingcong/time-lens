@@ -16,7 +16,7 @@ afterEach(() => {
 
 describe('批量转换页入口', () => {
   it('BATCH_PAGE_PATH 常量值为 src/batch/index.html', () => {
-    expect(BATCH_PAGE_PATH).toBe('src/batch/index.html');
+    expect(BATCH_PAGE_PATH).toBe('tabs/batch.html');
   });
 
   it('openBatchPage() 调用 chrome.tabs.create 且 URL 为扩展内的批量转换页', () => {
@@ -30,7 +30,8 @@ describe('批量转换页入口', () => {
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenCalledWith({
-      url: 'chrome-extension://timelens-test/src/batch/index.html',
+      url: 'chrome-extension://timelens-test/tabs/batch.html',
+      active: false,
     });
   });
 

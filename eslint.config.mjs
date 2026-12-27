@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', 'coverage/**', '*.zip'],
+    ignores: ['build/**', 'dist/**', '.plasmo/**', 'node_modules/**', 'coverage/**', '*.zip'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

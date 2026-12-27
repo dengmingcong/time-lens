@@ -1,4 +1,6 @@
+build/
 dist/
+.plasmo/
 node_modules/
 coverage/
 *.zip

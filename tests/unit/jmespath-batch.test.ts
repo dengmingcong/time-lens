@@ -41,7 +41,7 @@ describe('2. parseJsonInput —— 非法 JSON', () => {
       expect(result.error.kind).toBe('json-invalid');
       expect(typeof result.error.position).toBe('number');
       expect(result.error.position).toBe(7);
-      expect(result.error.message).toContain('JSON 解析失败');
+      expect(result.error.message).toContain('JSON parse failed');
     }
   });
 
@@ -279,7 +279,7 @@ describe('样例集 —— 非法 JSON', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.kind).toBe('json-invalid');
-      expect(result.error.message).toContain('JSON 解析失败');
+      expect(result.error.message).toContain('JSON parse failed');
     }
   });
 

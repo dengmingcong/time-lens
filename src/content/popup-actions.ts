@@ -150,11 +150,11 @@ export function createPopupActions(options: PopupActionsOptions): PopupActionsCo
   const element = document.createElement('div');
   element.className = 'tl-actions';
 
-  const copyButton = createActionButton('copy', '复制');
+  const copyButton = createActionButton('copy', 'Copy');
   // 失败反馈 MUST 用 `aria-live` 播报 —— 复用现有节点，MUST NOT 新增 DOM 节点
   copyButton.setAttribute('aria-live', 'polite');
-  const pinButton = createActionButton('pin', '固定');
-  const closeButton = createActionButton('close', '关闭');
+  const pinButton = createActionButton('pin', 'Pin');
+  const closeButton = createActionButton('close', 'Close');
 
   element.append(copyButton, pinButton, closeButton);
   options.container.appendChild(element);
@@ -162,7 +162,7 @@ export function createPopupActions(options: PopupActionsOptions): PopupActionsCo
   /** 「固定」按钮的文案与高亮跟随实际固定状态。 */
   const syncPinButton = (): void => {
     const pinned = options.isPinned();
-    pinButton.textContent = pinned ? '取消固定' : '固定';
+    pinButton.textContent = pinned ? 'Unpin' : 'Pin';
     pinButton.dataset.defaultLabel = pinButton.textContent;
     pinButton.setAttribute('data-active', pinned ? 'true' : 'false');
   };
@@ -191,7 +191,7 @@ export function createPopupActions(options: PopupActionsOptions): PopupActionsCo
   const copy = async (): Promise<boolean> => {
     const row = options.getPrimaryRow();
     if (!row) {
-      setFeedback(copyButton, '复制失败', COPY_FAILURE_FEEDBACK_MS);
+      setFeedback(copyButton, 'Copy failed', COPY_FAILURE_FEEDBACK_MS);
       return false;
     }
 
@@ -201,7 +201,7 @@ export function createPopupActions(options: PopupActionsOptions): PopupActionsCo
 
     setFeedback(
       copyButton,
-      ok ? '已复制' : '复制失败',
+      ok ? 'Copied' : 'Copy failed',
       ok ? COPY_FEEDBACK_MS : COPY_FAILURE_FEEDBACK_MS,
     );
     return ok;
