@@ -4,8 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import FormatEditor from '../../src/components/FormatEditor';
 import { TooltipProvider } from '../../src/components/ui/tooltip';
-import { formatByPattern, isValidPattern } from '../../src/lib/format-parser';
-import { FORMAT_TOKEN_DOCS } from '../../src/lib/format-tokens';
+import {
+  formatByPattern,
+  isValidPattern,
+  SUPPORTED_FORMAT_TOKENS,
+} from '../../src/lib/format-parser';
+import { FORMAT_QUICK_TOKEN_IDS, FORMAT_TOKEN_DOCS } from '../../src/lib/format-tokens';
 
 /**
  * 「格式串怎么写」帮助浮窗的单测。
@@ -30,30 +34,10 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 /**
  * 引擎（`lib/format-parser.ts`）支持的记号集。
  *
- * ⚠️ 这是**引擎的副本** —— 引擎加了记号，这里必须同步加，
- * 否则下面的「说明书 = 引擎」断言会失败（说明书漏了新记号）。
+ * ⚠️ 直接取**引擎自己导出的**那份（`SUPPORTED_FORMAT_TOKENS`）—— 引擎加了记号，
+ * 这里自动跟上；下面的「说明书 = 引擎」断言会抓住**说明书**漏了新记号的情况。
  */
-const ENGINE_TOKENS = [
-  'YYYY',
-  'YY',
-  'MM',
-  'M',
-  'DD',
-  'D',
-  'HH',
-  'H',
-  'hh',
-  'h',
-  'mm',
-  'm',
-  'ss',
-  's',
-  'SSS',
-  'A',
-  'a',
-  'Z',
-  'ZZ',
-];
+const ENGINE_TOKENS = SUPPORTED_FORMAT_TOKENS;
 
 /** 渲染格式编辑带。 */
 function renderEditor(): { container: HTMLElement } {
@@ -131,7 +115,7 @@ describe('记号表', () => {
     expect(headers).toEqual(['Token', 'What it does', 'Example']);
   });
 
-  it('表里 MUST 列出**全部记号**', () => {
+  it('表里 MUST 列出**速查子集**里的那些记号', () => {
     const { container } = renderEditor();
 
     act(() => {
@@ -142,13 +126,23 @@ describe('记号表', () => {
       .map((code) => code.textContent?.trim())
       .filter((text): text is string => Boolean(text));
 
-    for (const token of ENGINE_TOKENS) {
+    for (const token of FORMAT_QUICK_TOKEN_IDS) {
       expect(codes).toContain(token);
     }
   });
 
   it('说明书 MUST 与**引擎的记号集同步**（引擎多一个记号，说明书就得跟上）', () => {
-    expect(FORMAT_TOKEN_DOCS.map((doc) => doc.token)).toEqual(ENGINE_TOKENS);
+    expect([...FORMAT_TOKEN_DOCS.map((doc) => doc.token)].sort()).toEqual(
+      [...ENGINE_TOKENS].sort(),
+    );
+  });
+
+  it('浮窗里 MUST 只列**速查**子集（完整清单在「View all tokens」页）', () => {
+    // 用户反馈：「view all tokens 页展示的内容和下拉框的内容一致」→ 两处分工
+    expect(FORMAT_QUICK_TOKEN_IDS.length).toBeLessThan(FORMAT_TOKEN_DOCS.length);
+    for (const token of FORMAT_QUICK_TOKEN_IDS) {
+      expect(FORMAT_TOKEN_DOCS.some((doc) => doc.token === token)).toBe(true);
+    }
   });
 
   it('每个记号 MUST **引擎认得**，且渲染得出东西', () => {

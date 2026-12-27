@@ -42,7 +42,7 @@ describe('normalizeDateTimeFormats', () => {
 
   it('丢弃 pattern 不可解析的项', () => {
     const result = normalizeDateTimeFormats([
-      { id: 'bad', name: 'Bad', pattern: 'YYYY-QQ-QQ' },
+      { id: 'bad', name: 'Bad', pattern: 'YYYY-KK-KK' },
       { id: 'good', name: 'Good', pattern: 'YYYY-MM-DD' },
     ]);
 
@@ -104,7 +104,7 @@ describe('validateFormatInput', () => {
   });
 
   it('格式串含未知记号 → 拒绝', () => {
-    const result = validateFormatInput('Name', 'YYYY-QQ-QQ');
+    const result = validateFormatInput('Name', 'YYYY-KK-KK');
     expect(result.ok).toBe(false);
   });
 
@@ -138,7 +138,7 @@ describe('CRUD', () => {
   it('新增非法格式时抛错，既有列表不受影响', async () => {
     setupChromeStorage();
 
-    await expect(addDateTimeFormat({ name: 'Bad', pattern: 'YYYY-QQ' })).rejects.toThrow();
+    await expect(addDateTimeFormat({ name: 'Bad', pattern: 'YYYY-KK' })).rejects.toThrow();
 
     expect(await getDateTimeFormats()).toHaveLength(1);
   });

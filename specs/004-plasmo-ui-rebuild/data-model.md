@@ -90,7 +90,7 @@
 | **至少保留 1 条** | 列表第一项无删除按钮（FR-019）；不得出现空列表 |
 | `name` 非空 | 保存时校验（FR-022） |
 | `pattern` 非空且可解析 | 保存时校验；非法时给出英文内联提示且**不影响既有数据**（FR-025） |
-| 记号集受限 | 仅支持 `YYYY YY MM M DD D HH H mm m ss s SSS A a Z ZZ`；遇到未知记号 MUST 明确报错，**MUST NOT 静默丢弃** |
+| 记号集受限 | 仅支持 `YYYY YY MMMM MMM MM M DD Do D DDDD DDD dddd ddd d HH H hh h mm m ss s SSS A a Q Z ZZ X x`（**30 个**，2026-12-27 用户反馈轮补全）；遇到未知记号 MUST 明确报错，**MUST NOT 静默丢弃** |
 | `order` 压紧 | 删除 / 拖动后重排为 `0..n-1` |
 | 数量**不限上限** | 用户自维护，不设条数上限（与时区清单的 3 条上限不同） |
 

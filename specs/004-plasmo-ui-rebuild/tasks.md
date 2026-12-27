@@ -411,13 +411,27 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - 实测（有头 Chrome 159）：旧键 `settings.siteFormat` 迁移后消失、存储里只剩 `settings.selectedFormatId`；工具条显示所选格式；名称框 **84px** / 格式串框 **226px**；「View all tokens」**120×26px**、12px、1px 边框、font-weight 500、带图标；记号页视口 1440 → 文档宽 1425、文档高 1242 > 视口 900、**滚得动**、`body` 的 `overflow` 回到 `visible`；弹窗仍是 **400px** 宽、`body` 限高 560px（搬 CSS 无回归）；批量转换页**顺带**修好（同样继承了那两条规则）。
   - 同步契约约束 85 / 86 / 87 / 88 / 89、spec.md FR-048 / FR-049 / FR-051 / FR-072 ~ FR-076、data-model.md §1.2 / §1.3 / §2.4 / §3.1、research.md D46。
 
-- [X] T120 用户反馈轮（2026-12-27）：**自动消失时长滑块的最小值 MUST NOT 停在最左端** —— 用户反馈：「Auto-dismiss duration 最小值是 3 的时候，不能像现在这样显示在最左端，因为这样让人感觉设置值是 0。最小值是 3，不能减小，但是要显示已拖动过一段距离。」
-  - 实现：`AutoDismissSlider.tsx` 的 Radix `min` 用**视觉起点** `MIN_AUTO_DISMISS_MS - AUTO_DISMISS_STEP_MS`（2000）→ 3 秒时圆点停在 **12.5%**；`onValueChange` 把值**夹回** `[3000, 10000]`（那一格**永远选不到**）。
+- [X] T120 用户反馈轮（2026-12-27）：**自动消失时长滑块分成 10 格；最小值 MUST NOT 停在最左端** —— 用户反馈：「Auto-dismiss duration 最小值是 3 的时候，不能像现在这样显示在最左端，因为这样让人感觉设置值是 0。最小值是 3，不能减小，但是要显示已拖动过一段距离。」→「将滑块分成 10 格（视觉上能看出来分割点），默认占 3 格且不能减小，默认的 3 格应该用不同的视觉效果告诉用户不能继续往左滑了」
+  - 实现：`AutoDismissSlider.tsx` 的 Radix `min` 用**视觉起点 0**（每格 1 秒、共 10 格）→ 3 秒正好停在**第 3 格的右边界**（30%）；`onValueChange` 把值**夹回** `[3000, 10000]`（前 3 格**选不到**）。
+    - **视觉**：轨道内画两层（`ui/slider.tsx` 新增 `trackChildren` 出口）：① 9 条**分割线**（10 格）；② **前 3 格的斜纹**（=「到头了」）。两种颜色都取**中性灰** → 浅色（黑填充）与深色（白填充）两种主题下都看得见。
     - ⚠️ **无障碍的最小值 MUST 仍是 3 秒**（Radix 会把 `min` 报成 `aria-valuemin` → 会告诉读屏用户「最小能选 2 秒」）→ `ui/slider.tsx` 新增 `thumbProps` 出口，在拇指上覆盖 `aria-valuemin`。
     - 步长仍是 1 秒 → 每格**均匀**（12.5%）。
-  - 实测（有头 Chrome 159）：轨道宽 298px；3 秒 → 圆点中心离轨道左边 **43px**、已填充 **37px**（12.5%）；4 秒 → 25%；连按 5 次左键仍停在 3 秒（存储仍是 3000）。
-  - 单测：`tests/unit/duration-stepper.test.ts` 新增 4 条（视觉起点比下限小一格 / `aria-valuemin` 仍是 3 秒 / 往左拖夹回 3 秒 / 往右拖照常加一格）。
+  - 实测（有头 Chrome 159）：轨道宽 298px；3 秒 → 圆点中心离轨道左边 **93px**、已填充 **30%**；4 秒 → 40%；连按 5 次左键仍停在 3 秒（存储仍是 3000）。
+  - 单测：`tests/unit/duration-stepper.test.ts` 新增 4 条（轨道起点 0 / 3 秒占 10 格里的 3 格 / `aria-valuemin` 仍是 3 秒 / 往左拖夹回 3 秒 / 往右拖照常加一格）。
   - 同步契约约束 53-a、spec.md FR-028、data-model.md §2.7、quickstart.md、research.md D47。
+
+- [X] T122 用户反馈轮（2026-12-27）：**记号语言补全到 30 个** + **「View all tokens」页改成全量参考**（浮窗改成速查）
+  - 用户反馈：「view all tokens 页展示的内容和下拉框的内容一致，那就没有必要做 view all tokens 了，view all tokens 应该展示语言支持的**所有的** token，现在还不全。」
+  - **① 引擎补全**（`lib/format-parser.ts`）：新增 `MMMM` `MMM`（月份名）、`Do`（序数日）、`DDDD` `DDD`（年内日）、`dddd` `ddd` `d`（星期）、`Q`（季度）、`X` `x`（Unix 时间）→ **30 个**。
+    - ⚠️ **长记号优先**：`Do` MUST 在 `D` 之前（否则被切成 `D` + 字面量 `o` → 未知记号报错）；`MMMM`/`MMM`/`MM`/`M`、`DDDD`/`DDD`/`DD`/`D`、`dddd`/`ddd`/`d` 同理。
+    - ⚠️ **星期与季度是「推出来的」**：由日期算出，**不由输入决定**（`dddd` 只参与匹配，文本里那个词必须真的是个星期名）。
+    - ⚠️ **Unix 记号直接就是那个时刻**（`X` 秒 / `x` 毫秒），别的字段一律不看。
+    - 引擎导出 `SUPPORTED_FORMAT_TOKENS` → 说明书 MUST 与它**一一对应**。
+  - **② 说明书补全**（`lib/format-tokens.ts`）：`FORMAT_TOKEN_DOCS` 30 条 + `FORMAT_TOKEN_GROUPS` 13 组；新增 `FORMAT_QUICK_TOKEN_IDS`（浮窗用的**速查子集**，19 条）。
+  - **③ 两处分工**：参考页（`tabs/tokens.tsx`）按**组**渲染全部 30 个；帮助浮窗（`FormatTokenHelp.tsx`）只列速查子集 → 不再重复。
+  - 实测（有头 Chrome 159）：参考页 **13 组 / 30 个记号**、文档高 2601px、可滚动；浮窗里 **19 个**（`MMMM`/`dddd` 不在其中）。
+  - 单测：`tests/unit/format-tokens-engine.test.ts`（**新增**，14 条：每个记号都能渲染 / 新记号的渲染 / 名字与序数的解析 / 星期只参与匹配）、`tests/unit/format-tokens-page.test.ts`（按组展示 + 每记号恰好归一组）、`tests/unit/format-token-help.test.ts`（说明书 = 引擎、浮窗 = 速查子集）。
+  - 同步契约约束 84、spec.md FR-061、data-model.md §2.2 记号集、README.md、research.md D48。
 
 **Checkpoint**: 时区上限 4；Date & Time 方向 = 日期时间选择控件 + 输入时区选择框（可搜索、已持久化）；输入框为草稿 + 应用键；两个时区选择框共用 Recent；格式选择**全局生效**（不按站点记）
 

@@ -95,10 +95,12 @@ describe('AutoDismissSlider', () => {
 });
 
 describe('最小值 MUST NOT 停在**最左端**（用户反馈轮）', () => {
-  it('轨道 MUST 从**比真实下限小一格**的地方起画', () => {
-    // 3 秒时滑块停在 12.5% 而不是 0% → 左边留一段已填充的短条
-    expect(AUTO_DISMISS_VISUAL_MIN_MS).toBe(MIN_AUTO_DISMISS_MS - AUTO_DISMISS_STEP_MS);
+  it('轨道 MUST 从**比真实下限小几格**的地方起画（10 格，3 秒 = 第 3 格）', () => {
+    // 3 秒时滑块停在 30%（第 3 格的右边界）而不是 0% → 左边有 3 格已填充
+    expect(AUTO_DISMISS_VISUAL_MIN_MS).toBe(0);
     expect(AUTO_DISMISS_VISUAL_MIN_MS).toBeLessThan(MIN_AUTO_DISMISS_MS);
+    // 3 秒正好占 10 格里的 3 格
+    expect(MIN_AUTO_DISMISS_MS / (MAX_AUTO_DISMISS_MS / 10)).toBe(3);
   });
 
   it('无障碍上报的最小值 MUST 仍是**能选到的那个**（3 秒），不是轨道起点', () => {

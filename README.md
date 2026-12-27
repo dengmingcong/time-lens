@@ -49,8 +49,10 @@ datetime mode.
   no matter which site you are on. If the remembered format is deleted later, the first entry
   is used again.
 
-Supported tokens: `YYYY` `YY` `MM` `M` `DD` `D` `HH` `H` `hh` `h` `mm` `m` `ss` `s` `SSS`
-`A` `a` `Z` `ZZ`.
+Supported tokens (30): `YYYY` `YY` `MMMM` `MMM` `MM` `M` `DD` `Do` `D` `DDDD` `DDD`
+`dddd` `ddd` `d` `HH` `H` `hh` `h` `mm` `m` `ss` `s` `SSS` `A` `a` `Q` `Z` `ZZ` `X` `x`
+— the **View all tokens** page in the help popover lists every one of them, grouped by
+what they show.
 
 Not sure how to write one? The question-mark button inside the format-string field opens a
 cheat sheet: a table of every token (what it does, what it renders) plus ready-made formats

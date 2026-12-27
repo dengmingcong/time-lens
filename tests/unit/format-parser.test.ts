@@ -100,15 +100,15 @@ describe('formatByPattern —— 非法时区回退 UTC', () => {
 
 describe('未知记号 MUST 明确报错', () => {
   it('格式化时抛出 FormatPatternError', () => {
-    expect(() => formatByPattern(BASE_EPOCH_MS, 'UTC', 'YYYY-QQ-QQ')).toThrow(FormatPatternError);
+    expect(() => formatByPattern(BASE_EPOCH_MS, 'UTC', 'YYYY-KK-KK')).toThrow(FormatPatternError);
   });
 
   it('解析时同样抛出（那是配置错误，不是解析失败）', () => {
-    expect(() => parseByPattern('2024-01-08', 'YYYY-QQ-QQ')).toThrow(FormatPatternError);
+    expect(() => parseByPattern('2024-01-08', 'YYYY-KK-KK')).toThrow(FormatPatternError);
   });
 
   it('isValidPattern 返回 false 而不是抛错', () => {
-    expect(isValidPattern('YYYY-QQ-QQ')).toBe(false);
+    expect(isValidPattern('YYYY-KK-KK')).toBe(false);
     expect(isValidPattern('YYYY-MM-DD')).toBe(true);
     expect(isValidPattern('')).toBe(false);
   });

@@ -7,6 +7,7 @@ import MixedScriptText from '@/components/MixedScriptText';
 import { formatByPattern, getLocalTimezoneId } from '../lib/format-parser';
 import {
   FORMAT_PATTERN_EXAMPLES,
+  FORMAT_QUICK_TOKEN_IDS,
   FORMAT_TOKEN_DOCS,
   FORMAT_TOKEN_FOOTNOTE,
 } from '../lib/format-tokens';
@@ -146,19 +147,26 @@ export default function FormatTokenHelp({ onPick }: FormatTokenHelpProps): React
                 </tr>
               </thead>
               <tbody>
-                {FORMAT_TOKEN_DOCS.map((doc) => (
-                  <tr key={doc.token} className="border-t border-border/60">
-                    <td className="py-1 pr-2 align-top">
-                      <code className="rounded bg-muted px-1 font-mono text-[10px] text-foreground">
-                        {doc.token}
-                      </code>
-                    </td>
-                    <td className="py-1 align-top text-muted-foreground">{doc.meaning}</td>
-                    <td className="py-1 align-top text-right font-mono text-muted-foreground/80">
-                      {doc.example}
-                    </td>
-                  </tr>
-                ))}
+                {/*
+                 * ⚠️ 这里只列**速查**（最常用的那些）—— 浮窗只有 340px 宽，列全 30 条
+                 * 会让人一路滚。**完整清单**在「View all tokens」页（用户反馈：
+                 * 「view all tokens 页展示的内容和下拉框的内容一致」→ 两处分工）。
+                 */}
+                {FORMAT_TOKEN_DOCS.filter((doc) => FORMAT_QUICK_TOKEN_IDS.includes(doc.token)).map(
+                  (doc) => (
+                    <tr key={doc.token} className="border-t border-border/60">
+                      <td className="py-1 pr-2 align-top">
+                        <code className="rounded bg-muted px-1 font-mono text-[10px] text-foreground">
+                          {doc.token}
+                        </code>
+                      </td>
+                      <td className="py-1 align-top text-muted-foreground">{doc.meaning}</td>
+                      <td className="py-1 align-top text-right font-mono text-muted-foreground/80">
+                        {doc.example}
+                      </td>
+                    </tr>
+                  ),
+                )}
               </tbody>
             </table>
             <p className="mt-2 text-[11px] leading-snug text-muted-foreground/80">

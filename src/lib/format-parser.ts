@@ -41,10 +41,18 @@ export class FormatPatternError extends Error {
 export type FormatToken =
   | 'YYYY'
   | 'YY'
+  | 'MMMM'
+  | 'MMM'
   | 'MM'
   | 'M'
+  | 'DDDD'
+  | 'DDD'
+  | 'Do'
   | 'DD'
   | 'D'
+  | 'dddd'
+  | 'ddd'
+  | 'd'
   | 'HH'
   | 'H'
   | 'hh'
@@ -56,8 +64,52 @@ export type FormatToken =
   | 'SSS'
   | 'A'
   | 'a'
+  | 'Q'
   | 'Z'
-  | 'ZZ';
+  | 'ZZ'
+  | 'X'
+  | 'x';
+
+/**
+ * 引擎支持的**全部**记号（按「年 → 月 → 日 → 星期 → 时 → 分 → 秒 → 毫秒 →
+ * 上下午 → 季度 → 偏移 → Unix」的阅读顺序）。
+ *
+ * ⚠️ 说明书（`lib/format-tokens.ts`）MUST 与这份**一一对应** ——
+ * 引擎多一个记号、说明书里没有，用户就会遇到「它认得、但说明书里查不到」。
+ * 检查：`tests/unit/format-token-help.test.ts` 断言两边的记号集相同。
+ */
+export const SUPPORTED_FORMAT_TOKENS: readonly FormatToken[] = [
+  'YYYY',
+  'YY',
+  'MMMM',
+  'MMM',
+  'MM',
+  'M',
+  'DD',
+  'Do',
+  'D',
+  'DDDD',
+  'DDD',
+  'dddd',
+  'ddd',
+  'd',
+  'HH',
+  'H',
+  'hh',
+  'h',
+  'mm',
+  'm',
+  'ss',
+  's',
+  'SSS',
+  'A',
+  'a',
+  'Q',
+  'Z',
+  'ZZ',
+  'X',
+  'x',
+];
 
 /**
  * 记号名 → 解析用的正则片段。
@@ -67,10 +119,18 @@ export type FormatToken =
 const TOKEN_PATTERNS: Readonly<Record<FormatToken, string>> = {
   YYYY: '(\\d{4})',
   YY: '(\\d{2})',
+  MMMM: '([A-Za-z]{3,9})',
+  MMM: '([A-Za-z]{3,9})',
   MM: '(\\d{2})',
   M: '(\\d{1,2})',
+  DDDD: '(\\d{1,3})',
+  DDD: '(\\d{1,3})',
+  Do: '(\\d{1,2}(?:st|nd|rd|th))',
   DD: '(\\d{2})',
   D: '(\\d{1,2})',
+  dddd: '([A-Za-z]{3,9})',
+  ddd: '([A-Za-z]{3,9})',
+  d: '([0-6])',
   HH: '(\\d{2})',
   H: '(\\d{1,2})',
   hh: '(\\d{1,2})',
@@ -82,22 +142,40 @@ const TOKEN_PATTERNS: Readonly<Record<FormatToken, string>> = {
   SSS: '(\\d{1,3})',
   A: '(AM|PM)',
   a: '(am|pm|AM|PM)',
+  Q: '([1-4])',
   Z: '([+-]\\d{4})',
   ZZ: '([+-]\\d{2}:?\\d{2})',
+  X: '(-?\\d{1,12})',
+  x: '(-?\\d{1,15})',
 };
 
-/** 编译期按「长记号优先」匹配。 */
+/**
+ * 编译期按「**长记号优先**」匹配。
+ *
+ * ⚠️ 顺序 MUST 保证「同一位置的**更短**记号不会先命中」：
+ * `MMMM` → `MMM` → `MM` → `M`、`DDDD` → `DDD` → `Do` → `DD` → `D`、
+ * `dddd` → `ddd` → `d`、`hh` → `h` ……（`Do` MUST 在 `D` 之前，
+ * 否则 `Do` 会被切成 `D` + 字面量 `o`，而 `o` 是个未知记号 → 报错）。
+ */
 const TOKEN_NAMES: readonly FormatToken[] = [
   'YYYY',
   'SSS',
   'YY',
+  'MMMM',
+  'MMM',
   'MM',
+  'DDDD',
+  'DDD',
+  'Do',
   'DD',
+  'dddd',
+  'ddd',
+  'd',
   'HH',
+  'hh',
   'ZZ',
   'mm',
   'ss',
-  'hh',
   'M',
   'D',
   'H',
@@ -106,8 +184,89 @@ const TOKEN_NAMES: readonly FormatToken[] = [
   's',
   'A',
   'a',
+  'Q',
   'Z',
+  'X',
+  'x',
 ];
+
+/* ------------------------------------------------------------------ *
+ * 名称与序数（渲染 + 解析共用）
+ * ------------------------------------------------------------------ */
+
+/** 月份全名（英文）。 */
+const MONTH_NAMES: readonly string[] = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** 月份缩写（英文，3 个字母）。 */
+const MONTH_SHORT_NAMES: readonly string[] = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/** 星期全名（英文，索引 0 = 星期日）。 */
+const WEEKDAY_NAMES: readonly string[] = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+/** 星期缩写（英文，3 个字母）。 */
+const WEEKDAY_SHORT_NAMES: readonly string[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** 序数后缀（`1st` / `2nd` / `3rd` / `4th`）。 */
+function ordinalSuffix(value: number): string {
+  const lastTwo = value % 100;
+  if (lastTwo >= 11 && lastTwo <= 13) {
+    return 'th';
+  }
+  switch (value % 10) {
+    case 1:
+      return 'st';
+    case 2:
+      return 'nd';
+    case 3:
+      return 'rd';
+    default:
+      return 'th';
+  }
+}
+
+/** 在名字表里找下标（大小写不敏感）；全名与缩写都认。 */
+function findNameIndex(text: string, full: readonly string[], short: readonly string[]): number {
+  const lower = text.toLowerCase();
+  const fullIndex = full.findIndex((name) => name.toLowerCase() === lower);
+  if (fullIndex >= 0) {
+    return fullIndex;
+  }
+  return short.findIndex((name) => name.toLowerCase() === lower);
+}
 
 /* ------------------------------------------------------------------ *
  * 编译
@@ -359,6 +518,16 @@ function formatOffsetColon(minutes: number): string {
  * 格式化
  * ------------------------------------------------------------------ */
 
+/** 某日历日期是星期几（0 = 星期日）。 */
+function weekdayOf(year: number, month: number, day: number): number {
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+/** 某日历日期是当年的第几天（1 起算）。 */
+function dayOfYear(year: number, month: number, day: number): number {
+  return Math.floor((Date.UTC(year, month - 1, day) - Date.UTC(year, 0, 1)) / 86400000) + 1;
+}
+
 /**
  * 按格式串渲染某时刻在目标时区的文本。
  *
@@ -373,6 +542,8 @@ export function formatByPattern(epochMs: number, timezoneId: string, pattern: st
 
   // 12 小时制手算（与既有实现一致：避开 ICU 的弹性日段与空格差异）
   const hour12 = parts.hour % 12 === 0 ? 12 : parts.hour % 12;
+  const weekday = weekdayOf(parts.year, parts.month, parts.day);
+  const yearDay = dayOfYear(parts.year, parts.month, parts.day);
 
   let output = '';
   for (const part of compiled.parts) {
@@ -387,17 +558,41 @@ export function formatByPattern(epochMs: number, timezoneId: string, pattern: st
       case 'YY':
         output += pad(parts.year % 100, 2);
         break;
+      case 'MMMM':
+        output += MONTH_NAMES[parts.month - 1];
+        break;
+      case 'MMM':
+        output += MONTH_SHORT_NAMES[parts.month - 1];
+        break;
       case 'MM':
         output += pad(parts.month, 2);
         break;
       case 'M':
         output += String(parts.month);
         break;
+      case 'DDDD':
+        output += pad(yearDay, 3);
+        break;
+      case 'DDD':
+        output += String(yearDay);
+        break;
+      case 'Do':
+        output += `${parts.day}${ordinalSuffix(parts.day)}`;
+        break;
       case 'DD':
         output += pad(parts.day, 2);
         break;
       case 'D':
         output += String(parts.day);
+        break;
+      case 'dddd':
+        output += WEEKDAY_NAMES[weekday];
+        break;
+      case 'ddd':
+        output += WEEKDAY_SHORT_NAMES[weekday];
+        break;
+      case 'd':
+        output += String(weekday);
         break;
       case 'HH':
         output += pad(parts.hour, 2);
@@ -432,11 +627,20 @@ export function formatByPattern(epochMs: number, timezoneId: string, pattern: st
       case 'a':
         output += parts.hour < 12 ? 'am' : 'pm';
         break;
+      case 'Q':
+        output += String(Math.ceil(parts.month / 3));
+        break;
       case 'Z':
         output += formatOffsetCompact(offsetMinutes);
         break;
       case 'ZZ':
         output += formatOffsetColon(offsetMinutes);
+        break;
+      case 'X':
+        output += String(Math.floor(epochMs / 1000));
+        break;
+      case 'x':
+        output += String(epochMs);
         break;
     }
   }
@@ -592,6 +796,20 @@ export function parseByPattern(text: string, pattern: string): number | null {
     return matched[index];
   };
 
+  /**
+   * Unix 记号（`X` / `x`）—— **直接就是那个时刻**，别的字段一律不看。
+   */
+  const unixSeconds = read('X');
+  const unixMillis = read('x');
+  if (unixMillis !== undefined) {
+    const value = Number(unixMillis);
+    return Number.isFinite(value) ? value : null;
+  }
+  if (unixSeconds !== undefined) {
+    const value = Number(unixSeconds);
+    return Number.isFinite(value) ? value * 1000 : null;
+  }
+
   const yearText = read('YYYY') ?? read('YY');
   if (yearText === undefined) {
     // 没有年份记号 → 无法确定时刻
@@ -599,15 +817,69 @@ export function parseByPattern(text: string, pattern: string): number | null {
   }
   const year = read('YYYY') !== undefined ? Number(yearText) : 2000 + Number(yearText);
 
-  const monthText = read('MM') ?? read('M');
-  const dayText = read('DD') ?? read('D');
+  /*
+   * 月份：数字记号优先；没有数字记号时用月份**名字**；再没有就用季度推。
+   */
+  const monthNumberText = read('MM') ?? read('M');
+  const monthNameText = read('MMMM') ?? read('MMM');
+  const quarterText = read('Q');
+  let month = 1;
+  if (monthNumberText !== undefined) {
+    month = Number(monthNumberText);
+  } else if (monthNameText !== undefined) {
+    const index = findNameIndex(monthNameText, MONTH_NAMES, MONTH_SHORT_NAMES);
+    if (index < 0) {
+      return null;
+    }
+    month = index + 1;
+  } else if (quarterText !== undefined) {
+    month = (Number(quarterText) - 1) * 3 + 1;
+  }
+
+  /*
+   * 日：日-月记号优先；没有就用「当年的第几天」。
+   *
+   * ⚠️ 星期记号（`d` / `ddd` / `dddd`）只参与**匹配**（文本里必须长那样），
+   * 不参与推算 —— 星期是由日期**推出来**的，不是输入。
+   */
+  const dayNumberText = read('DD') ?? read('D');
+  const ordinalText = read('Do');
+  const yearDayText = read('DDDD') ?? read('DDD');
+  let day = 1;
+  if (dayNumberText !== undefined) {
+    day = Number(dayNumberText);
+  } else if (ordinalText !== undefined) {
+    const digits = /^(\d{1,2})/.exec(ordinalText);
+    day = digits ? Number(digits[1]) : Number.NaN;
+  } else if (yearDayText !== undefined) {
+    const yearDay = Number(yearDayText);
+    const date = new Date(Date.UTC(year, 0, yearDay));
+    if (Number.isNaN(date.getTime())) {
+      return null;
+    }
+    month = date.getUTCMonth() + 1;
+    day = date.getUTCDate();
+  }
+
   const hourText = read('HH') ?? read('H') ?? read('hh') ?? read('h');
+
+  /*
+   * 星期：只参与**匹配**（文本里必须真的是个星期名），**不参与推算** ——
+   * 星期是由日期**推出来**的，不是输入。
+   */
+  const weekdayText = read('dddd') ?? read('ddd');
+  if (
+    weekdayText !== undefined &&
+    findNameIndex(weekdayText, WEEKDAY_NAMES, WEEKDAY_SHORT_NAMES) < 0
+  ) {
+    // 文本里那个词根本不是个星期名 → 与格式串对不上
+    return null;
+  }
+
   const minuteText = read('mm') ?? read('m');
   const secondText = read('ss') ?? read('s');
   const millisecondText = read('SSS');
 
-  const month = monthText === undefined ? 1 : Number(monthText);
-  const day = dayText === undefined ? 1 : Number(dayText);
   const twelveHour = read('hh') !== undefined || read('h') !== undefined;
   const rawHour = hourText === undefined ? 0 : Number(hourText);
   const minute = minuteText === undefined ? 0 : Number(minuteText);

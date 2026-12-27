@@ -14,15 +14,23 @@ const Slider = React.forwardRef<
      * 「轨道画出来的起点」区分开，见 `AutoDismissSlider`）。
      */
     thumbProps?: React.ComponentPropsWithoutRef<typeof SliderPrimitive.Thumb>;
+    /**
+     * 轨道**内部**的附加内容 —— 画在填充条**之上**（如「格线」与「最小值区」）。
+     *
+     * ⚠️ 轨道是 `overflow-hidden` 的圆角条 → 附加内容 MUST 是**绝对定位**的，
+     * 且 MUST NOT 超出轨道。
+     */
+    trackChildren?: React.ReactNode;
   }
->(({ className, thumbProps, ...props }, ref) => (
+>(({ className, thumbProps, trackChildren, ...props }, ref) => (
   <SliderPrimitive.Root
     ref={ref}
     className={cn('relative flex w-full touch-none select-none items-center', className)}
     {...props}
   >
-    <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-secondary">
+    <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-secondary">
       <SliderPrimitive.Range className="absolute h-full bg-primary" />
+      {trackChildren}
     </SliderPrimitive.Track>
     <SliderPrimitive.Thumb
       {...thumbProps}

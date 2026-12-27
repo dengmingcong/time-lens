@@ -9,6 +9,7 @@ import {
   FORMAT_PATTERN_EXAMPLES,
   FORMAT_TOKEN_DOCS,
   FORMAT_TOKEN_FOOTNOTE,
+  FORMAT_TOKEN_GROUPS,
 } from '../../src/lib/format-tokens';
 
 /**
@@ -78,7 +79,31 @@ describe('格式记号页', () => {
 
   it('记号集 MUST 与**说明书**是同一份（MUST NOT 各抄一份）', () => {
     // 页面渲染的记号数 = 说明书里的记号数（这里断言数据源本身一致）
-    expect(FORMAT_TOKEN_DOCS.length).toBe(19);
+    expect(FORMAT_TOKEN_DOCS.length).toBeGreaterThanOrEqual(30);
+  });
+
+  it('MUST 按**用途分组**展示（用户反馈：页面要展示语言支持的**所有**记号）', () => {
+    const { container } = render(createElement(FormatTokensPage));
+
+    // 每个分组都有一节
+    for (const group of FORMAT_TOKEN_GROUPS) {
+      expect(container.textContent).toContain(group.title);
+    }
+
+    // 每个记号都在页面上，且带着说明与示例
+    for (const doc of FORMAT_TOKEN_DOCS) {
+      expect(container.textContent).toContain(doc.token);
+      expect(container.textContent).toContain(doc.meaning);
+    }
+  });
+
+  it('每个记号 MUST **恰好归一组**（分组不能漏、也不能重）', () => {
+    const grouped = FORMAT_TOKEN_GROUPS.flatMap((group) =>
+      FORMAT_TOKEN_DOCS.filter((doc) => doc.group === group.id).map((doc) => doc.token),
+    );
+
+    expect(grouped.length).toBe(FORMAT_TOKEN_DOCS.length);
+    expect(new Set(grouped).size).toBe(FORMAT_TOKEN_DOCS.length);
   });
 });
 

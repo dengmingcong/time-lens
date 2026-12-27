@@ -9,6 +9,7 @@ import {
   FORMAT_PATTERN_EXAMPLES,
   FORMAT_TOKEN_DOCS,
   FORMAT_TOKEN_FOOTNOTE,
+  FORMAT_TOKEN_GROUPS,
 } from '../lib/format-tokens';
 
 /**
@@ -17,15 +18,20 @@ import {
  *
  * ## 为什么要有这一页
  *
- * 帮助浮窗里也有记号表，但它只有 **340px 宽**、内容要滚动、字号 11px ——
- * 一次看不完，也没法复制。用户反馈：「日期格式化帮助说明弹窗中，给一个链接，
- * 点击链接跳转到页面打开包含所有格式化 token 的页面」。
+ * 帮助浮窗里也有记号表，但它只有 **340px 宽**、字号 11px，而且只列**最常用**的
+ * 那些 —— 它是**速查表**。用户反馈：「view all tokens 页展示的内容和下拉框的
+ * 内容一致，那就没有必要做 view all tokens 了，view all tokens 应该展示语言支持的
+ * **所有的** token，现在还不全。」
+ *
+ * → 两处**分工**：浮窗 = 速查（常用）；本页 = **全量**（引擎认得的**每一个**记号，
+ * 按用途分组）。
  *
  * ## 与浮窗的关系
  *
  * - 记号数据**只有一份**（`lib/format-tokens.ts`）—— 浮窗与本页共用，
  *   MUST NOT 各抄一份（否则引擎与说明书会漂移）。
- * - 本页是**完整版**：全部记号 + 全部常用整串 + 脚注；浮窗里那份保持精简。
+ * - 本页列的是**全部**记号（`FORMAT_TOKEN_DOCS`），浮窗列的是其中的**速查子集**
+ *   （`FORMAT_QUICK_TOKEN_IDS`）。
  */
 
 /** 复制反馈的持续时长（毫秒）。 */
@@ -89,8 +95,8 @@ export default function FormatTokensPage(): React.JSX.Element {
         <header className="flex flex-col gap-1">
           <h1 className="text-lg font-semibold">Time Lens — Format tokens</h1>
           <p className="text-sm text-muted-foreground">
-            Every token a date &amp; time format string understands. Write them in the format string
-            box in Settings; anything else is copied as-is.
+            Every token a date &amp; time format string understands — all {FORMAT_TOKEN_DOCS.length}{' '}
+            of them, grouped by what they show. Write them in the format string box in Settings.
           </p>
           <p className="text-xs text-muted-foreground">
             Click a common format below to copy it — then paste it into the format string box.
@@ -101,38 +107,54 @@ export default function FormatTokensPage(): React.JSX.Element {
           <CardHeader>
             <CardTitle className="text-sm">Tokens</CardTitle>
           </CardHeader>
-          <CardContent>
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="text-muted-foreground">
-                  <th scope="col" className="w-[80px] pb-2 pr-3 font-medium">
-                    Token
-                  </th>
-                  <th scope="col" className="pb-2 font-medium">
-                    What it does
-                  </th>
-                  <th scope="col" className="w-[90px] pb-2 text-right font-medium">
-                    Example
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {FORMAT_TOKEN_DOCS.map((doc) => (
-                  <tr key={doc.token} className="border-t border-border/60">
-                    <td className="py-1.5 pr-3 align-top">
-                      <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">
-                        {doc.token}
-                      </code>
-                    </td>
-                    <td className="py-1.5 align-top text-muted-foreground">{doc.meaning}</td>
-                    <td className="py-1.5 align-top text-right font-mono text-muted-foreground/80">
-                      {doc.example}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mt-3 text-xs leading-relaxed text-muted-foreground/80">
+          <CardContent className="flex flex-col gap-5">
+            {FORMAT_TOKEN_GROUPS.map((group) => {
+              const docs = FORMAT_TOKEN_DOCS.filter((doc) => doc.group === group.id);
+              if (docs.length === 0) {
+                return null;
+              }
+              return (
+                <section key={group.id} className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-0.5">
+                    <h2 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                      {group.title}
+                    </h2>
+                    <p className="text-xs text-muted-foreground/80">{group.note}</p>
+                  </div>
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="text-muted-foreground">
+                        <th scope="col" className="w-[80px] pb-1 pr-3 font-medium">
+                          Token
+                        </th>
+                        <th scope="col" className="pb-1 font-medium">
+                          What it does
+                        </th>
+                        <th scope="col" className="w-[90px] pb-1 text-right font-medium">
+                          Example
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {docs.map((doc) => (
+                        <tr key={doc.token} className="border-t border-border/60">
+                          <td className="py-1.5 pr-3 align-top">
+                            <code className="rounded bg-muted px-1 font-mono text-[11px] text-foreground">
+                              {doc.token}
+                            </code>
+                          </td>
+                          <td className="py-1.5 align-top text-muted-foreground">{doc.meaning}</td>
+                          <td className="py-1.5 align-top text-right font-mono text-muted-foreground/80">
+                            {doc.example}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              );
+            })}
+            <p className="text-xs leading-relaxed text-muted-foreground/80">
               {FORMAT_TOKEN_FOOTNOTE}
             </p>
           </CardContent>
