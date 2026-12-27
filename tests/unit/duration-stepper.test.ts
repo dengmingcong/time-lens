@@ -140,42 +140,13 @@ describe('最小值 MUST NOT 停在**最左端**（用户反馈轮）', () => {
 });
 
 describe('轨道分成 10 格（用户反馈轮）', () => {
-  it('MUST 有 9 条内部分隔线，且各落在 10% ~ 90% 的格边界上', () => {
+  it('MUST NOT 再画分隔线（用户反馈：样式看着奇怪，去掉分割线）', () => {
     const { container } = render(
       createElement(AutoDismissSlider, { value: 3000, onValueChange: () => undefined }),
     );
 
-    const lines = Array.from(container.querySelectorAll('span.w-px'));
-    expect(lines).toHaveLength(9);
-    expect(lines.map((line) => (line as HTMLElement).style.left)).toEqual([
-      '10%',
-      '20%',
-      '30%',
-      '40%',
-      '50%',
-      '60%',
-      '70%',
-      '80%',
-      '90%',
-    ]);
-  });
-
-  it('分隔线 MUST 是**不透明**的同一根灰线（MUST NOT 半透明）', () => {
-    const { container } = render(
-      createElement(AutoDismissSlider, { value: 3000, onValueChange: () => undefined }),
-    );
-
-    const colors = Array.from(container.querySelectorAll('span.w-px')).map(
-      (line) => (line as HTMLElement).style.backgroundColor,
-    );
-    expect(colors.length).toBeGreaterThan(0);
-    for (const color of colors) {
-      // 半透明的灰压在近黑的填充条上会变成「浅灰线」、压在浅色空轨道上变成「深灰线」
-      // → 同样粗细却看着不是一个颜色（用户反馈）
-      expect(color).not.toContain('/');
-      // hsl(0 0% 50%) → jsdom 归一化成 rgb
-      expect(color).toBe('rgb(128, 128, 128)');
-    }
+    // 轨道上 MUST NOT 有任何 1px 的分隔线元素
+    expect(container.querySelectorAll('span.w-px')).toHaveLength(0);
   });
 
   it('「到头了」的固定区 MUST 占前 3 格（30%）且画上**浅灰斜纹**', () => {

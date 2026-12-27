@@ -350,7 +350,7 @@ description: "Task list for Plasmo 底座与全新界面重构"
   - 单测：`tests/unit/mixed-script.test.ts`（新增，10 条）—— 汉字判定、切分规则、渲染结构、文字原样保留。
   - 同步契约约束 82、spec.md FR-070。
 - [X] T114 用户反馈轮（2026-12-26）：**应用键图标 `→` → `Check`（✓）**（用户拍板）+ **输入框里按回车 = 点应用键**
-  - 实现：`ConverterInput.tsx` 两个方向的��用键都换成 `Check`（lucide 的对勾；`ArrowRight` 已不再使用）；新增 `handleInputKeyDown` —— `Enter` → `onApply()`，两个方向的输入框都接上。
+  - 实现：`ConverterInput.tsx` 两个方向的应用键都换成 `Check`（lucide 的对勾；`ArrowRight` 已不再使用）；新增 `handleInputKeyDown` —— `Enter` → `onApply()`，两个方向的输入框都接上。
   - ⚠️ **输入法组字中**（`event.nativeEvent.isComposing`）的 Enter MUST NOT 触发 —— 那时的回车是「确认候选词」，不是「应用」（中文用户用拼音输内容时尤其重要）。
   - ⚠️ 解析失败时**照样**触发（与点按钮行为完全一致）：给英文内联提示、不清空输入。
   - 单测：`tests/unit/converter-input-component.test.ts` 新增 4 条（图标是 ✓ 不是箭头 / Enter 等同点按钮 / 别的键不触发 / 组字中不触发）；`tests/unit/popup-apply-flow.test.ts` 新增 1 条（回车 → 清单立刻更新）。
@@ -567,3 +567,22 @@ With multiple developers:
     MUST NOT 存在）、`tests/unit/format-token-help.test.ts`（脚注 MUST 简化）、
     `tests/unit/format-tokens-page.test.ts`（页面 MUST 收窄）。
   - 同步契约约束 53-a / 53-b / 84-a / 84-b、spec.md、research.md D49 / D50。
+
+- [X] T124 用户反馈轮（2026-12-27）：**滑块去掉分隔线**，只保留左侧固定条
+  - 用户反馈：「现在滑块里这种样式看起来还是有点奇怪。算了，你只保持现在这种左侧固定条的样式，去掉分割线」
+  - 实现：`AutoDismissSlider.tsx` 删掉 9 条分隔线元素与 `DIVIDER_COLOR` → 轨道是一条
+    干净的进度条，只有左边那截**不透明浅灰斜纹**（前 3 格 = 「到头了」）。
+  - ⚠️ `thumbAlignment="center"` **保留** —— 圆点 MUST 压在填充条末端（早先偏出
+    3.2~8px）；这与分隔线在不在无关。
+  - 单测：`tests/unit/duration-stepper.test.ts` 改成断言轨道上**没有**任何 `span.w-px`
+    （分隔线），固定区仍 MUST 是 30% + 浅灰斜纹。
+  - 同步契约约束 53-a、spec.md、research.md D49、CHANGELOG。
+
+- [X] T125 用户反馈轮（2026-12-27）：**应用键图标改成「回车箭头」**（`CornerDownLeft`）+ **滑块去掉分隔线**
+  - 用户反馈：「现在输入框右侧的向下箭头看起来像下载，还是改成回车的箭头吧」
+  - 实现：`ConverterInput.tsx` 两个方向的应用键图标 `ArrowDownToLine` → **`CornerDownLeft`**
+    （lucide 的 ⏎ = 键盘上那个回车键）。⚠️ `ArrowDownToLine`（↓ + 一条底线）会被看成
+    **下载**图标。
+  - 单测：`tests/unit/converter-input-component.test.ts` 的图标断言改成 `CornerDownLeft`
+    的两条路径，并断言 `ArrowDownToLine` / `Check` / `ArrowRight` 的路径**都不再出现**。
+  - 同步契约约束 74、spec.md、research.md D51、CHANGELOG。

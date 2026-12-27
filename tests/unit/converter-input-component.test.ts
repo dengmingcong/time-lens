@@ -240,7 +240,7 @@ describe('ConverterInput —— 应用键（✓）', () => {
     }
   });
 
-  it('图标 MUST 是 **↓ 到横线**（`ArrowDownToLine`），MUST NOT 再是对勾', () => {
+  it('图标 MUST 是 **回车箭头**（`CornerDownLeft`），MUST NOT 再是「↓ 到横线」或对勾', () => {
     for (const mode of ['timestamp', 'datetime'] as const) {
       const { container } = render(
         createElement(ConverterInput, {
@@ -253,9 +253,12 @@ describe('ConverterInput —— 应用键（✓）', () => {
       const apply = container.querySelector('[aria-label="Apply to the time zones below"]');
       const svg = apply?.querySelector('svg');
       expect(svg).not.toBeNull();
-      // lucide 的 `ArrowDownToLine`：一根竖线 + 一个箭头 + 一根横线
-      expect(svg?.innerHTML).toContain('M12 17V3');
-      expect(svg?.innerHTML).toContain('M19 21H5');
+      // lucide 的 `CornerDownLeft`：键盘上那个 ⏎（横线 + 折角 + 箭头）
+      expect(svg?.innerHTML).toContain('M20 4v7a4 4 0 0 1-4 4H4');
+      expect(svg?.innerHTML).toContain('m9 10-5 5 5 5');
+      // 「↓ 到横线」（`ArrowDownToLine`）MUST NOT 再出现 —— 看着像**下载**图标
+      expect(svg?.innerHTML).not.toContain('M12 17V3');
+      expect(svg?.innerHTML).not.toContain('M19 21H5');
       // 对勾（`Check`）MUST NOT 再出现
       expect(svg?.innerHTML).not.toContain('M20 6 9 17l-5-5');
       // 旧箭头（`ArrowRight`）MUST NOT 再出现
