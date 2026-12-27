@@ -27,7 +27,7 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 | 5 | `Save` 按钮 | `--primary`（近黑） | 主色 |
 | 6 | 其他主色落点 | —— | **已裁决**：见「澄清记录」Q1 |
 | 7 | Slogan | "Double-click or select a timestamp on any page to see it in the time zones you follow." | **"Zoom into any moment, across the time zones you follow."** |
-| 8 | README | 7.2KB / 11 个章节，5 个逐功能长文小节，**零张图片** | **落地页**：图标 + 截图 + 26 条功能清单，篇幅不增 |
+| 8 | README | 7.2KB / 11 个章节，5 个逐功能长文小节，**零张图片** | **落地页**：图标 + 截图 + 能力 10 条 + 交互 14 条，篇幅不增 |
 | 9 | 页面内浮层 | 手写 DOM + 独立样式表，文字按钮排在行下方 | **React + shadcn/ui**，图标按钮，行内复制，右上角浮层操作 |
 | 10 | 浮层里的时间戳 | —— | **无需改动**（当前本来就没有显示 Unix 时间戳） |
 | 11 | 「批量转换」入口 | **v0.4.0 重建弹窗时掉了**（`openBatchPage()` 还在，但没人调用） | 弹窗头部加 **JSON** 图标入口 |
@@ -49,7 +49,7 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 | 6 | 其他适合改主色的地方 → **已与用户确认** | FR-009 |
 | 7 | 更新 README | FR-012 ~ FR-016、FR-020 ~ FR-026 |
 | 8 | 更新 slogan | FR-010 ~ FR-011 |
-| 9 | README 增加「主要 feature」章节，用无序列表展示 | FR-020 ~ FR-024（经 Q4/Q6/Q7 裁决：README 整体重写为落地页，Features 为 26 条完整功能清单） |
+| 9 | README 增加「主要 feature」章节，用无序列表展示 | FR-020 ~ FR-024（经 Q4/Q6/Q7 裁决：README 整体重写为落地页，Features 10 条 + Interaction details 14 条） |
 | 10 | 浮层的按钮行：改样式 + 放右上角 + 用图标 | FR-027、FR-028 |
 | 11 | 去掉浮层级复制按钮，改为每个时区行一个复制按钮 | FR-030、FR-031 |
 | 12 | 浮层样式统一 shadcn 组件 | FR-029、FR-033 ~ FR-039（经 Q11 裁决：React + shadcn 挂进现有 closed shadow root） |
@@ -122,8 +122,44 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   保证整个清单**一屏内**扫完。
   理由：只有短句会丢掉「双向转换」「可自定义格式」这类**关键词**（对搜索与扫读都不利）；
   带子要点又会变 40+ 行、首屏装不下。
+- **Q20 — 主列表太长，怎么拆？** → **主列表只留能力型的 10 条，
+  交互型的另开一节**（用户拍板）。
+
+  用户判断：「整体 feature 列表会太长」「像交互上的 feature 就不要在 README
+  里面列了，可以单独用一个章节来列这些交互上的特性」。
+
+  **拆分原则**：
+  - **主列表** = 「这个扩展**能干什么**」—— 用户在决定要不要装它时关心的；
+  - **交互细节** = 「**怎么用**」—— 按钮、快捷键、分组方式、记住什么、
+    多久消失这类操作与呈现细节。
+
+  **具体归属**（原 26 条 → 主 10 条 + 交互 14 条，覆盖 26 个原始能力）：
+  - 并入主列表：Unix Time 模式 + Date & Time 模式 → **「Two input modes」**（原 2+3）；
+    自定义格式串 + 30 个记号速查表 → **「Your own date & time formats」**（原 14+17）。
+  - 进交互细节：回到此刻、位数徽标、Enter 提交、原生选择器、大洲分组+Recent、
+    拖拽排序、行内删除、行内复制、实时预览、全局记忆、浮层的拖/固定/复制/消失、
+    JSON 不出标签页、自动消失时长、跟随系统主题。
+  - 「隐私/不出标签页」这类**价值承诺**仍留在主列表之外的 Permissions 章节
+    （README 里已有该章节），MUST NOT 在两处重复。
+
+  理由：主列表是**获客面**（决定装不装），交互细节是**上手面**（决定用不用得顺）——
+  两者混在一起，前者被淹没。分开后主列表 10 条一眼扫完，交互细节仍可查。
+- **Q21 — 交互细节那节放哪、什么形态？** → **README 内的独立章节
+  `## Interaction details`，无序列表**，紧跟在 `## Features` 之后。
+  理由：不点任何东西就能看到全部；两节都是列表，风格一致；
+  独立文档对私有项目的读者没有意义（没人会点那条链接）。
+- **Q22 — README 篇幅上限怎么定？** → **保持 ≤ 7.2KB**，
+  并**删掉「Repository layout」代码树**腾空间。
+
+  算账：旧的 `## Features` 下 5 个长文小节约 **3.4KB**；
+  新的两节（主列表 10 条 + 交互细节 14 条）约 **2.8KB** ——
+  单靠这个替换本就在线内；再删掉「Repository layout」（约 700B）
+  就有了充裕余量。
+
+  删它的理由：那棵树是给贡献者看的，而本项目是**私有仓库**，
+  贡献者就是你自己 —— 它占的篇幅比它对读者的价值大。
 - **Q6 — 清单列哪几项、怎么排序？** → **完整功能清单：当前 v0.4.0 的每一个用户可见
-  能力一条，共 26 条**（见「README Features 清单」节）。
+  能力一条 —— 主列表 10 条 + 交互细节 14 条**（见「README Features 清单」节）。
   理由：用户明确要求「把我当前所有的 feature 都列出来，应该不止 5 条」——
   原来的「5 个大块」是**目录**（哪一节讲什么），不是**清单**（这个扩展能干什么）。
   清单 MUST 覆盖每一个用户可见的能力，MUST NOT 只列大块。
@@ -140,7 +176,7 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   > Zoom into any moment, across the time zones you follow.
   （一句话简介 + 触发方式：双击 / 选中文本）
   [真实截图：弹窗]
-  ## Features            ← 无序列表，26 条，每条粗体标题 + 一句
+  ## Features            ← 能力型 10 条 + 交互型 14 条，每条粗体标题 + 一句
   ## Permissions, and why they are needed
   ## Install from source
   ## Development
@@ -478,7 +514,7 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 细节交给商店描述与扩展本身。
 
 **独立测试**：只看 README 首屏，验证标语、图标、截图、清单四件齐全；
-再拿清单**逐条**对一遍实际界面（当前 26 条），正文说清了怎么用即可，
+再拿两节清单**逐条**对一遍实际界面（主 10 + 交互 14），正文说清了怎么用即可，
 不需要安装扩展。
 
 **验收场景**：
@@ -494,7 +530,7 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
    清单里的每一条 MUST 与 v0.4.0 的实际行为一致，
    MUST NOT 保留已被推翻的旧说法。
 5. **Given** 用户想知道 TimeLens 到底能做哪些事，**When** 他扫一遍清单，
-   **Then** 清单 MUST 覆盖**当前每一个**用户可见能力（当前 26 条），
+   **Then** 清单 MUST 覆盖**当前每一个**用户可见能力（主 10 + 交互 14），
    MUST NOT 只给几个大块目录、让读者猜里面有什么。
 6. **Given** 用户在 README 里找某个具体功能的细节，**When** 他发现 README 只有
    清单没有长文，**Then** 他 MUST 仍能通过清单判断该功能是否存在
@@ -657,10 +693,27 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   MUST NOT 与其它章节交错。
 - **FR-022**: 清单里的每一项 MUST 是「**粗体小标题 + 一句说明**」的紧凑结构；
   清单整体 MUST 控制在一屏内（**不超过约 30 行**）。
-- **FR-023**: 清单 MUST 是**完整的功能清单** —— v0.4.0 的**每一个**用户可见能力
-  各占一条（当前共 **26 条**，见「README Features 清单」节），
-  MUST NOT 只列 5 个大块目录，MUST NOT 漏掉任何已实现的能力。
-  顺序 MUST 按功能域：转换 → 时区 → 格式 → 页面内浮层 → 批量 → 设置。
+- **FR-023**: README MUST 用**两节**覆盖 v0.4.0 的**每一个**用户可见能力：
+  - `## Features`（**主列表**，**10 条**）—— 只列**能力型**的项；
+  - `## Interaction details`（**交互细节**，**14 条**）—— 列「怎么用」层面的项。
+  两节合计 MUST 覆盖全部能力，MUST NOT 有任何一项两边都没有、
+  MUST NOT 在两节里重复。
+- **FR-023a**: 主列表 MUST 收录以下 10 项（Q20 裁决）：
+  Two-way conversion · Two input modes · Up to 4 time zones ·
+  Multi-dimensional search · Your own date & time formats ·
+  Double-click any timestamp · Full format · Pin several at once ·
+  Extract from JSON · On by default everywhere。
+- **FR-023b**: 交互细节 MUST 收录以下 14 项：
+  Jump to now · Digit counter · Enter commits · Native date & time picker ·
+  Continent grouping + Recent · Drag to reorder · Delete in place ·
+  Copy a row · Live preview · Remembered globally ·
+  Drag, pin, copy, dismiss · The JSON never leaves the tab ·
+  Auto-dismiss 1–10 s · Follows your system theme。
+- **FR-023c**: `## Interaction details` MUST 是紧跟 `## Features` 之后的
+  **独立章节**（无序列表），MUST NOT 用折叠块、MUST NOT 拆到独立文档。
+- **FR-023d**: 「隐私 / 数据不出本机」这类价值承诺 MUST 由既有的
+  `## Permissions, and why they are needed` 章节承载，
+  MUST NOT 在两处重复陈述。
 - **FR-024**: 现有 `## Features` 的 5 个 `###` 详细小节 MUST **删除** ——
   README 是落地页，不是功能手册；细节由**商店描述**与**扩展本身**承载。
 - **FR-025**: README MUST 含**真实截图**（扩展实际运行的画面），
@@ -669,6 +722,9 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 - **FR-026**: README 的篇幅 MUST **不超过改动前**（当前约 7.2KB）——
   清单变长了，长文小节 MUST 让出空间；MUST NOT 用「逐功能展开的长文」
   换取清单的完整性。
+- **FR-026a**: README MUST **删除** `## Development` 下的「Repository layout」
+  代码树 —— 私有仓库里它对读者的价值低于它占的篇幅；
+  `## Development` 的命令清单与 Tech stack 表 MUST 保留。
 - **FR-027**: 页面内浮层的操作按钮 MUST 改用**图标**
   （每个图标 MUST 带无障碍名称，MUST NOT 只有图标没有可读名称），
   MUST NOT 继续用文字按钮。
@@ -785,14 +841,15 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   实测对比度 MUST 达到 WCAG AA 正文标准（≥ 4.5:1），或采用同色相的等效配色。
 - **SC-011**: 删掉派生的位图后重新构建，构建 MUST 成功且产物中的图标
   MUST 与矢量源一致 —— 证明「派生」是自动且唯一的来源，MUST NOT 依赖入库的旧文件。
-- **SC-012**: README 的 `## Features` 清单 MUST 覆盖 v0.4.0 的**每一个**用户可见能力
-  （**≥ 20 条**，当前实现为 26 条）；逐条与代码核对，MUST NOT 有遗漏。
+- **SC-012**: README MUST 用 `## Features`（10 条）+ `## Interaction details`
+  （14 条）两节覆盖 v0.4.0 的**每一个**用户可见能力；
+  逐条与代码核对，MUST NOT 有遗漏，MUST NOT 两节重复。
 - **SC-013**: README MUST 含**至少 1 张真实截图**，且该截图 MUST 能在图里
   看到本轮的品牌改动（新主色 `#0077FF`）—— 抽查截图里的像素色值可验证。
 - **SC-014**: README MUST NOT 残留 `## Features` 下的 5 个 `###` 详细小节
   （Two-way converter / Your time-zone list / Your own date-time formats /
   On-page overlay / Batch conversion）；这 5 块的内容 MUST 全部出现在
-  `## Features` 的无序列表里。
+  `## Features` 或 `## Interaction details` 两节里。
 - **SC-015**: README 的总篇幅 MUST **不超过改动前**（约 7.2KB）——
   清单变长，长文小节让出空间。
 - **SC-016**: 页面内浮层 MUST 呈现为 **shadcn 视觉**（圆角、边框、字号层级、
@@ -941,64 +998,51 @@ build/…/gen-assets/icon*.png    ← 扩展清单里的图标
 
 ## README Features 清单（FR-023 的完整功能清单，Q6 裁决）
 
-> 以下 26 条**逐条核对过实现**，是 v0.4.0 用户可见能力的完整清单。
+> 以下条目**逐条核对过实现**，是 v0.4.0 用户可见能力的完整清单。
 > README 的 `## Features` 章节 MUST 覆盖它们全部；新功能上线时 MUST 同步补进来。
+>
+> **分成两处呈现**（Q20 裁决）：
+> - **`## Features`（主列表，10 条）** —— 只列**能力型**的项：用户关心的
+>   「这个扩展能干什么」。
+> - **`## Interaction details`（交互细节，14 条）** —— 「怎么用」层面的项：
+>   按钮、快捷键、分组方式、记住什么、多久消失这类**操作与呈现细节**。
+>
+> 拆分后**条目总数不变**（10 + 14 = 24 条，覆盖 26 个原始能力 ——
+> 其中 2 组做了合并，见下表的「来源」列）。
 
-### 转换（7）
+### 主列表（能力型，10 条）
 
-| # | 小标题 | 说明 | 实现依据 |
-|---|--------|------|----------|
-| 1 | Two-way conversion | 时间戳与日期时间互转，同一时刻两种读法 | `converter-actions.ts` |
-| 2 | Unix Time mode | 10 位秒 / 13 位毫秒 / 带小数，小数部分精确保留 | `parseTimestampInput` |
-| 3 | Date & Time mode | 墙上时间，按你选定的**输入时区**理解 | `parseDatetimeInput` |
-| 4 | Jump to now | 一键把输入框回填为当前时刻 | `handleRefresh` |
-| 5 | Digit counter | 输入框内的位数徽标，告诉你几位才是对的 | `describeTimestampDigits` |
-| 6 | Enter commits | 输入框里按 Enter 直接提交到下方清单 | `handleInputKeyDown` |
-| 7 | Native date & time picker | 打开浏览器原生的日期时间选择器 | `showPicker()` |
+| # | 小标题 | 说明 | 来源 |
+|---|--------|------|------|
+| 1 | Two-way conversion | 时间戳与日期时间互转，同一时刻两种读法 | 原 1 |
+| 2 | Two input modes | **Unix Time**：10 位秒 / 13 位毫秒 / 带小数，小数部分精确保留。**Date & Time**：墙上时间，按你选定的输入时区理解 | 原 2 + 原 3 |
+| 3 | Up to 4 time zones | 最多 4 个时区并排显示 | 原 8 |
+| 4 | Multi-dimensional search | 419 个时区，按 IANA / 城市 / 国家 / CLDR 缩写 / UTC 偏移检索 | 原 9 |
+| 5 | Your own date & time formats | 自维护格式串列表；30 个记号，速查表一键填入常用整串，另有完整参考页 | 原 14 + 原 17 |
+| 6 | Double-click any timestamp | 页面上双击或选中文本，浮层立刻出现 | 原 18 |
+| 7 | Full format | UTC 偏移 + IANA 标识 + 可读地名 | 原 19 |
+| 8 | Pin several at once | 最多同时固定 5 个浮层，双击新时间戳不会顶掉已固定的那些 —— 方便把几个时间戳并排对照 | 原 21 |
+| 9 | Extract from JSON | 从一段 JSON 里用一条 JMESPath 表达式把时间戳挑出来，按你配置的时区列表逐个转换 | 原 22 |
+| 10 | On by default everywhere | 默认全站启用，可逐站点关停（关停清单跨设备同步） | 原 24 |
 
-### 时区（6）
+### 交互细节（16 个原始能力，14 条）
 
-| # | 小标题 | 说明 | 实现依据 |
-|---|--------|------|----------|
-| 8 | Up to 4 time zones | 最多 4 个时区并排显示 | `MAX_TIMEZONES = 4` |
-| 9 | Multi-dimensional search | 419 个时区，按 IANA / 城市 / 国家 / CLDR 缩写 / UTC 偏移检索 | `searchTimezones` |
-| 10 | Continent grouping + Recent | 按大洲分组，另有「最近用过」分组 | `TimezonePanel` |
-| 11 | Drag to reorder | 拖动手柄调整顺序 | `use-reorder.ts` |
-| 12 | Delete in place | 行内删除确认，不用弹窗 | `TimezoneRow` |
-| 13 | Copy a row | 一键复制该行显示的内容 | `buildCopyText` |
-
-### 日期时间格式（4）
-
-| # | 小标题 | 说明 | 实现依据 |
-|---|--------|------|----------|
-| 14 | Your own format strings | 自维护格式串列表，可增删改与排序 | `format-storage.ts` |
-| 15 | Live preview | 每个格式都用当前时刻实时预览 | `formatByPattern` |
-| 16 | Remembered globally | 选中的格式全局生效，不按网站分别记 | `STORAGE_KEY_SELECTED_FORMAT` |
-| 17 | 30 tokens + cheat sheet | 30 个记号；速查表一键填入常用整串，另有完整参考页 | `format-tokens.ts`、`tabs/tokens.tsx` |
-
-### 页面内浮层（4）
-
-| # | 小标题 | 说明 | 实现依据 |
-|---|--------|------|----------|
-| 18 | Double-click any timestamp | 页面上双击或选中文本，浮层立刻出现 | `detector.ts` |
-| 19 | Full format | UTC 偏移 + IANA 标识 + 可读地名 | `formatZoneLine` |
-| 20 | Drag, pin, copy, dismiss | 可拖动、可固定、可复制（**每个时区行一个**复制按钮）、可自动消失 | `popup-actions.ts`、`popup-render.ts` |
-| 21 | Pin several at once | **最多同时固定 5 个浮层**，双击新时间戳不会顶掉已固定的那些 —— 方便把几个时间戳并排对照 | `timelens.ts`、`auto-dismiss.ts` |
-
-### JSON 提取（2）
-
-| # | 小标题 | 说明 | 实现依据 |
-|---|--------|------|----------|
-| 21 | Extract from JSON | 从一段 JSON 里用一条 JMESPath 表达式把时间戳挑出来，按你配置的时区列表逐个转换 | `tabs/batch.tsx`、`jmespath-batch.ts` |
-| 22 | The JSON never leaves the tab | 粘贴的 JSON 只活在标签页内存里，关掉即消失 | `jmespath-batch.ts` |
-
-### 设置（3）
-
-| # | 小标题 | 说明 | 实现依据 |
-|---|--------|------|----------|
-| 23 | On by default everywhere | 默认全站启用，可逐站点关停（关停清单跨设备同步） | `site-storage.ts` |
-| 24 | Auto-dismiss 1–10 s | 浮层自动消失时长可调 | `AUTO_DISMISS_MS` |
-| 25 | Follows your system theme | 浅色 / 深色跟随系统，零 JS | `prefers-color-scheme` |
+| # | 小标题 | 说明 | 来源 |
+|---|--------|------|------|
+| 1 | Jump to now | 一键把输入框回填为当前时刻 | 原 4 |
+| 2 | Digit counter | 输入框内的位数徽标，告诉你几位才是对的 | 原 5 |
+| 3 | Enter commits | 输入框里按 Enter 直接提交到下方清单 | 原 6 |
+| 4 | Native date & time picker | 打开浏览器原生的日期时间选择器 | 原 7 |
+| 5 | Continent grouping + Recent | 按大洲分组，另有「最近用过」分组 | 原 10 |
+| 6 | Drag to reorder | 拖动手柄调整顺序 | 原 11 |
+| 7 | Delete in place | 行内删除确认，不用弹窗 | 原 12 |
+| 8 | Copy a row | 一键复制该行显示的内容 | 原 13 |
+| 9 | Live preview | 每个格式都用当前时刻实时预览 | 原 15 |
+| 10 | Remembered globally | 选中的格式全局生效，不按网站分别记 | 原 16 |
+| 11 | Drag, pin, copy, dismiss | 可拖动、可固定、可复制（每个时区行一个复制按钮）、可自动消失 | 原 20 |
+| 12 | The JSON never leaves the tab | 粘贴的 JSON 只活在标签页内存里，关掉即消失 | 原 23 |
+| 13 | Auto-dismiss 1–10 s | 浮层自动消失时长可调 | 原 25 |
+| 14 | Follows your system theme | 浅色 / 深色跟随系统，零 JS | 原 26 |
 
 **顺带修正的一处事实错误**：现行 README 写的是「Up to **5** time zones」，
 而实现里 `MAX_TIMEZONES = 4`（v0.4.2 因「5 行会撑破弹窗画布」收紧）。
@@ -1016,20 +1060,24 @@ build/…/gen-assets/icon*.png    ← 扩展清单里的图标
 
   [真实截图：弹窗]                 ← 本轮实现完成后实拍（浅色 + 深色各一张）
 
-## Features                       ← 无序列表，26 条，每条「粗体小标题 + 一句」
+## Features                       ← 能力型，10 条，每条「粗体小标题 + 一句」
   - **Two-way conversion** — …
-  - **Unix Time mode** — …
-  - …（共 26 条，见上节清单）
-  - **Follows your system theme** — …
+  - **Two input modes** — …
+  - …（共 10 条，见上节主列表）
+
+## Interaction details             ← 交互型，14 条，紧跟 Features
+  - **Jump to now** — …
+  - **Digit counter** — …
+  - …（共 14 条，见上节交互细节）
 
 ## Permissions, and why they are needed
 ## Install from source
-## Development
+## Development                     ← 命令清单 + Tech stack 表；**无仓库结构树**
 ## License
 ```
 
 **已删除**：原 `## Features` 下的 5 个 `###` 详细小节（FR-024）；
-它们的内容改由 `## Features` 的 **26 条清单**承载（FR-023）。
+它们的内容改由 `## Features` 与 `## Interaction details` **两节共 24 条**承载（FR-023）。
 **保留**：`## Permissions, and why they are needed`（商店审核与用户信任的关键段落，
 现状内容已足够）、`## Install from source`、`## Development`（含 Tech stack 与
 Repository layout，对贡献者有用）、`## License`。
