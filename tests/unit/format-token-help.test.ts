@@ -9,7 +9,11 @@ import {
   isValidPattern,
   SUPPORTED_FORMAT_TOKENS,
 } from '../../src/lib/format-parser';
-import { FORMAT_QUICK_TOKEN_IDS, FORMAT_TOKEN_DOCS } from '../../src/lib/format-tokens';
+import {
+  FORMAT_QUICK_TOKEN_IDS,
+  FORMAT_TOKEN_DOCS,
+  FORMAT_TOKEN_FOOTNOTE,
+} from '../../src/lib/format-tokens';
 
 /**
  * 「格式串怎么写」帮助浮窗的单测。
@@ -95,6 +99,34 @@ describe('帮助入口', () => {
     expect(input?.parentElement).toBe(button?.parentElement);
     // 输入框给按钮留出位置：文字 MUST NOT 跑到按钮底下
     expect(input?.getAttribute('class')).toContain('pr-8');
+  });
+});
+
+describe('脚注 MUST 简化（用户反馈轮）', () => {
+  it('MUST NOT 再写那两句长说明（12 小时制 / 星期与季度是推出来的）', () => {
+    // 用户反馈：「点击问号弹出的下拉框中的说明要简化，『Use h or hh with A or a
+    // for a 12-hour clock. The weekday tokens (d, ddd, dddd) and the quarter (Q)
+    // are derived from the date — they show it, they never define it.』这些都要去掉」
+    expect(FORMAT_TOKEN_FOOTNOTE).not.toContain('12-hour clock');
+    expect(FORMAT_TOKEN_FOOTNOTE).not.toContain('derived from the date');
+    // 只剩「记号之外的一切原样照抄」这一句
+    expect(FORMAT_TOKEN_FOOTNOTE).toBe(
+      'Everything else is copied as-is, so "-" and "/" stay "-" and "/".',
+    );
+  });
+
+  it('浮窗里 MUST NOT 出现那两句', () => {
+    const { container } = renderEditor();
+
+    act(() => {
+      helpButton(container)?.click();
+    });
+
+    // ⚠️ 「12-hour clock」在**记号表**里仍然出现（`hh` / `h` 的说明）—— 那是
+    // 记号本身的意思，MUST NOT 删；删掉的只是**脚注**里那两句。
+    expect(panel()?.textContent).not.toContain('Use h or hh with A or a');
+    expect(panel()?.textContent).not.toContain('derived from the date');
+    expect(panel()?.textContent).not.toContain('never define it');
   });
 });
 

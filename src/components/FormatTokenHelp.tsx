@@ -180,7 +180,7 @@ export default function FormatTokenHelp({ onPick }: FormatTokenHelpProps): React
               Common formats
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground/80">
-              Click one to replace the name and the format string.
+              Click one to fill both fields.
             </p>
             <div className="mt-1.5 flex flex-col gap-0.5">
               {examples.map((example) => (

@@ -208,6 +208,18 @@ export const FORMAT_PATTERN_EXAMPLES: readonly FormatPatternExample[] = [
   { label: 'Date only', pattern: 'YYYY-MM-DD' },
 ];
 
-/** 记号之外的一切（数字、空格、标点）都**原样照抄** —— 说明书的脚注。 */
+/**
+ * 记号之外的一切（数字、空格、标点）都**原样照抄** —— 说明书的脚注。
+ *
+ * ⚠️ 早先这里还有两句（12 小时制的说明 + 「星期/季度是由日期推出来的」），
+ * 浮窗只有 340px 宽，两句话把脚注撑成了三行、挤走了记号表（用户反馈：
+ * 「点击问号弹出的下拉框中的说明要简化，『Use h or hh with A or a for a
+ * 12-hour clock. The weekday tokens (d, ddd, dddd) and the quarter (Q) are
+ * derived from the date — they show it, they never define it.』这些都要去掉」）。
+ *
+ * → 脚注只留**一句**；被删掉的信息在**完整参考页**的分组说明里已经写着
+ * （「24-hour (HH, H) or 12-hour (hh, h) clock.」/「It is derived from the
+ * date, never the other way round.」）→ 不会丢。
+ */
 export const FORMAT_TOKEN_FOOTNOTE =
-  'Everything else is copied as-is, so "-" and "/" stay "-" and "/". Use h or hh with A or a for a 12-hour clock. The weekday tokens (d, ddd, dddd) and the quarter (Q) are derived from the date — they show it, they never define it.';
+  'Everything else is copied as-is, so "-" and "/" stay "-" and "/".';

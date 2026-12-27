@@ -60,6 +60,15 @@ describe('格式记号页', () => {
     }
   });
 
+  it('MUST **收窄**（用户反馈：Example 列离另外两列太远）', () => {
+    const { container } = render(createElement(FormatTokensPage));
+
+    // 页面内容 MUST NOT 再占满 896px（`max-w-4xl`）→ 收窄到 448px（`max-w-md`）
+    const inner = container.querySelector('.max-w-md');
+    expect(inner).not.toBeNull();
+    expect(container.querySelector('.max-w-4xl')).toBeNull();
+  });
+
   it('MUST 带上**脚注**（记号之外的一切原样照抄）', () => {
     const { container } = render(createElement(FormatTokensPage));
 

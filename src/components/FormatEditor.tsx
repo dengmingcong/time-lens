@@ -154,9 +154,20 @@ export default function FormatEditor({
       </div>
 
       <div className="flex items-center justify-between gap-2">
+        {/*
+         * 预览 —— **不写「Preview」这个字**（用户反馈：「编辑日期时间格式串时，去掉
+         * preview 这个单词。因为加上它的话，有可能会让预览的这个时间字符串超长，
+         * 去掉它可以显示更多的预览」）。
+         *
+         * ⚠️ 读屏用户仍需要知道这是什么 → 用 `sr-only`（**不占位**）留一个标签；
+         * 悬停时也有 `title`（能看全被截断的那一段）。
+         */}
         <span className="flex min-w-0 items-baseline gap-1 text-xs text-muted-foreground">
-          Preview:
-          <span className="truncate font-mono text-foreground">
+          <span className="sr-only">Preview:</span>
+          <span
+            className="truncate font-mono text-foreground"
+            title={preview === null ? undefined : preview}
+          >
             {preview === null ? (
               <span className="italic">invalid format</span>
             ) : (

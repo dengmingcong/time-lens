@@ -91,7 +91,7 @@ export default function FormatTokensPage(): React.JSX.Element {
      * 超出 560px 的内容被裁掉且滚不动（用户反馈：「并且无法滚动」）。
      */
     <div className="min-h-screen bg-muted text-foreground">
-      <div className="mx-auto flex max-w-4xl flex-col gap-4 p-6">
+      <div className="mx-auto flex max-w-md flex-col gap-4 p-6">
         <header className="flex flex-col gap-1">
           <h1 className="text-lg font-semibold">Time Lens — Format tokens</h1>
           <p className="text-sm text-muted-foreground">
@@ -124,13 +124,13 @@ export default function FormatTokensPage(): React.JSX.Element {
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="text-muted-foreground">
-                        <th scope="col" className="w-[80px] pb-1 pr-3 font-medium">
+                        <th scope="col" className="w-[62px] pb-1 pr-3 font-medium">
                           Token
                         </th>
                         <th scope="col" className="pb-1 font-medium">
                           What it does
                         </th>
-                        <th scope="col" className="w-[90px] pb-1 text-right font-medium">
+                        <th scope="col" className="w-[78px] pb-1 text-right font-medium">
                           Example
                         </th>
                       </tr>

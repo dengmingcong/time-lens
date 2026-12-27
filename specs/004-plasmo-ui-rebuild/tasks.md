@@ -540,3 +540,30 @@ With multiple developers:
 - 避免：模糊任务、同文件并发冲突、破坏故事独立性的跨故事依赖
 - **章程 v1.5.0「附加约束」是本清单的硬约束** —— 实现期 MUST NOT 引入与章程冲突的行为
   （v1.5.0 的唯一变化：时区上限 3 → 5，见 research.md D35）
+
+- [X] T123 用户反馈轮（2026-12-27）：**滑块的分隔线与圆点对齐** + **固定区更灰** + **预览去掉「Preview」** + **浮窗脚注简化** + **记号页收窄**
+  - 用户反馈（4 条）：
+    1. 「编辑日期时间格式串时，去掉"preview"这个单词。因为加上它的话，有可能会让预览的这个时间字符串超长，去掉它可以显示更多的预览」
+    2. 「点击问号弹出的下拉框中的说明要简化，『Use h or hh with A or a for a 12-hour clock. The weekday tokens (d, ddd, dddd) and the quarter (Q) are derived from the date — they show it, they never define it.』这些都要去掉」
+    3. 「滑块左侧 3 秒的固定格样式和右侧可滑动的滑块样式区分还是不够明显，可以让它的灰度更大一些，并且分隔线的视觉效果看起来也有问题：当滑块滑动的时候，有些分隔线显示在滑块的左侧，有些在中间，有些在右侧。参考一下业界或者使用的插件库是怎么实现的」
+    4. 「view all tokens 页面里 example 列和其他两列隔得太远了，可以让页面窄一些」
+  - **① 滑块（根因 → 修复）**：复现并量化 —— 圆点与分隔线的偏差从 **+3.2px 漂到 −8px**
+    （3 秒时圆点在线的右边、10 秒时在左边）。原因是 Radix 1.3.6 默认
+    `thumbAlignment="edge-proportional"`（圆点中心内缩半个拇指）而填充条与分隔线按
+    **整个轨道**的百分比算 → 三者对不上。
+    - 修复：`Slider` 加 **`thumbAlignment="center"`** → **圆点中心 = 填充条末端 = 分隔线**
+      用同一套百分比（业界做法：Base UI 的 `Mark`、Pure CSS 的分段滑块刻度）。
+    - 分隔线改成 **9 个独立元素**（10% ~ 90%），颜色用**不透明**中灰 `hsl(0 0% 50%)`。
+    - 固定区（前 3 格）用**不透明浅灰斜纹** `hsl(0 0% 78%)`。
+    - 实测：3 秒 / 5 秒 / 10 秒的偏差**都是 0**；深色主题同样成立。
+  - **② 预览**：去掉「Preview」字样 → 只显示预览值；标签改用 `sr-only`（不占位），
+    另加 `title` 便于悬停看全。
+  - **③ 脚注**：`FORMAT_TOKEN_FOOTNOTE` 只留「记号之外的一切原样照抄」一句
+    （那两句说明在**完整参考页**的分组说明里仍然保留）。
+  - **④ 记号页**：内容容器 `max-w-4xl` → **`max-w-md`**（448px）；`Token` 列 62px、
+    `Example` 列 78px → `Example` 与说明列紧挨着。
+  - 单测：`tests/unit/duration-stepper.test.ts`（9 条分隔线的位置 / 不透明 / 固定区
+    30% 与斜纹）、`tests/unit/format-list-component.test.ts`（可见的「Preview」字样
+    MUST NOT 存在）、`tests/unit/format-token-help.test.ts`（脚注 MUST 简化）、
+    `tests/unit/format-tokens-page.test.ts`（页面 MUST 收窄）。
+  - 同步契约约束 53-a / 53-b / 84-a / 84-b、spec.md、research.md D49 / D50。

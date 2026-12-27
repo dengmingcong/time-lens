@@ -2,6 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '../../src/components/ui/tooltip';
+import FormatEditor from '../../src/components/FormatEditor';
 import FormatList from '../../src/components/FormatList';
 import type { DateTimeFormatItem } from '../../src/shared/types';
 
@@ -44,6 +45,23 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
+
+/**
+ * 找出**直接**含有这段文字的元素（不看子孙的文字）。
+ *
+ * ⚠️ `textContent` 会把子孙的文字也算进来 → 找「看得见的标签」时必须用这个，
+ * 否则会先撞上外层那个包着整行的 `span`。
+ */
+function hasDirectText(element: HTMLElement, text: string): boolean {
+  return Array.from(element.childNodes).some(
+    (node) => node.nodeType === 3 && (node.textContent ?? '').includes(text),
+  );
+}
+
+/** 找出第一个**直接**含有这段文字的元素。 */
+function findDirectLabel(root: HTMLElement, text: string): HTMLElement | undefined {
+  return Array.from(root.querySelectorAll('span')).find((span) => hasDirectText(span, text));
+}
 
 describe('格式列表项：两行结构', () => {
   it('第 1 行 = 名称 + 格式串；第 2 行 = 预览', () => {
@@ -361,14 +379,37 @@ describe('格式列表项：两行结构', () => {
     expect(nameInput?.parentElement).toBe(patternInput?.parentElement?.parentElement);
 
     // 预览与 Save / Cancel MUST 在**同一行**（第 2 行）
-    const preview = Array.from(container.querySelectorAll('span')).find((span) =>
-      span.textContent?.includes('Preview:'),
-    );
-    expect(preview).toBeDefined();
+    // ⚠️ 「Preview:」现在只活在 `sr-only` 里（不占位）→ 找**直接**含这个词的元素
+    const previewLabel = findDirectLabel(container, 'Preview:');
+    expect(previewLabel).toBeDefined();
+    const preview = previewLabel?.parentElement;
     const save = Array.from(container.querySelectorAll('button')).find(
       (button) => button.textContent === 'Save',
     );
     expect(save).not.toBeUndefined();
     expect(preview?.parentElement).toBe(save?.parentElement?.parentElement);
+  });
+
+  it('MUST NOT 显示「Preview」字样（用户反馈：去掉它才能显示更多预览）', () => {
+    const { container } = render(
+      createElement(FormatEditor, {
+        initialName: 'ISO 8601',
+        initialPattern: 'YYYY-MM-DD HH:mm:ss',
+        onSave: () => undefined,
+        onCancel: () => undefined,
+      }),
+    );
+
+    // 「Preview:」MUST NOT 是**看得见**的文字 → 它只能活在 `sr-only` 里
+    const labels = Array.from(container.querySelectorAll('span')).filter((span) =>
+      hasDirectText(span, 'Preview:'),
+    );
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      expect(label.className).toContain('sr-only');
+    }
+
+    // 预览**值**本身 MUST 还在（只是没了那个词）
+    expect(container.textContent).toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 });
