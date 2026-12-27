@@ -106,7 +106,7 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   → 复用结论：**采用业界落地页结构**，不自己发明第三种。
 - **Q5 — 「主要 feature」清单里每一项写多详细？** → **粗体小标题 + 一句说明**。
   每条 = 「`- **Two-way conversion** — Paste a Unix timestamp or a date & time;
-  see it in every zone you follow.`」这样的两行结构；清单整体不超过约 15 行，
+  see it in every zone you follow.`」这样的紧凑结构；清单整体不超过约 30 行，
   保证整个清单**一屏内**扫完。
   理由：只有短句会丢掉「双向转换」「可自定义格式」这类**关键词**（对搜索与扫读都不利）；
   带子要点又会变 40+ 行、首屏装不下。
@@ -128,7 +128,7 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   > Zoom into any moment, across the time zones you follow.
   （一句话简介 + 触发方式：双击 / 选中文本）
   [真实截图：弹窗]
-  ## Features            ← 无序列表，5 条，每条粗体标题 + 一句
+  ## Features            ← 无序列表，25 条，每条粗体标题 + 一句
   ## Permissions, and why they are needed
   ## Install from source
   ## Development
@@ -138,7 +138,8 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   理由：对齐 Q4 检索到的业界形态（落地页而非手册）；细节改由**商店描述**与
   **扩展本身**承载 —— Chrome 应用商店的描述有 16,000 字符额度，正是它的位置。
   代价：README 里查不到「支持哪些格式记号、时区怎么搜」这类细节；
-  换来的是 7.2KB → 约 3KB，首屏一屏看完。
+  换来的是「一个功能一条」的完整台账 —— 读者一眼知道这个扩展能干什么、
+  边界在哪，且**篇幅不增**（清单变长，长文小节让出空间）。
 
 
 ### 由裁决连带确定的实现约束
@@ -243,20 +244,22 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 用户在 Chrome 应用商店的条目页 / GitHub 仓库首页读到一句**能一句话说清 TimeLens
 是什么**的标语 —— "Zoom into any moment, across the time zones you follow."；
 点进 README，首屏就是**图标**、**一句简介**、**一张真实截图**，
-以及一份五行的「主要 feature」清单 —— 不用往下翻，他就已经明白这个扩展能干什么。
+紧接其后是一份**把当前每一个功能都列出来**的清单 —— 往下扫一眼，
+他就已经明白这个扩展能干什么、边界在哪。
 
 **为何是这个优先级**：这是**获客面**。当前 README 有 7.2KB、11 个章节，
 一半篇幅在重复说明功能；而仓库里**没有任何一张 TimeLens 的界面图**。
 业界（uBlock / Dark Reader）的做法是「README 当落地页」：图 + 一句话 + 短清单，
 细节交给商店描述与扩展本身。
 
-**独立测试**：只看 README 首屏，验证标语、图标、截图、清单四件齐全，
-正文说清了怎么用即可，不需要安装扩展。
+**独立测试**：只看 README 首屏，验证标语、图标、截图、清单四件齐全；
+再拿清单**逐条**对一遍实际界面（当前 25 条），正文说清了怎么用即可，
+不需要安装扩展。
 
 **验收场景**：
 
 1. **Given** 用户打开 README，**When** 他只看首屏不往下翻，**Then** MUST 看到
-   图标、新 slogan、一句话简介、**真实截图**，以及 `## Features` 的五条清单。
+   图标、新 slogan、一句话简介、**真实截图**，以及紧随其后的 `## Features` 章节。
 2. **Given** 用户把 README 的标语与 Chrome 商店条目的描述并排比较，**When**
    两者一致，**Then** MUST NOT 出现同一个产品两套说法的落差。
 3. **Given** 用户读完 README 的首屏说明，**When** 他想知道「怎么用」，
@@ -265,7 +268,10 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 4. **Given** 用户读完 README 的「Features」清单，**When** 对照实际界面，**Then**
    清单里的每一条 MUST 与 v0.4.0 的实际行为一致，
    MUST NOT 保留已被推翻的旧说法。
-5. **Given** 用户在 README 里找某个具体功能的细节，**When** 他发现 README 只有
+5. **Given** 用户想知道 TimeLens 到底能做哪些事，**When** 他扫一遍清单，
+   **Then** 清单 MUST 覆盖**当前每一个**用户可见能力（当前 25 条），
+   MUST NOT 只给几个大块目录、让读者猜里面有什么。
+6. **Given** 用户在 README 里找某个具体功能的细节，**When** 他发现 README 只有
    清单没有长文，**Then** 他 MUST 仍能通过清单判断该功能是否存在
    （README 是落地页，不是手册）。
 
@@ -356,8 +362,9 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   一句话简介（含触发方式）→ **真实截图** → `## Features`（无序列表）→
   `## Permissions, and why they are needed` → `## Install from source` →
   `## Development` → `## License`。
-- **FR-021**: `## Features` MUST 是**无序列表**，MUST 位于**首屏**
-  （slogan 与简介之后），MUST NOT 埋在文档后半段。
+- **FR-021**: `## Features` MUST 是**无序列表**，MUST **紧随首屏之后**
+  （图标 / slogan / 简介 / 截图），MUST NOT 埋在文档后半段、
+  MUST NOT 与其它章节交错。
 - **FR-022**: 清单里的每一项 MUST 是「**粗体小标题 + 一句说明**」的紧凑结构；
   清单整体 MUST 控制在一屏内（**不超过约 30 行**）。
 - **FR-023**: 清单 MUST 是**完整的功能清单** —— v0.4.0 的**每一个**用户可见能力

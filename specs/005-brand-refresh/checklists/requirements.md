@@ -62,3 +62,6 @@
   README 只做落地页；Dark Reader 无 Features 章节；Chrome 官方 store-listing
   指南的推荐结构为「一句话 + FEATURES 要点 + HOW TO USE + PRIVACY + PERMISSIONS」。
   → 复用该结构，不自创第三种。
+- **一致性复扫**：Q6 改为 25 条完整清单后，User Story 4 与澄清记录里遗留的
+  「五行 / 五条清单」「≤ 15 行」「3KB 以内」等 5 条时代表述已全部替换，
+  全文无新旧口径冲突。
