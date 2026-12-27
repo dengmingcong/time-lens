@@ -27,7 +27,7 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 | 5 | `Save` 按钮 | `--primary`（近黑） | 主色 |
 | 6 | 其他主色落点 | —— | **已裁决**：见「澄清记录」Q1 |
 | 7 | Slogan | "Double-click or select a timestamp on any page to see it in the time zones you follow." | **"Zoom into any moment, across the time zones you follow."** |
-| 8 | README | 与现状一致 | 与新图标 / 新主色 / 新 Slogan 一致 |
+| 8 | README | 7.2KB / 11 个章节，5 个逐功能长文小节，**零张图片** | **落地页**：图标 + 截图 + 25 条功能清单，篇幅不增 |
 
 **本规格只定义「用户可见的结果与约束」，不定义视觉稿。** 具体实现（图标文件处理、
 令牌命名、像素尺寸）由 `/speckit.plan` 阶段决定。
@@ -42,12 +42,13 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 | 4 | 输入框右侧右箭头**高亮时**用主色 | FR-007 |
 | 5 | `Save` 按钮用主色 | FR-008 |
 | 6 | 其他适合改主色的地方 → **已与用户确认** | FR-009 |
-| 7 | 更新 README | FR-012 ~ FR-016 |
+| 7 | 更新 README | FR-012 ~ FR-016、FR-020 ~ FR-026 |
 | 8 | 更新 slogan | FR-010 ~ FR-011 |
+| 9 | README 增加「主要 feature」章节，用无序列表展示 | FR-020 ~ FR-024（经 Q4/Q6/Q7 裁决：README 整体重写为落地页，Features 为 25 条完整功能清单） |
 
 ## 澄清记录
 
-> 本节记录本规格中所有歧义点及其最终裁决。四处歧义已于 2026-12-27 全部裁决，
+> 本节记录本规格中所有歧义点及其最终裁决。七处歧义已于 2026-12-27 全部裁决，
 > 规格中已无未决标记。
 
 ### 会话 2026-12-27
@@ -83,6 +84,61 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   - 仓库 MUST 只提交矢量源一份图标文件；派生的位图 MUST 是**构建产物**（不入库）。
   - 派生 MUST 在 `dev` 与 `build` 之前自动发生，MUST NOT 需要人工手动跑一步。
   - 标题旁的图标 MUST **直接使用矢量源**（任意尺寸清晰），MUST NOT 用派生的位图。
+- **Q4 — README 该写多详细？** → **按业界落地页标准重写，细节不进 README**。
+  首轮提问的选项是「摘要置顶 + 保留详细章节」，用户**否决**了该方向：
+  「花这么多章节来详细说明插件的主要功能以及全部功能，好像有点太繁琐了」。
+
+  **检索结论（按原理十一，先查现成方案）**：抽样对比了 uBlock Origin、Dark Reader
+  两个成熟扩展的 README，以及 Chrome 官方的 store-listing 指南与开源扩展
+  README 模板，业界共识高度一致：
+
+  | 元素 | 业界做法 |
+  |------|----------|
+  | 顶部 | Logo/图标图 + **一句话定位** + 商店徽章 |
+  | 紧随其后 | **截图**（uBlock 用两栏对照图，Dark Reader 用吉祥物图） |
+  | 功能 | **一个短的无序列表**（5–7 条，每条一行）—— **没有**逐功能的散文 |
+  | 细节 | 搬去 **Wiki**（uBlock）或**商店描述**，README 不承载 |
+  | 结尾 | Permissions & privacy → Build from source → License |
+
+  关键发现：uBlock 把全部功能细节搬去了 Wiki；Dark Reader **根本没有 Features
+  章节**。当前 README 的问题不是「少了摘要」，而是**两层重复** ——
+  `## Features` 的 5 个 `###` 小节里有相当篇幅在重复说明功能。
+  → 复用结论：**采用业界落地页结构**，不自己发明第三种。
+- **Q5 — 「主要 feature」清单里每一项写多详细？** → **粗体小标题 + 一句说明**。
+  每条 = 「`- **Two-way conversion** — Paste a Unix timestamp or a date & time;
+  see it in every zone you follow.`」这样的两行结构；清单整体不超过约 15 行，
+  保证整个清单**一屏内**扫完。
+  理由：只有短句会丢掉「双向转换」「可自定义格式」这类**关键词**（对搜索与扫读都不利）；
+  带子要点又会变 40+ 行、首屏装不下。
+- **Q6 — 清单列哪几项、怎么排序？** → **完整功能清单：当前 v0.4.0 的每一个用户可见
+  能力一条，共 25 条**（见「README Features 清单」节）。
+  理由：用户明确要求「把我当前所有的 feature 都列出来，应该不止 5 条」——
+  原来的「5 个大块」是**目录**（哪一节讲什么），不是**清单**（这个扩展能干什么）。
+  清单 MUST 覆盖每一个用户可见的能力，MUST NOT 只列大块。
+  顺序：按「转换 → 时区 → 格式 → 页面内浮层 → 批量 → 设置」的功能域顺序，
+  与弹窗从上到下的阅读顺序一致。
+  （原答案里的「与现有 `###` 小节一一对应」一句已随 Q4 的裁决失效 ——
+  那 5 个小节不再存在；保留的是**顺序与命名**。）
+- **Q7 — README 精简到什么程度？** → **标准落地页：图标 + 截图 + 短列表**。
+  删除现有 `## Features` 的 5 个 `###` 详细小节，README 重写为：
+
+  ```text
+  # TimeLens
+  [图标图]
+  > Zoom into any moment, across the time zones you follow.
+  （一句话简介 + 触发方式：双击 / 选中文本）
+  [真实截图：弹窗]
+  ## Features            ← 无序列表，5 条，每条粗体标题 + 一句
+  ## Permissions, and why they are needed
+  ## Install from source
+  ## Development
+  ## License
+  ```
+
+  理由：对齐 Q4 检索到的业界形态（落地页而非手册）；细节改由**商店描述**与
+  **扩展本身**承载 —— Chrome 应用商店的描述有 16,000 字符额度，正是它的位置。
+  代价：README 里查不到「支持哪些格式记号、时区怎么搜」这类细节；
+  换来的是 7.2KB → 约 3KB，首屏一屏看完。
 
 
 ### 由裁决连带确定的实现约束
@@ -186,28 +242,32 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 
 用户在 Chrome 应用商店的条目页 / GitHub 仓库首页读到一句**能一句话说清 TimeLens
 是什么**的标语 —— "Zoom into any moment, across the time zones you follow."；
-点进 README，第一屏就能看到与商店条目**完全一致**的标语，
-以及一张与扩展栏里**长得一样**的图标。
+点进 README，首屏就是**图标**、**一句简介**、**一张真实截图**，
+以及一份五行的「主要 feature」清单 —— 不用往下翻，他就已经明白这个扩展能干什么。
 
-**为何是这个优先级**：这是**获客面**。当前 README 与商店描述共用一句 84 字符的
-长句，且仓库里**没有任何一张 TimeLens 的图标**——新图标正好补上这块空白。
-新 slogan 不提「双击」这个触发方式，这一层说明 MUST 由 README 正文承担。
+**为何是这个优先级**：这是**获客面**。当前 README 有 7.2KB、11 个章节，
+一半篇幅在重复说明功能；而仓库里**没有任何一张 TimeLens 的界面图**。
+业界（uBlock / Dark Reader）的做法是「README 当落地页」：图 + 一句话 + 短清单，
+细节交给商店描述与扩展本身。
 
-**独立测试**：只看 README 首页与商店条目描述，验证标语一致、图标正确、
+**独立测试**：只看 README 首屏，验证标语、图标、截图、清单四件齐全，
 正文说清了怎么用即可，不需要安装扩展。
 
 **验收场景**：
 
-1. **Given** 用户打开 README，**When** 读到首屏，**Then** MUST 看到新图标与
-   新标语。
+1. **Given** 用户打开 README，**When** 他只看首屏不往下翻，**Then** MUST 看到
+   图标、新 slogan、一句话简介、**真实截图**，以及 `## Features` 的五条清单。
 2. **Given** 用户把 README 的标语与 Chrome 商店条目的描述并排比较，**When**
    两者一致，**Then** MUST NOT 出现同一个产品两套说法的落差。
 3. **Given** 用户读完 README 的首屏说明，**When** 他想知道「怎么用」，
    **Then** README MUST 在首屏附近说明触发方式（双击 / 选中文本），
    MUST NOT 让新 slogan 的「不写操作」留下信息断层。
-4. **Given** 用户读完 README 的「功能」章节，**When** 对照实际界面，**Then**
-   README 描述的功能、参数（时区上限、格式记号、权限、隐私口径）MUST 与
-   v0.4.0 的实际行为一致，MUST NOT 保留已被推翻的旧说法。
+4. **Given** 用户读完 README 的「Features」清单，**When** 对照实际界面，**Then**
+   清单里的每一条 MUST 与 v0.4.0 的实际行为一致，
+   MUST NOT 保留已被推翻的旧说法。
+5. **Given** 用户在 README 里找某个具体功能的细节，**When** 他发现 README 只有
+   清单没有长文，**Then** 他 MUST 仍能通过清单判断该功能是否存在
+   （README 是落地页，不是手册）。
 
 ---
 
@@ -240,6 +300,17 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 - **Slogan 的载体不止一处**：`package.json` 的 `description`、`manifest.description`
   与 README 首行 —— 三处 MUST 同步，否则商店条目与仓库首页说法不一致。
 - **只换图标还是换整张图**：MUST NOT 出现「扩展栏一张图、标题旁另一张图」。
+- **截图必须晚于实现**：截图 MUST 反映**本轮品牌改动之后**的界面 ——
+  若在改动前拍，截图里就是旧配色，等于给 README 配了一张过期的图。
+  → 截图 MUST 是本轮**最后**一步，且 MUST 在浅色与深色两种模式下各取一张。
+- **截图需要真实扩展环境**：弹窗依赖 `chrome.tabs` 等扩展 API ——
+  必须在**加载了扩展的浏览器**里截，MUST NOT 用静态 mock 页面代替。
+- **README 里的图标引用**：README MUST 引用仓库里的**矢量源**本身；
+  GitHub 能直接渲染 SVG，MUST NOT 为此另存一份位图。
+- **清单会随功能一起变长**：新增功能时 MUST 同步补进 `## Features` 清单
+  （FR-023）—— 清单是**功能台账**，不是营销文案。
+- **现行 README 已有一处事实错误**：时区上限写着 5，实际是 4 ——
+  重写时 MUST 以实现为准（见「README Features 清单」节末）。
 
 ## 需求（必填）
 
@@ -265,8 +336,8 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   站点开关的开启态、自动消失时长滑块的填充条与滑块描边、批量转换页的 Convert 按钮。
   以下落点 MUST **保持中性色**：Tooltip 气泡底色、`Badge` 默认变体、焦点环。
 - **FR-010**: 新 slogan MUST 是 **"Zoom into any moment, across the time zones you follow."**
-- **FR-011**: 新 slogan MUST 在三处保持一致：扩展清单描述、商店条目的描述、
-  README 首行。MUST NOT 出现同一产品两套说法。
+- **FR-011**: 新 slogan MUST 出现在三处的**开头**：扩展清单描述、商店条目的描述、
+  README 首行。三处 MUST **逐字一致**，MUST NOT 出现同一产品两套说法。
 - **FR-012**: README MUST 更新为反映 v0.4.0 的真实状态：图标、新主色、新 slogan。
 - **FR-013**: README MUST NOT 保留与实际行为不符的旧说法（例如旧版本的功能描述、
   旧的权限口径、旧的时区数量上限）。
@@ -281,6 +352,26 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 - **FR-019**: 标题旁的新图标 MUST 在浅色与深色模式下都清晰可辨；
   深色模式 MUST NOT 出现「突兀的白色方块」——浅冰蓝圆角方底与矢量透明角
   MUST 被保留（见「假设」中的尺寸决策）。
+- **FR-020**: README MUST 采用**落地页结构**，依次为：图标图 → 新 slogan →
+  一句话简介（含触发方式）→ **真实截图** → `## Features`（无序列表）→
+  `## Permissions, and why they are needed` → `## Install from source` →
+  `## Development` → `## License`。
+- **FR-021**: `## Features` MUST 是**无序列表**，MUST 位于**首屏**
+  （slogan 与简介之后），MUST NOT 埋在文档后半段。
+- **FR-022**: 清单里的每一项 MUST 是「**粗体小标题 + 一句说明**」的紧凑结构；
+  清单整体 MUST 控制在一屏内（**不超过约 30 行**）。
+- **FR-023**: 清单 MUST 是**完整的功能清单** —— v0.4.0 的**每一个**用户可见能力
+  各占一条（当前共 **25 条**，见「README Features 清单」节），
+  MUST NOT 只列 5 个大块目录，MUST NOT 漏掉任何已实现的能力。
+  顺序 MUST 按功能域：转换 → 时区 → 格式 → 页面内浮层 → 批量 → 设置。
+- **FR-024**: 现有 `## Features` 的 5 个 `###` 详细小节 MUST **删除** ——
+  README 是落地页，不是功能手册；细节由**商店描述**与**扩展本身**承载。
+- **FR-025**: README MUST 含**真实截图**（扩展实际运行的画面），
+  MUST NOT 用示意图 / mockup 充数；截图 MUST 反映**本轮品牌改动之后**的界面
+  （新的主色与新图标）。
+- **FR-026**: README 的篇幅 MUST **不超过改动前**（当前约 7.2KB）——
+  清单变长了，长文小节 MUST 让出空间；MUST NOT 用「逐功能展开的长文」
+  换取清单的完整性。
 
 ### 关键实体
 
@@ -319,6 +410,16 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   实测对比度 MUST 达到 WCAG AA 正文标准（≥ 4.5:1），或采用同色相的等效配色。
 - **SC-011**: 删掉派生的位图后重新构建，构建 MUST 成功且产物中的图标
   MUST 与矢量源一致 —— 证明「派生」是自动且唯一的来源，MUST NOT 依赖入库的旧文件。
+- **SC-012**: README 的 `## Features` 清单 MUST 覆盖 v0.4.0 的**每一个**用户可见能力
+  （**≥ 20 条**，当前实现为 25 条）；逐条与代码核对，MUST NOT 有遗漏。
+- **SC-013**: README MUST 含**至少 1 张真实截图**，且该截图 MUST 能在图里
+  看到本轮的品牌改动（新主色 `#0077FF`）—— 抽查截图里的像素色值可验证。
+- **SC-014**: README MUST NOT 残留 `## Features` 下的 5 个 `###` 详细小节
+  （Two-way converter / Your time-zone list / Your own date-time formats /
+  On-page overlay / Batch conversion）；这 5 块的内容 MUST 全部出现在
+  `## Features` 的无序列表里。
+- **SC-015**: README 的总篇幅 MUST **不超过改动前**（约 7.2KB）——
+  清单变长，长文小节让出空间。
 
 ## 假设
 
@@ -338,6 +439,10 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   且本轮 MUST NOT 为跟随系统引入任何 JS。
 - 焦点环（`--ring`）保持中性灰、页面内浮层旧蓝（`#2563eb`）保持不变 ——
   两者均记入「非目标」，作为后续可独立发起的小改。
+- README 精简后**不承载功能细节**（FR-024）；细节的去处是**商店描述**
+  （16,000 字符额度）与扩展本身。本轮 MUST NOT 为此新建 wiki / docs 站点。
+- 截图由本机 Chrome 加载打包后的扩展实拍，MUST NOT 引入截图自动化工具链
+  （Puppeteer / Playwright 等）到项目依赖里。
 
 ## 主色与对比度（实现依据）
 
@@ -377,6 +482,9 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 - 不引入主题切换器（用户可自定义主色）。
 - 不为「深色模式图标」另做一份图形资源（用同一份浅色矢量，靠透明角与尺寸解决）。
 - 不在仓库里维护两份图标资产（矢量源 + 手工位图）—— 派生是构建期的事。
+- **不做功能手册**：README 不再逐功能展开长文（FR-024），
+  MUST NOT 新建 `docs/` 目录或 wiki 来安置被删掉的细节。
+- 不新建截图自动化工具链（Puppeteer / Playwright）到项目依赖里。
 
 ## 图标资产与生成管线（FR-002 / FR-003 的形态说明）
 
@@ -392,6 +500,104 @@ assets/icon.png                 ← 构建产物（不入库）
 build/…/gen-assets/icon*.png    ← 扩展清单里的图标
 ```
 
-- 弹窗标题旁**直接引用矢量源**，不经过上面这条管线。
+- 标题旁**直接引用矢量源**，不经过上面这条管线。
 - 管线的每一步 MUST 是自动的；失败 MUST 中断，MUST NOT 静默沿用旧产物。
 - 派生的尺寸档位与命名 MUST 满足 Plasmo 的约定（基础图标放在 `assets/` 根下）。
+
+## README Features 清单（FR-023 的完整功能清单，Q6 裁决）
+
+> 以下 25 条**逐条核对过实现**，是 v0.4.0 用户可见能力的完整清单。
+> README 的 `## Features` 章节 MUST 覆盖它们全部；新功能上线时 MUST 同步补进来。
+
+### 转换（7）
+
+| # | 小标题 | 说明 | 实现依据 |
+|---|--------|------|----------|
+| 1 | Two-way conversion | 时间戳与日期时间互转，同一时刻两种读法 | `converter-actions.ts` |
+| 2 | Unix Time mode | 10 位秒 / 13 位毫秒 / 带小数，小数部分精确保留 | `parseTimestampInput` |
+| 3 | Date & Time mode | 墙上时间，按你选定的**输入时区**理解 | `parseDatetimeInput` |
+| 4 | Jump to now | 一键把输入框回填为当前时刻 | `handleRefresh` |
+| 5 | Digit counter | 输入框内的位数徽标，告诉你几位才是对的 | `describeTimestampDigits` |
+| 6 | Enter commits | 输入框里按 Enter 直接提交到下方清单 | `handleInputKeyDown` |
+| 7 | Native date & time picker | 打开浏览器原生的日期时间选择器 | `showPicker()` |
+
+### 时区（6）
+
+| # | 小标题 | 说明 | 实现依据 |
+|---|--------|------|----------|
+| 8 | Up to 4 time zones | 最多 4 个时区并排显示 | `MAX_TIMEZONES = 4` |
+| 9 | Multi-dimensional search | 419 个时区，按 IANA / 城市 / 国家 / CLDR 缩写 / UTC 偏移检索 | `searchTimezones` |
+| 10 | Continent grouping + Recent | 按大洲分组，另有「最近用过」分组 | `TimezonePanel` |
+| 11 | Drag to reorder | 拖动手柄调整顺序 | `use-reorder.ts` |
+| 12 | Delete in place | 行内删除确认，不用弹窗 | `TimezoneRow` |
+| 13 | Copy a row | 一键复制该行显示的内容 | `buildCopyText` |
+
+### 日期时间格式（4）
+
+| # | 小标题 | 说明 | 实现依据 |
+|---|--------|------|----------|
+| 14 | Your own format strings | 自维护格式串列表，可增删改与排序 | `format-storage.ts` |
+| 15 | Live preview | 每个格式都用当前时刻实时预览 | `formatByPattern` |
+| 16 | Remembered globally | 选中的格式全局生效，不按网站分别记 | `STORAGE_KEY_SELECTED_FORMAT` |
+| 17 | 30 tokens + cheat sheet | 30 个记号；速查表一键填入常用整串，另有完整参考页 | `format-tokens.ts`、`tabs/tokens.tsx` |
+
+### 页面内浮层（3）
+
+| # | 小标题 | 说明 | 实现依据 |
+|---|--------|------|----------|
+| 18 | Double-click any timestamp | 页面上双击或选中文本，浮层立刻出现 | `detector.ts` |
+| 19 | Full format | UTC 偏移 + IANA 标识 + 可读地名 | `formatZoneLine` |
+| 20 | Drag, pin, copy, dismiss | 可拖动、可固定、可复制、可自动消失 | `popup-actions.ts` |
+
+### 批量转换（2）
+
+| # | 小标题 | 说明 | 实现依据 |
+|---|--------|------|----------|
+| 21 | Batch conversion tab | 独立标签页，用一条 JMESPath 表达式批量转换 | `tabs/batch.tsx` |
+| 22 | The JSON never leaves the tab | 粘贴的 JSON 只活在标签页内存里，关掉即消失 | `jmespath-batch.ts` |
+
+### 设置（3）
+
+| # | 小标题 | 说明 | 实现依据 |
+|---|--------|------|----------|
+| 23 | On by default everywhere | 默认全站启用，可逐站点关停（关停清单跨设备同步） | `site-storage.ts` |
+| 24 | Auto-dismiss 1–10 s | 浮层自动消失时长可调 | `AUTO_DISMISS_MS` |
+| 25 | Follows your system theme | 浅色 / 深色跟随系统，零 JS | `prefers-color-scheme` |
+
+**顺带修正的一处事实错误**：现行 README 写的是「Up to **5** time zones」，
+而实现里 `MAX_TIMEZONES = 4`（v0.4.2 因「5 行会撑破弹窗画布」收紧）。
+重写时 MUST 以实现为准（FR-013）。
+
+## README 目标结构（Q7 裁决）
+
+```text
+# TimeLens
+
+  [图标图]                        ← 引用矢量源本身（GitHub 直接渲染 SVG）
+  > Zoom into any moment, across the time zones you follow.
+
+  一句话简介 + 触发方式（双击 / 选中文本 / 页面内浮层）
+
+  [真实截图：弹窗]                 ← 本轮实现完成后实拍（浅色 + 深色各一张）
+
+## Features                       ← 无序列表，25 条，每条「粗体小标题 + 一句」
+  - **Two-way conversion** — …
+  - **Unix Time mode** — …
+  - …（共 25 条，见上节清单）
+  - **Follows your system theme** — …
+
+## Permissions, and why they are needed
+## Install from source
+## Development
+## License
+```
+
+**已删除**：原 `## Features` 下的 5 个 `###` 详细小节（FR-024）；
+它们的内容改由 `## Features` 的 **25 条清单**承载（FR-023）。
+**保留**：`## Permissions, and why they are needed`（商店审核与用户信任的关键段落，
+现状内容已足够）、`## Install from source`、`## Development`（含 Tech stack 与
+Repository layout，对贡献者有用）、`## License`。
+
+**对照业界**（Q4 的检索结论）：uBlock Origin 的 README 是「Logo + 徽章 + 简介 +
+图片 + 指向 Wiki 的链接」，Dark Reader 是「吉祥物图 + 一句话 + 徽章」，
+**两者都没有逐功能的散文** —— 细节分别去了 Wiki 与商店描述。
