@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { Calendar, CornerDownLeft, RotateCw } from 'lucide-react';
+import { ArrowRight, Calendar, RotateCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -242,14 +242,14 @@ export default function ConverterInput({
            * 为什么要有它：输入框是**草稿**，打字不该让下面每一行都跟着跳。
            * 用户改完再点一下 ✓，清单才更新。
            *
-           * ⚠️ 图标 = **`CornerDownLeft`（⏎ 回车键）**（用户拍板）——
-           * 这个动作就是「**回车**：把输入框里的值放到下面的清单去」，
-           * 键盘上的 Enter 键画出来正是这个样子。
-           * ⚠️ 之前用过 `ArrowDownToLine`（↓ 到横线）—— 那玩意儿看着像
-           * **下载**（↓ + 一条底线 = 下载图标），用户反馈：「现在输入框右侧的
-           * 向下箭头看起来像下载，还是改成回车的箭头吧」。
-           * 更早还用过 `Check`（✓）—— 对勾是「确认 / 勾选」的意思，
-           * 而且与时区清单里「已添加」的绿勾长得像。
+           * ⚠️ 图标 = **`ArrowRight`（→）**（用户拍板）—— 一个向右的箭头，
+           * 读作「把值**往前**交出去」。
+           * ⚠️ 图标换过四轮：`→` → `✓` → `↓ 到横线` → `⏎ 回车键` → **`→`**。
+           * - `ArrowDownToLine`（↓ 到横线）看着像**下载**图标
+           *   （用户反馈：「现在输入框右侧的向下箭头看起来像下载」）；
+           * - `CornerDownLeft`（⏎ 回车键）用户嫌不够直白
+           *   （用户反馈：「回车箭头换成向右的箭头」）；
+           * - `Check`（✓）是「确认 / 勾选」的意思，且与清单里「已添加」的绿勾撞脸。
            *
            * ⚠️ 它在输入框**外面**（右侧），不是输入框里的第三个图标 ——
            * 它的动作作用于**下面的清单**，不是作用于输入框本身。
@@ -269,7 +269,7 @@ export default function ConverterInput({
             title="Apply to the time zones below"
             onClick={onApply}
           >
-            <CornerDownLeft />
+            <ArrowRight />
           </Button>
         </div>
       ) : (
@@ -386,7 +386,7 @@ export default function ConverterInput({
             title="Apply to the time zones below"
             onClick={onApply}
           >
-            <CornerDownLeft />
+            <ArrowRight />
           </Button>
         </div>
       )}

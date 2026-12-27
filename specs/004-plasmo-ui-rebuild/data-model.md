@@ -30,7 +30,7 @@
 | `settings.timezones` | local | `TimezoneConfig[]` | 结构不变；**上限为 4**（3 → 5 → 4，用户反馈轮） |
 | `settings.inputTimezone` | local | `string` | 🆕 输入时区（Date & Time 方向的墙上时间属于哪个时区）；仅本地，缺省 = 浏览器本地时区 |
 | `settings.dateTimeFormats` | local | `DateTimeFormatItem[]` | 🆕 用户自维护的格式列表（取代 `settings.dateTimeFormat`） |
-| `settings.autoDismissMs` | local | `number` | 值域 `[3000, 10000]`，**上限 30s → 10s**（v0.4.1） |
+| `settings.autoDismissMs` | local | `number` | 值域 `[1000, 10000]`，**下限 3s → 1s、上限 30s → 10s** |
 | `settings.searchHistory` | local | `SearchHistoryEntry[]` | 结构不变；上限 10 条 |
 | `settings.recentTimezones` | local | `RecentTimezoneEntry[]` | 🆕 Recent 分组（最多 3 条）；**两个时区选择框共用**（FR-068） |
 | `settings.selectedFormatId` | local | `string` | 🆕 **全局**选中的格式（一个 ID，对所有网站生效；取代 `settings.siteFormat`） |

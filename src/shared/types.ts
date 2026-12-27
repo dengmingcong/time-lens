@@ -50,7 +50,7 @@ export interface DisabledSite {
 
 /** 弹窗配置。 */
 export interface PopupConfig {
-  /** 自动消失时长（毫秒）：`3000 ≤ autoDismissMs ≤ 10000`，且为 1000 的整数倍。 */
+  /** 自动消失时长（毫秒）：`1000 ≤ autoDismissMs ≤ 10000`，且为 1000 的整数倍。 */
   autoDismissMs: number;
 }
 

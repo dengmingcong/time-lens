@@ -148,21 +148,21 @@ describe('默认时区（本地时区）', () => {
   });
 });
 
-describe('自动消失时长的规范化（上限 10 秒）', () => {
-  it('越界值被夹取到 [3000, 10000]', async () => {
-    setupChromeStorage({ local: { [STORAGE_KEY_AUTO_DISMISS]: 1000 } });
-    expect(await getAutoDismissMs()).toBe(3000);
+describe('自动消失时长的规范化（下限 1 秒 · 上限 10 秒）', () => {
+  it('越界值被夹取到 [1000, 10000]', async () => {
+    setupChromeStorage({ local: { [STORAGE_KEY_AUTO_DISMISS]: 100 } });
+    expect(await getAutoDismissMs()).toBe(1000);
 
     setupChromeStorage({ local: { [STORAGE_KEY_AUTO_DISMISS]: 999999 } });
     expect(await getAutoDismissMs()).toBe(10000);
   });
 
-  it('非 1 秒的整数倍向下取整（且不低于 3000）', async () => {
+  it('非 1 秒的整数倍向下取整（且不低于 1000）', async () => {
     setupChromeStorage({ local: { [STORAGE_KEY_AUTO_DISMISS]: 7250 } });
     expect(await getAutoDismissMs()).toBe(7000);
 
-    setupChromeStorage({ local: { [STORAGE_KEY_AUTO_DISMISS]: 3200 } });
-    expect(await getAutoDismissMs()).toBe(3000);
+    setupChromeStorage({ local: { [STORAGE_KEY_AUTO_DISMISS]: 1200 } });
+    expect(await getAutoDismissMs()).toBe(1000);
   });
 
   it('非数字回退默认值', async () => {

@@ -586,3 +586,54 @@ With multiple developers:
   - 单测：`tests/unit/converter-input-component.test.ts` 的图标断言改成 `CornerDownLeft`
     的两条路径，并断言 `ArrowDownToLine` / `Check` / `ArrowRight` 的路径**都不再出现**。
   - 同步契约约束 74、spec.md、research.md D51、CHANGELOG。
+
+- [X] T126 用户反馈轮（2026-12-27）：**应用键图标改成 `ArrowRight`（→）** + **固定区改成填充条上的纹理** + **纹理不许压住圆点**
+  - 用户反馈（3 条）：
+    1. 「回车箭头换成向右的箭头」
+    2. 「现在你这个 slider 左侧固定的区域和右侧滑动后黑色的区域差别太大，不够协调统一」
+    3. 「滑块好像是透明的，可以看到下面的反斜杠，看起来很奇怪」
+  - **① 图标**：`CornerDownLeft`（⏎）→ **`ArrowRight`（→）**。图标史：`→` → `✓` →
+    `↓ 到横线` → `⏎` → **`→`**。
+  - **② 固定区**：纹理线由「不透明浅灰 `hsl(0 0% 78%)`」改成**轨道自己的底色**
+    `hsl(var(--secondary))` → 固定区 = **同一条填充条上带纹理的一段**（浅色主题 =
+    近黑条 + 细白线；深色主题 = 近白条 + 细暗线）→ 与填充条**同一族**。
+  - **③ 圆点「透明」的根因**：**不是**圆点透明（`bg-background` 实测
+    `rgb(255,255,255)`），而是纹理设了 `z-10` → 越过文档顺序**压在圆点上面** →
+    斜纹穿过圆点。修复：纹理**不设 `z-index`**（回到文档顺序：轨道在前、圆点在后）。
+  - 单测：`tests/unit/converter-input-component.test.ts`（图标断言改成 `ArrowRight`
+    的两条路径）、`tests/unit/duration-stepper.test.ts`（纹理色 MUST 是
+    `hsl(var(--secondary))`；纹理 MUST NOT 设 `z-index`）。
+  - 同步契约约束 53-a / 74、spec.md、research.md D51 / D52、CHANGELOG。
+
+- [X] T127 用户反馈轮（2026-12-27）：**滑块轨道粗细改成 shadcn 默认**（`h-2` → `h-1.5` = 6px）
+  - 用户反馈：「让这个滑棒变细一点，和 shadcn 默认粗细度一致」
+  - 查证：拉 shadcn/ui 当前注册表（`new-york-v4`）→ 轨道是 `data-[orientation=horizontal]:h-1.5`
+    （6px）、拇指 `size-4`（16px）。我们早先用 `h-2`（8px）→ **比默认粗一档**。
+  - 实现：`ui/slider.tsx` 的轨道 `h-2` → `h-1.5`；固定区纹理随之调细（1px 线 / 4px 间距）。
+  - 单测：`tests/unit/duration-stepper.test.ts` 断言轨道 MUST 带 `h-1.5`、MUST NOT 带 `h-2`。
+  - 同步契约约束 53-c、research.md D53、CHANGELOG。
+  - **后续（同轮追加）**：「滑棒再变细一点，并且颜色不要那么黑」→ 轨道 6px → **5px**
+    （`h-[5px]`）；填充条 `bg-primary`（近黑）→ **`bg-foreground/70`**（跟着主题走）。
+    `ui/slider.tsx` 新增 `rangeClassName` 出口，让填充条颜色由使用方决定。
+
+- [X] T128 用户反馈轮（2026-12-27）：**滑块回到 shadcn 默认样式** + **下限 1 秒** + **取消固定区**
+  - 用户反馈：「算了，你还是把滑棒换成 shadcn 默认样式吧，去掉左侧固定时固定那一小段的
+    反斜杠，让滑块整个都可以滑动，不需要再固定那一块，只是说滑块滑到最左侧的时候，值是 1
+    而不是 3，也就是说，可以设置自动消失的时间，最小可以设置为 1」
+  - **根因**：前几轮（D47/D49/D50/D52/D53）一直在给滑块**加东西**，全都源自同一个
+    假设 —— 「下限是 3 秒，而 3 秒不能显示在最左端」→ 造「视觉起点 0 秒」→ 造固定区
+    → 造纹理/分隔线 → 再去调对齐/粗细/颜色。**换掉假设**（下限 3 秒 → 1 秒），
+    那一串补丁全都不需要了。
+  - **① 值域**：`MIN_AUTO_DISMISS_MS` 3000 → **1000**；`AUTO_DISMISS_VISUAL_MIN_MS`
+    （视觉起点）**删除**；「夹回下限」的机制随之作废（Radix 的 `min` 就是真实下限）。
+  - **② 取消固定区**：`AutoDismissSlider` 不再画斜纹/分隔线 → **整条轨道都能拖**。
+  - **③ 回归 shadcn 默认**：`ui/slider.tsx` 撤掉三个出口（`thumbProps` /
+    `trackChildren` / `rangeClassName`），轨道 `h-1.5` + `bg-muted`、填充条
+    `bg-primary`、拇指 `size-4`；同时删掉 `thumbAlignment="center"`（回到 Radix 默认
+    → 圆点两端都在轨道内）。
+  - **④ 章程同步**：`constitution.md`「附加约束 · 弹窗行为」的「可配置 3–10 秒」→
+    「**1–10 秒**」，版本 **v1.7.0 → v1.8.0**（MINOR）。
+  - 单测：`tests/unit/duration-stepper.test.ts` 重写（下限 1 秒 / 无固定区 /
+    shadcn 默认类名）、`tests/unit/storage.test.ts`（规范化区间 `[1000, 10000]`）。
+  - 同步契约约束 53-a / 53-c、spec.md、data-model.md、quickstart.md、research.md D54、
+    CHANGELOG。

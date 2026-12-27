@@ -12,49 +12,13 @@ interface AutoDismissSliderProps {
   onValueChange: (value: number) => void;
 }
 
-/**
- * 轨道被分成**几格**（每格 1 秒）。
- *
- * ⚠️ 轨道上**不再画分隔线**（用户反馈：「现在滑块里这种样式看起来还是有点奇怪。
- * 算了，你只保持现在这种左侧固定条的样式，去掉分割线」）→ 但这 **10 格的几何**
- * 仍然要留着：「到头了」的固定区正好是**前 3 格**（3 秒 / 每格 1 秒）。
- */
-const CELL_COUNT = 10;
-
-/**
- * 「到头了」那几格的**斜纹**颜色：浅灰。
- *
- * ⚠️ 早先那版是半透明中灰（`hsl(0 0% 50% / 0.55)`）压在近黑的填充条上 →
- * 几乎看不出与右边有什么不同（用户反馈：「滑块左侧 3 秒的固定格样式和右侧可滑动的
- * 滑块样式区分还是不够明显，可以让它的灰度更大一些」）。改成**不透明的浅灰**，
- * 固定区就成了一块明显发白的「锁住」的区域。
- */
-const FLOOR_HATCH_COLOR = 'hsl(0 0% 78%)';
-
-/**
- * 轨道**画出来**的起点 —— **0 秒**（比真实下限小 3 格）。
- *
- * ⚠️ 目的：最小值（3 秒）MUST NOT 停在**最左端** —— 那样一眼看去像「设置值是 0」
- * （用户反馈：「最小值是 3 的时候，不能像现在这样显示在最左端，因为这样让人感觉
- * 设置值是 0。最小值是 3，不能减小，但是要显示已拖动过一段距离。」）。
- *
- * 做法：轨道从 **0 秒**起画、每格 1 秒 → 3 秒正好停在**第 3 格的右边界**（30%），
- * 左边那 3 格是「**到头了**」的区域（画上斜纹）。
- *
- * ⚠️ 3 秒仍然**不能减小**：`onValueChange` 会把值夹回真实下限（`MIN_AUTO_DISMISS_MS`）。
- */
-export const AUTO_DISMISS_VISUAL_MIN_MS = 0;
-
-/** 最小的几格是「到头了」的区域（3 秒 → 前 3 格）。 */
-const FLOOR_CELLS = MIN_AUTO_DISMISS_MS / AUTO_DISMISS_STEP_MS;
-
 /** 把毫秒渲染成秒（保留一位小数）。 */
 function formatSeconds(milliseconds: number): string {
   const seconds = milliseconds / 1000;
   return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)}s`;
 }
 
-/** 把滑块给出的值夹到**真实**值域（轨道起点那几格选不到）。 */
+/** 把滑块给出的值夹到**真实**值域。 */
 function clampAutoDismissMs(milliseconds: number): number {
   return Math.min(MAX_AUTO_DISMISS_MS, Math.max(MIN_AUTO_DISMISS_MS, milliseconds));
 }
@@ -62,44 +26,35 @@ function clampAutoDismissMs(milliseconds: number): number {
 /**
  * 页面内浮层的自动消失时长滑块（FR-027 / FR-028）。
  *
- * - MUST 用 shadcn `Slider`；右侧 MUST **显示当前值**（如 `5s`）。
- * - 范围 `[3000, 10000]` 毫秒（**上限 10 秒**）。
+ * - MUST 用 shadcn `Slider`（**shadcn/ui 当前默认样式**：轨道 `h-1.5`、
+ *   填充条 `bg-primary`、拇指 `size-4`）；右侧 MUST **显示当前值**（如 `5s`）。
+ * - 范围 `[1000, 10000]` 毫秒（**下限 1 秒**、上限 10 秒），步长 1 秒。
  * - 调整 MUST **即时生效**。
- * - 轨道按 **10 格**铺（每格 1 秒）；最前面的 **3 格**是「**到头了**」的区域
- *   （浅灰斜纹）—— 最小值 MUST NOT 停在最左端（FR-028）。
- * - ⚠️ 轨道上**不画分隔线**：只要左边那截斜纹（用户反馈轮）。
+ * - ⚠️ **整条轨道都能拖** —— 不再有「固定区 / 反斜杠」（用户反馈：
+ *   「去掉左侧固定时固定那一小段的反斜杠，让滑块整个都可以滑动，不需要再固定
+ *   那一块，只是说滑块滑到最左侧的时候，值是 1 而不是 3」）。
+ *
+ * ## 为什么下限从 3 秒改成 1 秒
+ *
+ * 早先为了让「最小值不看起来像 0」，轨道是从 **0 秒**起画、3 秒画成「固定区」，
+ * 于是 3 秒以下选不了。用户反馈：「可以设置自动消失的时间，**最小可以设置为 1**」
+ * → 直接把**真实下限**放到 1 秒，轨道从 **1 秒**起画、每格 1 秒、共 10 格
+ * （1–10 秒），**整条都是可拖的**。
+ *
+ * ⚠️ 下限变了 → 章程「附加约束 · 弹窗行为」里的「可配置 3–10 秒」也同步改成
+ * 「1–10 秒」（constitution.md v1.8.0）。
  */
 export default function AutoDismissSlider({
   value,
   onValueChange,
 }: AutoDismissSliderProps): React.JSX.Element {
-  /** 「到头了」那几格占轨道的百分比。 */
-  const floorPercent = (FLOOR_CELLS / CELL_COUNT) * 100;
-
   return (
     <div className="flex items-center gap-3">
       <Slider
         value={[value]}
-        min={AUTO_DISMISS_VISUAL_MIN_MS}
+        min={MIN_AUTO_DISMISS_MS}
         max={MAX_AUTO_DISMISS_MS}
         step={AUTO_DISMISS_STEP_MS}
-        /*
-         * ⚠️ **`thumbAlignment="center"`** —— MUST NOT 用 Radix 的默认值。
-         *
-         * Radix 1.3.6 默认是 `edge-proportional`：圆点**中心**在
-         * `W - 拇指宽` 之间移动（两端各内缩半个拇指），而**填充条**的末端却是
-         * 按**整个轨道**的百分比算的 → 两者对不上（实测 3 秒时差 3.2px、
-         * 10 秒时差 8px）。于是圆点一边滑一边从分隔线的**右边**漂到**左边**
-         * （用户反馈：「当滑块滑动的时候，有些分隔线显示在滑块的左侧，有些在中间，
-         * 有些在右侧」）。
-         *
-         * `center` 让**圆点中心 = 填充条末端 = 分隔线**都用同一个百分比 →
-         * 每一格都严丝合缝（业界做法：Base UI 的 `Mark` 按 `valueToPercent`
-         * 摆刻度、配合 `step` 吸附；Pure CSS 的分段滑块同理）。
-         */
-        thumbAlignment="center"
-        // 无障碍上报的最小值 MUST 是**能选到的那个**（3 秒），不是轨道画出来的起点
-        thumbProps={{ 'aria-valuemin': MIN_AUTO_DISMISS_MS }}
         aria-label="Auto-dismiss duration"
         className="flex-1"
         onValueChange={(next) => {
@@ -108,29 +63,6 @@ export default function AutoDismissSlider({
             onValueChange(clampAutoDismissMs(candidate));
           }
         }}
-        trackChildren={
-          <>
-            {/*
-             * 最前面的 3 格 = 「**到头了**」的区域 → 画上**浅灰斜纹**。
-             *
-             * 位置：轨道的 0% ~ 30% —— 与圆点的停靠点用的是**同一套百分比**，
-             * 所以圆点停在 3 秒时正好压在这块斜纹的右边缘。
-             *
-             * ⚠️ 这里**只有这一块**斜纹，轨道上**不再画分隔线**
-             * （用户反馈：「现在滑块里这种样式看起来还是有点奇怪。算了，你只保持
-             * 现在这种左侧固定条的样式，去掉分割线」）→ 轨道是一条**干净的进度条**，
-             * 左边那一截浅灰斜纹说明「这里是下限、再往左不行了」。
-             */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-10"
-              style={{
-                width: `${floorPercent}%`,
-                backgroundImage: `repeating-linear-gradient(45deg, ${FLOOR_HATCH_COLOR} 0 2px, transparent 2px 4px)`,
-              }}
-            />
-          </>
-        }
       />
       <span className="w-10 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground">
         {formatSeconds(value)}
