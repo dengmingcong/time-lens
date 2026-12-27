@@ -144,6 +144,9 @@ TimeLens v0.3.0 已交付：自建 Vite 三次构建 + 手写 CSS 的工具栏�
 - **弹窗销毁模型**（精确）：同一浏览器窗口内任何部件被激活、或活动标签页改变 → 弹窗销毁；`Escape` 未被消费时销毁；`chrome.tabs.create` 默认 `active:true` 会销毁。切到**其它应用/窗口不会**销毁（research.md D7）
 - 弹窗宽度 MUST 挂在 `html`（ICB 基准），MUST NOT 挂 `body`；`body` MUST NOT 是滚动容器
 - **内容脚本 MUST 保持零 React / 零 UI 库**（既有分层约束）——页面内浮层维持手写 CSS，不引入 Tailwind/shadcn（research.md D3）
+  > ⚠️ **已被 005 推翻**（2026-12-27，`005-brand-refresh`）：用户授权浮层改用 React + shadcn/ui。
+  > 浮层现引入 React + Tailwind；**入口仍为 `.ts`**（实测：`.tsx` 内容脚本会被 Plasmo
+  > 自动包装进页面 DOM）。详见 `specs/005-brand-refresh/contracts/overlay-ui.md`。
 - **既有 19 个测试文件 MUST 全部保留**，仅改 import 路径；业务规则 MUST 继续外提到非 React 模块（research.md D4）
 
 **Scale/Scope**:

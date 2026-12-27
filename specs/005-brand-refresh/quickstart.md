@@ -1,0 +1,336 @@
+# 快速验证指南：TimeLens 品牌焕新（图标 / 主色 / Slogan / README / 浮层重构 / JSON 提取）
+
+**分支**：`005-brand-refresh` | **日期**：2026-12-27
+
+> 这是**可运行的验证指南**，不是实现手册。
+> 细节契约见 [contracts/](./contracts/)，实体见 [data-model.md](./data-model.md)。
+
+---
+
+## 0. 前置条件
+
+| 项 | 要求 |
+|----|------|
+| Node | **≥ 20**（实测环境 v24） |
+| 包管理器 | **pnpm 10.11.0**（`packageManager` 已锁） |
+| 浏览器 | 桌面 **Chrome / Edge**（Chromium 内核） |
+| 扩展加载 | `build/chrome-mv3-prod/` → `chrome://extensions` → 「加载已解压的扩展程序」 |
+
+**基线（2026-12-27 实测）**
+
+```bash
+pnpm test        # 45 个文件 / 637 个用例全过
+pnpm build       # ≈ 6.5s
+pnpm package     # zip ≈ 0.56 MB（591,293 B）
+```
+
+---
+
+## 1. 构建与静态门禁
+
+```bash
+pnpm typecheck   # tsc --noEmit → 0 errors
+pnpm lint        # eslint . → 0 warnings
+pnpm test        # vitest run → 全过
+pnpm build       # plasmo build + post-build
+```
+
+**图标管线专项（FR-002 / FR-003 / SC-011）**
+
+```bash
+# ① 仓库里只有一份图标资产
+git ls-files assets
+#   → assets/icon.svg          （MUST NOT 出现 icon.png）
+
+# ② 删掉派生产物后重新构建 → MUST 成功
+rm -f assets/icon.png
+pnpm build        # MUST 自动重新派生，MUST NOT 需要人工跑一步
+
+# ③ 产物图标与矢量源一致
+ls -la build/chrome-mv3-prod/icon*.png
+python3 -c "
+import json; m=json.load(open('build/chrome-mv3-prod/manifest.json'))
+print(m['icons']); print(m['action']['default_icon'])"
+```
+
+**派生失败 MUST 中断（负向测试）**
+
+```bash
+cp assets/icon.svg /tmp/icon.svg.bak
+printf 'not an svg' > assets/icon.svg
+pnpm build        # MUST 非零退出码，MUST NOT 沿用旧产物
+cp /tmp/icon.svg.bak assets/icon.svg
+```
+
+**页面零注入（FR-035）**
+
+```bash
+python3 -c "
+import json; m=json.load(open('build/chrome-mv3-prod/manifest.json'))
+print(m['content_scripts'])"
+#   → 每个 content script 的 css MUST 为 []（Tailwind preflight 不得进宿主页）
+```
+
+---
+
+## 2. 品牌层验证（批次 ①）
+
+### 2.1 图标
+
+| # | 步骤 | 期望 |
+|---|------|------|
+| 1 | 打开 `chrome://extensions`，看 TimeLens 的扩展栏图标 | 蓝色渐变「放大镜里的时钟」；MUST NOT 是旧的蓝底白钟 |
+| 2 | 装好扩展后打开弹窗，看标题 `Time Lens` 旁 | 同一张图（放大镜时钟，**20px**）；MUST NOT 是线性的 `Clock` 小图标 |
+| 3 | 深色模式下重复步骤 2 | 清晰可辨；MUST NOT 出现突兀的白色方块 |
+| 4 | 打开 README | 首屏的图标与扩展栏**同一张**（引用 SVG 本身） |
+
+### 2.2 主色（SC-002 / SC-003 / SC-004）
+
+在浅色与深色**两种**模式下逐项走查：
+
+| # | 落点 | 期望 |
+|---|------|------|
+| 1 | 弹窗输入框右侧的 `→`（**有未应用的改动时**） | `#0077FF` 高亮 |
+| 2 | 同一个 `→`（**没有改动时**） | 静默灰阶；MUST NOT 常驻主色 |
+| 3 | 设置 → 编辑一个格式串 → `Save` | `#0077FF` |
+| 4 | 头部的站点开关（开启态） | `#0077FF` |
+| 5 | 设置 → 自动消失时长滑块 | 填充条与滑块描边 `#0077FF` |
+| 6 | JSON 提取页的执行按钮 | `#0077FF` |
+| 7 | **悬停**任意带提示的控件 | 气泡底色**中性**（近黑 / 近白）；MUST NOT 是主色 |
+| 8 | 键盘 Tab 聚焦某个控件 | 焦点环**中性灰**；MUST NOT 是主色 |
+
+> **取色方法**：Chrome DevTools → 元素 → Computed → `background-color`，
+> 或用取色器吸色；允许抗锯齿产生的边缘像素偏差。
+
+### 2.3 对比度（SC-010）
+
+主色按钮上的文字 MUST 在两种模式下都达到 WCAG AA 正文 **≥ 4.5:1**。
+
+- 默认「白字压蓝底」≈ 4.1:1 —— **实测判定**。
+- 若不达标 → 改**同色相**的深色前景（`#0B1220`，≈4.6:1）或提亮值（`#3B9EFF`，≈7:1）。
+- **MUST NOT 换色相**（FR-006：浅深共用一个基准值）。
+
+### 2.4 Slogan（SC-005）
+
+```bash
+grep -n "Zoom into any moment, across the time zones you follow." \
+  package.json README.md
+```
+
+三处 MUST **逐字一致**：`package.json` 的 `manifest.description`、README 首行、
+（商店条目描述随清单走）。
+
+### 2.5 README（SC-012 ~ SC-015）
+
+```bash
+wc -c README.md          # MUST ≤ 7247
+grep -n "^## " README.md # 章节结构
+grep -c "^- \*\*" README.md   # 清单条目数：主 10 + 交互 14 = 24
+grep -n "^### " README.md # MUST NOT 残留那 5 个长文小节
+```
+
+| # | 验收项 | 期望 |
+|---|------|------|
+| 1 | 首屏 | 图标 + slogan + 一句话简介（含**触发方式**）+ **真实截图** + `## Features` |
+| 2 | `## Features` | **10 条**能力型，每条「粗体小标题 + 一句」 |
+| 3 | `## Interaction details` | **14 条**交互型，独立章节、紧跟 Features |
+| 4 | 旧小节 | `### Two-way converter` / `### Your time-zone list` / `### Your own date-time formats` / `### On-page overlay` / `### Batch conversion` **全部消失** |
+| 5 | 仓库结构树 | `## Development` 下的代码树**已删**；命令清单与 Tech stack 表**还在** |
+| 6 | 时区上限 | 写的是 **4**，不是 5 |
+| 7 | 截图 | 能看出新主色 `#0077FF`；反映的是**本轮改动之后**的界面 |
+| 8 | 措辞 | MUST NOT 出现「Batch conversion / 批量转换」 |
+
+---
+
+## 3. 浮层验证（批次 ②）
+
+### 3.1 触发与形态（SC-016 / SC-017）
+
+在任意含时间戳的页面上：
+
+| # | 步骤 | 期望 |
+|---|------|------|
+| 1 | 双击一个 10 位时间戳 | 浮层出现；版式与**工具栏弹窗肉眼同款**（圆角 / 边框 / 字号层级 / 主色） |
+| 2 | 看浮层**右上角** | 两个**图标**按钮（固定 / 关闭）；MUST NOT 是文字按钮；MUST NOT 排在时区行下方 |
+| 3 | 看每个时区那一行 | 时间后面跟着一个**复制**图标 |
+| 4 | 浮层右上角 | **没有**复制按钮 |
+| 5 | Tab 键遍历浮层内按钮 | 每个图标都有可读的无障碍名称（Pin / Close / Copy this row） |
+| 6 | 深色模式 | 所有文字与控件清晰可读 |
+
+### 3.2 行内复制（FR-030 / FR-031）
+
+| # | 步骤 | 期望 |
+|---|------|------|
+| 1 | 浮层里有 ≥ 2 个时区 | — |
+| 2 | 点**第 2 行**末尾的复制图标 | 剪贴板内容 == **第 2 行自己**显示的文本；MUST NOT 是第一行 |
+
+### 3.3 样式隔离（SC-018 / SC-019）
+
+打开一个带全局样式的测试页：
+
+```html
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  * { font-family: "Comic Sans MS", cursive; line-height: 3; }
+  button { background: red; color: yellow; border: 5px solid green; }
+  h1 { font-size: 60px; }
+  p { margin: 40px; }
+</style>
+<h1>Host page</h1>
+<p>1712345678</p>
+<button>Host button</button>
+```
+
+| # | 检查 | 期望 |
+|---|------|------|
+| 1 | 浮层的字体 / 行高 / 按钮外观 | **不受**宿主页影响 |
+| 2 | 宿主页 `h1`/`p`/`button` 的计算样式 | 浮层出现前后**完全不变** |
+| 3 | 宿主页的 `*` 选择器 | 浮层内**不生效** |
+
+```bash
+# 在 DevTools 里对比：
+#   getComputedStyle(document.querySelector('button')).fontFamily
+# 浮层出现前后各取一次，MUST 完全一致
+```
+
+### 3.4 性能（SC-020）—— **强制项**
+
+> 章程：「双击时间戳 → 浮层出现」MUST ≤ **100ms**。引入 React 后 MUST 实测。
+
+在 DevTools Console 里：
+
+```js
+performance.mark('x');
+// 双击一个时间戳
+performance.measure('overlay', 'x');
+performance.getEntriesByName('overlay')[0].duration;   // MUST ≤ 100
+```
+
+或者：DevTools → Performance → 录制 → 双击 → 看浮层出现那一帧的耗时。
+
+> ⚠️ **另外单独测内容脚本的启动成本**：React 运行时是 `import` 即打包 →
+> **页面加载时**就要解析，不是在浮层出现时才加载。
+> 章程的 100ms 预算测的是**浮层出现**；启动成本另计（research.md R1）。
+
+### 3.5 多浮层（SC-021 ~ SC-025）
+
+| # | 步骤 | 期望 |
+|---|------|------|
+| 1 | 双击 A → 固定；双击 B → 固定；双击 C | **A、B 都还在**，位置 / 内容 / 固定状态**一个都没变** |
+| 2 | 双击 D（未固定） | D 出现；A/B/C **不受影响** |
+| 3 | 双击 E | E **顶掉 D**（临时浮层照旧）；A/B/C **不受影响** |
+| 4 | 固定到第 6 个 | **最早固定**的那个被移除；**有可见提示**告诉用户移除了哪个 |
+| 5 | 对其中一个点「取消固定」 | 只有它恢复自动消失；其它**不受影响** |
+| 6 | 关掉站点开关 | **所有**浮层一起消失 |
+| 7 | 设置里增删一个时区 | **所有**浮层都刷新成新的时区清单 |
+| 8 | 设置里改日期时间格式 | 老浮层**保持创建时的格式**；新出现的浮层用新格式 |
+| 9 | 在其中一个浮层上拖动 | 只有它移动；其它**不动** |
+| 10 | **点第 2 个浮层** | MUST NOT 冒出第 6 个浮层（不误判为「一次新选择」） |
+| 11 | 浮层数从 1 增到 5 | DevTools → Memory / Elements 抽查：**观察器 / rAF / 样式**数量 MUST NOT 成比例增长 |
+
+---
+
+## 4. JSON 提取验证（批次 ③）
+
+### 4.1 入口（SC-026）
+
+| # | 步骤 | 期望 |
+|---|------|------|
+| 1 | 打开弹窗 | **一眼看到**头部有一个 **JSON** 图标按钮（品牌名右侧、齿轮旁） |
+| 2 | 悬停 | tooltip 显示 **JSON** |
+| 3 | 点它 | **新标签页**打开；**当前标签页不被切换** |
+| 4 | 新标签页的标题 | `Time Lens — JSON` |
+| 5 | 页首说明 | 说清「粘贴 JSON → 表达式指出时间戳位置 → 按时区列表逐个转换」 |
+
+### 4.2 提取页（SC-028 / SC-029 / SC-030）
+
+1. 粘贴：
+
+   ```json
+   {"events":[{"time":1704700800},{"time":1704787200}]}
+   ```
+
+2. 表达式填 `events[*].time` → 点执行。
+3. 期望：结果以**表格**呈现，每行一个时间戳 + 各时区的当地时间。
+4. 点某一行末尾的复制图标 → 剪贴板 == **该行显示的文本**。
+5. 写一条**非法**表达式 → 执行 → **英文内联**错误提示；**已粘贴的 JSON 不被清空**。
+6. 结果多于一页 → 分页按钮可翻页。
+7. 源码核对：无裸 `<textarea>` / 裸 `<table>`。
+
+### 4.3 可达性测试（spec「边界情况」）
+
+```bash
+pnpm test -- json-page
+#   → MUST 有「点入口真能打开提取页」的用例（不是只测「按钮渲染出来了」）
+```
+
+### 4.4 措辞清查（SC-027）
+
+```bash
+rg -n "Batch conversion|批量转换" src/ tests/ README.md CHANGELOG.md
+#   → MUST 无命中（历史 CHANGELOG 条目可保留，但**本轮**条目 MUST NOT 用旧措辞）
+```
+
+---
+
+## 5. 回归对照（对照 v0.4.0 逐项）
+
+| # | 能力 | 期望 |
+|---|------|------|
+| 1 | 时间戳 → 各时区当地时间（10 位 / 13 位 / 带小数） | 不变 |
+| 2 | 日期时间 → 各时区当地时间（输入时区） | 不变 |
+| 3 | 时区清单：搜索 / 拖动排序 / 行内删除 / 行内复制 | 不变 |
+| 4 | 自定义格式串：增删改 / 排序 / 实时预览 | 不变 |
+| 5 | 站点开关 + 逐站点关停 | 不变 |
+| 6 | 自动消失时长 1–10 s | 不变 |
+| 7 | 格式令牌页 / 速查表 | 不变 |
+| 8 | 浮层的拖动 / 固定 / 关闭 / 自动消失 | 不变（只改外观） |
+| 9 | 提取页：粘贴 / 表达式 / 执行 / 分页 / 跳过计数 / 错误提示 | 不变 |
+| 10 | 权限声明 | `permissions = ["storage"]`、`host_permissions` 不变 |
+
+```bash
+pnpm test    # 45 个文件 / 637 个用例 MUST 全过（SC-008 / SC-030）
+```
+
+---
+
+## 6. 体积与性能门禁
+
+| # | 指标 | 门禁 | 基线 | 本轮预期 |
+|---|------|------|------|---------|
+| 1 | zip 体积 | ≤ 1 MB | 591,293 B | **≈650 KB** |
+| 2 | 内容脚本体积（raw） | — | 57,035 B | ≈ 238 KB |
+| 3 | `popup.js`（raw） | MUST **NOT** 变大 | 1,107,917 B | ≈ 不变 |
+| 4 | 图标带来的增量 | ≤ +100 KB | — | **+6,206 B**（实测） |
+| 5 | 浮层出现 | ≤ 100 ms | 已达标 | **必须实测** |
+| 6 | 内存 | ≤ 20 MB | 已达标 | 抽查（5 个浮层时） |
+
+```bash
+pnpm package && ls -la build/chrome-mv3-prod.zip
+```
+
+---
+
+## 7. 已知取舍（非缺陷）
+
+| # | 取舍 | 说明 |
+|---|------|------|
+| 1 | 内容脚本**启动**变慢 | React 运行时在页面加载时就解析；章程的 100ms 预算测的是浮层出现，启动成本另计 |
+| 2 | 影子根里带着**弹窗专属**的 Tailwind 类名 | 用项目级 Tailwind 配置，省掉第二份配置；代价 ~12 KB |
+| 3 | 主色白字 ≈ 4.1:1 | 满足 UI 组件 3:1；若实测判定不达标则改同色相前景 |
+| 4 | `data-text:` 管线是 Plasmo **内部实现** | Plasmo 精确锁 0.90.5；升级时 MUST 重跑本指南的「页面零注入」检查 |
+| 5 | 入口不能写 JSX | 入口保持 `.ts`（Q23）→ 用 `createElement()` |
+| 6 | README 的截图有**维护成本** | 界面改版后 MUST 重拍（FR-025） |
+
+---
+
+## 8. 发布前清单（章程工作流第 8 步）
+
+| # | 项 | 要求 |
+|---|------|------|
+| 1 | 版本号 | 语义化递增（本轮为 **MINOR**：0.4.0 → **0.5.0**） |
+| 2 | CHANGELOG | 记录用户可见变更；本轮条目 MUST 用「JSON / 提取页」措辞（MUST NOT「批量转换」） |
+| 3 | 权限 | 确认**未增加**、包体**未超限** |
+| 4 | README | 截图与文案与产物一致 |
+| 5 | 商店条目 | 图标 / 描述 / slogan 与仓库一致 |

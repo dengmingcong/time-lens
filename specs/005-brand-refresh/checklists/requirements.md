@@ -74,6 +74,13 @@
     `## Interaction details`，无序列表**，紧跟 `## Features`。
   - **Q22 README 篇幅上限** → **保持 ≤ 7.2KB**，并**删掉「Repository layout」
     代码树**腾空间（私有仓库，贡献者就是自己）。
+  - **Q23 内容脚本入口用 `.ts` 还是 `.tsx`** → **保持 `.ts`**，React 组件另放
+    `src/content/overlay/*.tsx`（计划阶段追加，用户拍板）。
+    起因是**实测推翻了本规格早先的裁决**（「入口改为 `.tsx`」）：
+    Plasmo 会把 `.tsx` 内容脚本自动包装成 Content Script UI，
+    `createRoot(document.documentElement)` 渲进**页面 DOM** → 与 FR-034 冲突；
+    且「Plasmo 只为 `.tsx` 内容脚本打包 React」这条前提**实测是错的**
+    （`.ts` 入口 import 了 React 就照样打包，238 KB）。
 - 模板规定最多 3 个 `[NEEDS CLARIFICATION]` 标记 —— 最终规格中**标记数为 0**。
 - 章程原则七要求「交互式选项 + 一次一问」，故问题按序逐题提出，
   与本命令模板里「一次性列出全部问题」的默认做法不同；此处以章程为准。
@@ -121,3 +128,8 @@
 - **命名口径已统一**：全项目（界面 / README / 规格内部表述）的「批量转换 /
   Batch conversion」已改为「JSON / 提取页」；仅保留两处**对照旧状态**的引用
   （原 README 的旧小节名、SC-027 的禁止项表述）。
+- **计划阶段的实测更正（Q23）**：本规格早先写的「入口改为 `.tsx`」已被实测推翻并
+  更正为「入口保持 `.ts`」。三条硬证据（构建产物标记、Plasmo 模板源码、字节数）
+  记录在 `research.md` D5；「本轮推翻的已定约定」表的第 2 行与 FR-039 已同步。
+  → 旧口径（004 的「内容脚本零 React」约束与 D14 的前提）已在
+  `specs/004-plasmo-ui-rebuild/plan.md` 与 `research.md` 加**勘误注**，历史正文保留不改写。

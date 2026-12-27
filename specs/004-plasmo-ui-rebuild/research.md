@@ -186,6 +186,11 @@ searchText = [id, city, displayName, ...legacyIds,
 
 ## D3. 页面内浮层不引入 Tailwind / shadcn
 
+> ⚠️ **本决策已被 005 推翻**（2026-12-27，`005-brand-refresh`）：用户授权把浮层改用
+> **React + shadcn/ui**，理由是「浮层与工具栏弹窗割裂成两个产品」。
+> 本节保留为历史记录；现行做法见
+> `specs/005-brand-refresh/contracts/overlay-ui.md` 与 `research.md` D4/D5/D6。
+
 ### 采纳
 
 `src/content/**` 保持**零 React / 零 UI 库**，手写 CSS 留在闭合 shadow root 内。本轮只按 FR-052 把时区行改为完整格式（`(UTC+08:00) Asia/Shanghai - Beijing, Shanghai`），并同步更新复制文本。
@@ -240,6 +245,7 @@ searchText = [id, city, displayName, ...legacyIds,
 | 1 | 清单配置字段是 **`manifest`**，**不是 `plasmo`** | `package.json.manifest` 才是清单覆写入口 |
 | 2 | Plasmo 从 **`dependencies`**（不是 `devDependencies`）判断 UI 库 | 本项目 `react` 已在 `dependencies` ✓，但 MUST NOT 把它挪到 devDependencies（否则 `.tsx` 不被当 React CSUI 处理） |
 | 3 | **`.ts` 内容脚本 = 不打包 React 运行时**；`.tsx` 才会 | **正好满足本项目「内容脚本零 React」的分层约束** |
+|   ↳ ⚠️ **005 勘误**：**这条实测结论是错的** —— 2026-12-27 实测证明，Plasmo 按**导入图**决定打包内容：入口是 `.ts` 时，只要它 `import` 了 React，运行时**照样**被打包（实测 238 KB）。<br>但**「入口用 `.tsx`」这条路径被实测否决** —— Plasmo 会把 `.tsx` 内容脚本自动包装成 Content Script UI，`createRoot(document.documentElement)` 渲进**页面 DOM**。<br>→ 005 的裁决：**入口保持 `.ts`**，React 组件另放 `src/content/overlay/*.tsx`，手动 `createRoot(shadowRoot)`。 |
 | 4 | 内容脚本的 `config` 是**构建期 AST 静态解析**，**不能运行时条件化** | 「匹配哪些站点」MUST 靠 `matches` / `exclude_matches` 的静态声明，或在脚本内做运行时判定 |
 | 5 | `matches` 的默认值**已经是 `["<all_urls>"]`** | 「默认全站启用」与 Plasmo 默认行为**天然一致** |
 | 6 | `chrome://` / Chrome 应用商店**本来就不会**被注入（`<all_urls>` 不含这些 scheme） | 无需 `exclude_matches` 排除浏览器内置页 |

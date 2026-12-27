@@ -345,6 +345,25 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   理由：整页统一到与弹窗相同的卡片语言与主色 `#0077FF`；
   行内复制让「从 JSON 里挑出来的时间戳」也能一键带走 ——
   这是这个功能真正的下游动作。
+- **Q23 — 内容脚本入口用 `.ts` 还是 `.tsx`？** → **保持 `.ts`**，
+  React 组件另放 `src/content/overlay/*.tsx`（用户于 2026-12-27 拍板）。
+
+  ⚠️ **这条推翻了本规格早先的裁决**（早先写的是「入口改为 `.tsx`」）。
+  推翻它的是**实测**，不是偏好 —— 三条硬证据：
+
+  | # | 实测事实 | 证据 |
+  |---|---------|------|
+  | 1 | **Plasmo 会自动包装 `.tsx` 内容脚本** —— 用它的 Content Script UI 模板把入口的 `default` export 渲进**页面 DOM**（`createRoot(document.documentElement)`） | 构建产物里出现 `plasmo-overlay-` / `InlineCSUIContainer` 标记 |
+  | 2 | 那条自动包装路径**只支持页面 DOM**，影子根要自己接管 | Plasmo 模板 `templates/static/react19/content-script-ui-mount.tsx`；CSUI 的影子根是 `mode: 'open'`，而本项目要求 `closed` |
+  | 3 | **「Plasmo 只为 `.tsx` 内容脚本打包 React 运行时」是错的** —— 入口是 `.ts` 时，只要它 `import` 了 React，运行时照样被打包 | `.ts` 入口 + `.tsx` 组件模块 → 产物含 React，238 KB |
+
+  → 结论：**入口保持 `.ts`**，React 组件另放 `src/content/overlay/*.tsx`，
+  由入口用 `createElement()` **手动** `createRoot(shadowRoot)`。
+  这样既满足 FR-039 的实质要求（**显式管理 React 运行时与样式注入**），
+  又拿到 FR-034 要求的**唯一的 shadow root 挂载点**，页面 DOM 零污染。
+
+  代价：入口文件里**不能写 JSX**（`.ts`）→ 用 `createElement(Component)`；
+  React 组件与其样式 MUST 放在独立的 `.tsx` 模块里，由入口显式引入。
 ### 由裁决连带确定的实现约束
 
 - 主色 MUST 以**单一令牌**表达，MUST NOT 在具体组件里写死 `#0077FF` ——
@@ -754,8 +773,11 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   MUST NOT 让宿主页的根字号影响浮层尺寸。
 - **FR-038**: 浮层宿主 MUST 以 `all: initial`（或等效手段）隔离继承属性 ——
   宿主页的 `font-family` / `line-height` / `color` MUST NOT 流进浮层。
-- **FR-039**: 内容脚本入口 MUST NOT 再依赖「`.ts` 天然零 React」这条捷径；
-  MUST 显式管理 React 运行时与样式注入，且 MUST NOT 因此新增任何权限。
+- **FR-039**: 内容脚本 MUST **显式管理** React 运行时与样式注入 —— MUST NOT 再依赖
+  「`.ts` 天然零 React」这条捷径；入口 MUST 显式 `import` React 运行时并
+  **手动** `createRoot(shadowRoot)`（Q23：入口保持 `.ts`，React 组件另放
+  `src/content/overlay/*.tsx`）；MUST NOT 使用 Plasmo 的内容脚本自动挂载
+  （它只支持页面 DOM）；MUST NOT 因此新增任何权限。
 - **FR-040**: 系统 MUST 支持**同时存在多个已固定的浮层**；双击新时间戳
   MUST NOT 顶掉、MUST NOT 关闭其中任何一个已固定的浮层。
 - **FR-041**: 未固定（临时）的浮层 MUST 保持「同一时刻至多一个」——
@@ -916,19 +938,24 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 | # | 被推翻的约定 | 出处 | 本轮改为 |
 |---|-------------|------|----------|
 | 1 | 内容脚本 MUST 零 UI 库依赖（MUST NOT 引入 Tailwind / shadcn / Radix） | `src/content/content.css` 头部约束 | 浮层引入 React + shadcn/ui（FR-033） |
-| 2 | 内容脚本入口 MUST 是 `.ts`（「Plasmo 只为 `.tsx` 打包 React 运行时」，决策 D14） | `src/contents/timelens.ts` 头部 + 004 规格 FR-001 | 入口改为 `.tsx`，但 React 根**手动**挂进 shadow root（FR-034） |
+| 2 | 内容脚本入口 MUST 是 `.ts`（「Plasmo 只为 `.tsx` 打包 React 运行时」，决策 D14） | `src/contents/timelens.ts` 头部 + 004 规格 FR-001 | **入口仍为 `.ts`**（Q23：实测证明 `.tsx` 会被 Plasmo 自动包装进**页面 DOM**）；React 组件另放 `src/content/overlay/*.tsx`，由入口手动 `createRoot(shadowRoot)` |
 | 3 | 页面内浮层的版式与配色 MUST NOT 改动（Q1 裁决） | 本规格「非目标」节 | 版式与配色本轮重做（FR-027 ~ FR-031、FR-029） |
 | 4 | 页面内浮层里的旧蓝 `#2563eb` MUST NOT 改（Q1 裁决） | 本规格「主色落点裁决表」第 9 行 | 改用主色 `#0077FF` |
 
 **未被推翻、必须继续守住的**：shadow DOM 样式隔离（v0.1.0/v0.2.0 契约）、
 权限画像不变（章程）、浮层的功能行为不变（FR-032）。
 
-**代价（须在计划阶段核实并汇报）**
-- 内容脚本包从 57KB 涨到约 200KB（React 19 + ReactDOM + shadcn 组件）。
-  注：章程「包体积 ≤ 1MB」按 **zip 后**计 —— 当前 `build/chrome-mv3-prod.zip` 为 404KB，
-  尚有余量；但 `popup.js` **未压缩**已 1.08MB，本轮 MUST NOT 再让它变大。
+**代价（已在计划阶段用实测核实 —— 数字已更新）**
+- 内容脚本包从 **57 KB** 涨到 **238 KB**（React 19 + ReactDOM + Tailwind 样式字符串，
+  实测值，见 research.md D6）。
+  注：章程「包体积 ≤ 1MB」按 **zip 后**计 —— 当前 `build/chrome-mv3-prod.zip` 为
+  **591 KB**（此前记的 404 KB 已过时），余量 409 KB；实测投影 **≈ 650 KB**，仍在预算内。
+  `popup.js` **未压缩**已 **1.08 MB**，本轮 MUST NOT 再让它变大。
 - 内容脚本**启动变慢**（React 运行时 + Tailwind 样式字符串注入）。
   章程「弹窗 100ms 内呈现」MUST NOT 因此破线。
+  ⚠️ 实测发现：React 运行时是**内容脚本启动时**就要加载的（`import` 即打包），
+  不是「浮层出现时」才加载 —— 100ms 预算测的是**浮层出现**，
+  启动成本另计（见 research.md D10 的残余风险）。
 
 ## 主色与对比度（实现依据）
 
