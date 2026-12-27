@@ -28,6 +28,8 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 | 6 | 其他主色落点 | —— | **已裁决**：见「澄清记录」Q1 |
 | 7 | Slogan | "Double-click or select a timestamp on any page to see it in the time zones you follow." | **"Zoom into any moment, across the time zones you follow."** |
 | 8 | README | 7.2KB / 11 个章节，5 个逐功能长文小节，**零张图片** | **落地页**：图标 + 截图 + 25 条功能清单，篇幅不增 |
+| 9 | 页面内浮层 | 手写 DOM + 独立样式表，文字按钮排在行下方 | **React + shadcn/ui**，图标按钮，行内复制，右上角浮层操作 |
+| 10 | 浮层里的时间戳 | —— | **无需改动**（当前本来就没有显示 Unix 时间戳） |
 
 **本规格只定义「用户可见的结果与约束」，不定义视觉稿。** 具体实现（图标文件处理、
 令牌命名、像素尺寸）由 `/speckit.plan` 阶段决定。
@@ -45,6 +47,9 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 | 7 | 更新 README | FR-012 ~ FR-016、FR-020 ~ FR-026 |
 | 8 | 更新 slogan | FR-010 ~ FR-011 |
 | 9 | README 增加「主要 feature」章节，用无序列表展示 | FR-020 ~ FR-024（经 Q4/Q6/Q7 裁决：README 整体重写为落地页，Features 为 25 条完整功能清单） |
+| 10 | 浮层的按钮行：改样式 + 放右上角 + 用图标 | FR-027、FR-028 |
+| 11 | 去掉浮层级复制按钮，改为每个时区行一个复制按钮 | FR-030、FR-031 |
+| 12 | 浮层样式统一 shadcn 组件 | FR-029、FR-033 ~ FR-039（经 Q11 裁决：React + shadcn 挂进现有 closed shadow root） |
 
 ## 澄清记录
 
@@ -59,8 +64,9 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   批量转换页的 Convert 按钮。**Tooltip 气泡底色单独豁免**，保持近黑 / 近白 ——
   它是阅读辅助，不该抢注意力。
 
-  **连带排除**（本轮明确不改，见「非目标」）：`Badge` 默认变体、焦点环 `--ring`、
-  页面内浮层里硬编码的旧蓝 `#2563eb`。
+  **连带排除**（本轮明确不改，见「非目标」）：`Badge` 默认变体、焦点环 `--ring`。
+  ⚠️ **原第三条「页面内浮层里硬编码的旧蓝 `#2563eb`」已被 Q11 推翻** ——
+  浮层本轮整体重做（React + shadcn），其激活态 MUST 改用主色。
 
   理由：改一个令牌即可让界面整体成品牌色，比逐处手写色值更不容易漏；
   而 Tooltip 是唯一「越蓝越吵」的地方，豁免它代价最小。
@@ -84,6 +90,67 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   - 仓库 MUST 只提交矢量源一份图标文件；派生的位图 MUST 是**构建产物**（不入库）。
   - 派生 MUST 在 `dev` 与 `build` 之前自动发生，MUST NOT 需要人工手动跑一步。
   - 标题旁的图标 MUST **直接使用矢量源**（任意尺寸清晰），MUST NOT 用派生的位图。
+- **Q8 — 页面内浮层的按钮行怎么改？** → **改成 shadcn 风格 + 图标按钮 + 移到右上角**。
+  用户复核后确认三个按钮（Copy / Pin / Close）**都在**，本轮**不改功能**，
+  只改**外观与布局**：
+  - 按钮 MUST 用**图标**（图标 + 无障碍标签），MUST NOT 用文字按钮；
+  - 按钮行 MUST 移到浮层的**右上角**，MUST NOT 继续排在时区行下方；
+  - 浮层整体样式 MUST 与 shadcn 视觉体系统一（圆角、边框、字号、主色）。
+
+  理由：按钮移到右上角后，浮层的阅读顺序变成「**标题区（时间戳 + 操作）→ 时区列表**」，
+  与「操作属于浮层、而不属于某一行」相符；图标按钮省掉三段文字，
+  浮层宽度也窄一截。
+
+  ⚠️ 核对结论（**非推测**，已逐项验证）：
+  - 页面内浮层的按钮行在 git 全历史里只出现过 `copy` / `pin` / `close` 三个
+    `data-action`；v0.1.0（spec 001）**一个都没有**（契约里 `.tl-actions`
+    标为「（可选）」，预留未填），v0.2.0（spec 002 US2）首次加入这三个。
+  - 三者在今天的 `src/content/popup-actions.ts`、打包产物
+    `build/chrome-mv3-prod/timelens.c443102c.js` 与单测
+    `tests/unit/content-popup.test.ts` 里**都在**，测试 17 项全过。
+  → 结论：**没有按钮在迭代中丢失**，本轮是**改造**而非**找回**。
+- **Q9 — 浮层级的「复制」按钮怎么处理？** → **去掉浮层级复制，改为每个时区行一个复制按钮**。
+  复制按钮从浮层的操作行**移除**，改为**行内**按钮，位置在**该行日期时间之后**。
+  理由：复制本来就是「复制某一行」的动作 —— 挂在浮层上却只复制第一行，
+  语义与界面错位；下沉到行内后，复制内容**所见即所得**（复制该行自己显示的文本），
+  与工具栏弹窗里时区清单的**行内复制**完全一致，两处交互也统一了。
+  连带：浮层右上角只剩「固定 / 关闭」两个图标按钮。
+- **Q10 — 要不要去掉浮层里的时间戳？** → **作废，无需改动**。
+  用户复核后确认：当前浮层**本来就没有**显示被双击的 Unix 时间戳 ——
+  每行只有「`(UTC+08:00) Asia/Shanghai`」与「`2026-12-27 15:04:05 +0800`」
+  （各时区的**本地时间**），MUST NOT 被误当成「时间戳」。
+  → 本轮**不**新增「去掉时间戳」这条需求。
+- **Q11 — 引入 React + shadcn 后，浮层组件挂到哪里？** → **挂进现有的 closed shadow root**
+  （用户要求先看业界最佳实践，检索结论如下）。
+
+  | 来源 | 结论 |
+  |------|------|
+  | MV3 Extension Dev Hub | 「**Default to a shadow root** for any injected UI」；「只有 shadow DOM 与 iframe 能关掉所有泄漏通道」；「Prefer a **closed** shadow root」 |
+  | Plasmo 官方博客 | 注入 UI 的三种方案（style tag / iframe / shadow DOM）中 **shadow DOM 是推荐解** |
+  | 同上 | 「Can I use a framework inside the shadow root? **Yes — React, Preact and Svelte all render into a shadow root**」 |
+  | MV3 Dev Hub | Tailwind 进 shadow root **可行** —— 「build the CSS and insert it into the shadow root as a string，preflight 限定到 `:host`」 |
+
+  **检索结论**：业界一致选择 **Shadow DOM**，且 React 直接渲进 shadow root 是成熟做法
+  （WXT 的 `createShadowRootUi`、Plasmo 官方博客的 shadow DOM + React 手动挂载、
+  Extension.js 的 shadow root 契约都是同一条路）。
+  Plasmo 0.90.5 的 React 内容脚本模板只支持自动挂到**页面 DOM**，没有 shadow 挂载
+  → 浮层 MUST **自己** `createRoot(shadowRoot)`。
+
+  **关键：本项目已有的基础设施正好就是这条路** ——
+  closed shadow root（`popup-host.ts`）+ `data-text:` 把 CSS 以字符串注入影子根
+  （`import cssText from 'data-text:../content/content.css'`）。
+  → 引入 React + shadcn 是**在现有结构上加一层 React root**，MUST NOT 重做隔离机制。
+
+  **三个必须避开的坑**（已核对本项目）：
+  - Tailwind **v4** 的 `@property` 在 shadow root 内会被浏览器忽略 →
+    本项目锁 **v3**（不产出 `@property`）→ 不受影响；
+  - `rem` 按宿主页根字号解析 → 浮层 MUST 全用 **px**（现状已符合）；
+  - CSS 自定义属性**跨 shadow 边界继承** → shadcn 的设计令牌 MUST 定义在
+    影子根内（`:host`），MUST NOT 读取宿主页定义的同名变量。
+
+  **否决项**：挂到页面 DOM —— Tailwind preflight 会**泄漏进宿主页**
+  （宿主页的 `h1` 字号、`p` 边距、`button` 背景全被重置），
+  且宿主页的 CSS 会反向污染浮层。
 - **Q4 — README 该写多详细？** → **按业界落地页标准重写，细节不进 README**。
   首轮提问的选项是「摘要置顶 + 保留详细章节」，用户**否决**了该方向：
   「花这么多章节来详细说明插件的主要功能以及全部功能，好像有点太繁琐了」。
@@ -219,23 +286,42 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 
 ---
 
-### 用户故事 3 — 在浏览器里读得清时间（优先级：P2）
+### 用户故事 3 — 页面内浮层与工具栏弹窗同款（优先级：P1）
 
-用户在任意页面上双击一个时间戳，页面内浮层弹出来。他看到的是**清楚可读**的
-时间与操作按钮，浮层的版式与交互与改动前**完全一致**。
+用户在任意页面上双击一个时间戳，页面内浮层弹出来。它现在**和工具栏弹窗长得一样**：
+同样的圆角、边框、字号层级与电光蓝；浮层右上角是「固定」和「关闭」两个**图标**；
+每个时区那一行，时间后面跟着一个**复制**图标 —— 点它，复制的就是**这一行**显示的文本。
+宿主页再怎么写 CSS，都影响不到它；它也影响不到宿主页。
 
-**为何是这个优先级**：页面内浮层是 TimeLens 使用频次最高的界面，但它走的是
-**独立手写样式表**，不受主色令牌影响。本轮明确不改它的配色 —— 但 MUST 确认
-「没改」不等于「坏了」。
+**为何是这个优先级**：页面内浮层是 TimeLens 使用频次最高的界面，却长期是
+**一套独立手写的样式**（自己的圆角、自己的灰阶、自己的文字按钮），与工具栏弹窗
+割裂成两个产品。本轮把它换成 React + shadcn/ui，与工具栏弹窗**同款** ——
+用户不再需要「在两个界面之间切换心智模型」。
 
-**独立测试**：在任意页面双击一个时间戳，检查浮层的可读性与交互与改动前一致即可。
+**独立测试**：在任意页面双击一个时间戳，检查浮层的版式、按钮位置与行内复制；
+再在一个带全局 CSS 的页面上检查隔离性。不需要打开扩展弹窗就能验证。
 
 **验收场景**：
 
-1. **Given** 页面内浮层已出现，**When** 用户阅读时间与操作按钮，
-   **Then** 渲染与交互 MUST 与改动前**完全一致**（本轮不改其配色）。
-2. **Given** 用户处于深色模式，**When** 观察弹窗，**Then** 所有文字与控件
+1. **Given** 用户在任意页面双击一个时间戳，**When** 浮层出现，**Then** 它的
+   圆角、边框、字号层级与主色 MUST 与工具栏弹窗**肉眼同款**。
+2. **Given** 浮层已出现，**When** 用户看浮层右上角，**Then** MUST 是
+   「固定」与「关闭」两个**图标**按钮，MUST NOT 是文字按钮、
+   MUST NOT 排在时区行下方。
+3. **Given** 浮层已出现，**When** 用户看某个时区那一行，**Then** 该行的时间后面
+   MUST 有一个**复制**图标；浮层右上角 MUST **没有**复制按钮。
+4. **Given** 用户点某一行后面的复制图标，**When** 查看剪贴板，**Then** 内容
+   MUST 等于**该行自己**显示的文本，MUST NOT 是第一行的文本。
+5. **Given** 宿主页有全局 `* { font-family: … }` 与 `button { … }`，**When**
+   浮层出现，**Then** 浮层的字体、行高与按钮外观 MUST 不受影响。
+6. **Given** 宿主页有 `h1` / `p` / `button`，**When** 浮层出现，**Then**
+   这些元素的计算样式 MUST 完全不变（浮层的样式 MUST NOT 泄漏出去）。
+7. **Given** 用户处于深色模式，**When** 观察浮层，**Then** 所有文字与控件
    MUST 清晰可读，MUST NOT 出现低对比度或不可辨认的元素。
+8. **Given** 用户双击时间戳，**When** 浮层出现，**Then** MUST 仍在 100ms 内
+   （引入 React 后不得破线）。
+9. **Given** 用户在浮层上拖动、固定、关闭，**When** 观察行为，**Then**
+   MUST 与改动前**完全一致** —— 本轮只改外观，不改行为。
 
 ---
 
@@ -315,6 +401,19 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   GitHub 能直接渲染 SVG，MUST NOT 为此另存一份位图。
 - **清单会随功能一起变长**：新增功能时 MUST 同步补进 `## Features` 清单
   （FR-023）—— 清单是**功能台账**，不是营销文案。
+- **浮层里没有「Unix 时间戳」**：当前每行显示的是**各时区的本地时间**
+  （`(UTC+08:00) Asia/Shanghai` + `2026-12-27 15:04:05 +0800`），
+  MUST NOT 被误读成「浮窗里显示了时间戳」而误加「去掉时间戳」的需求。
+- **Tailwind v3 在 shadow root 里的三个坑**：
+  `@property`（v4 才有，本项目锁 v3 → 无此问题）、`rem`（按宿主页根字号解析 →
+  MUST 用 px）、CSS 自定义属性跨边界继承（→ 令牌 MUST 定义在 `:host` 内）。
+- **React 根与检测器的冲突**：React 的渲染会写 DOM —— 影子根内的 DOM 变更
+  对宿主页的 `document.body` observer 不可见，**这正是 MUST 用 shadow DOM 的理由**；
+  但 MUST NOT 把 React 根挂到宿主页（否则每次渲染都会触发「DOM 变更 → 关闭浮层」）。
+- **React 根的卸载**：浮层销毁时 MUST 卸载 React 根（`root.unmount()`），
+  MUST NOT 留下孤儿节点或「已卸载组件仍响应事件」的告警。
+- **内容脚本体积与启动**：引入 React 后，MUST 实测「双击 → 浮层出现」仍在 100ms 内
+  （章程性能预算）；若破线，MUST 记录并与用户确认取舍。
 - **现行 README 已有一处事实错误**：时区上限写着 5，实际是 4 ——
   重写时 MUST 以实现为准（见「README Features 清单」节末）。
 
@@ -379,6 +478,37 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 - **FR-026**: README 的篇幅 MUST **不超过改动前**（当前约 7.2KB）——
   清单变长了，长文小节 MUST 让出空间；MUST NOT 用「逐功能展开的长文」
   换取清单的完整性。
+- **FR-027**: 页面内浮层的操作按钮 MUST 改用**图标**
+  （每个图标 MUST 带无障碍名称，MUST NOT 只有图标没有可读名称），
+  MUST NOT 继续用文字按钮。
+- **FR-028**: 浮层级的操作按钮（固定 / 关闭）MUST 位于浮层的**右上角**
+  （与浮层顶部对齐），MUST NOT 继续排在时区行下方 ——
+  它们作用于**整个浮层**，不作用于某一行。
+- **FR-029**: 页面内浮层的视觉 MUST 与 shadcn 体系**统一**（圆角、边框、
+  字号层级、主色 `#0077FF`），MUST NOT 继续保持与工具栏弹窗割裂的独立观感。
+- **FR-030**: 浮层 MUST **移除浮层级的「复制」按钮** —— 复制 MUST 改为
+  **每个时区行一个**复制按钮，位置在**该行日期时间之后**（行内）。
+- **FR-031**: 行内复制按钮 MUST 复制**该行自己**显示的文本（所见即所得），
+  MUST NOT 再复制「第一行」；MUST NOT 因此取消复制能力。
+- **FR-032**: 本轮 MUST NOT 改变页面内浮层的**功能行为** ——
+  固定语义、关闭路径、拖动、自动消失 MUST 全部保持不变；
+  复制的内容来源按 FR-031 改为「行内的那一行」。
+- **FR-033**: 页面内浮层的界面 MUST 用 **React + shadcn/ui 组件**实现，
+  MUST NOT 继续手写 DOM。
+- **FR-034**: React 根 MUST **挂进现有的 closed shadow root**
+  （MUST NOT 用 Plasmo 的内容脚本自动挂载 —— 它只支持页面 DOM，无 shadow 支持）。
+  浮层 MUST 保留样式隔离：宿主页的 CSS MUST NOT 进来，浮层的样式 MUST NOT 出去。
+- **FR-035**: 浮层样式 MUST 以**字符串**形式注入影子根内（现有 `data-text:` 机制），
+  MUST NOT 经清单的 `css` 键投放（那会注入到**页面文档**，不是影子根）。
+- **FR-036**: shadcn 的设计令牌（`--primary` 等）MUST 定义在**影子根内**
+  （`:host` 上），MUST NOT 依赖 `:root`（`:root` 在影子根里不生效），
+  MUST NOT 读取宿主页定义的同名自定义属性。
+- **FR-037**: 浮层内 MUST **不使用 `rem` 单位**（一律 px），
+  MUST NOT 让宿主页的根字号影响浮层尺寸。
+- **FR-038**: 浮层宿主 MUST 以 `all: initial`（或等效手段）隔离继承属性 ——
+  宿主页的 `font-family` / `line-height` / `color` MUST NOT 流进浮层。
+- **FR-039**: 内容脚本入口 MUST NOT 再依赖「`.ts` 天然零 React」这条捷径；
+  MUST 显式管理 React 运行时与样式注入，且 MUST NOT 因此新增任何权限。
 
 ### 关键实体
 
@@ -427,6 +557,19 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   `## Features` 的无序列表里。
 - **SC-015**: README 的总篇幅 MUST **不超过改动前**（约 7.2KB）——
   清单变长，长文小节让出空间。
+- **SC-016**: 页面内浮层 MUST 呈现为 **shadcn 视觉**（圆角、边框、字号层级、
+  主色 `#0077FF`），且 MUST 与工具栏弹窗**肉眼同款** ——
+  抽查两处的按钮、边框与主色，视觉一致。
+- **SC-017**: 浮层的三个操作 MUST 为**图标按钮**（固定 / 关闭在右上角，
+  复制在每个时区行内），MUST NOT 残留任何文字按钮；
+  每个图标 MUST 有可读的无障碍名称。
+- **SC-018**: 浮层 MUST 仍然与宿主页**样式隔离** ——
+  在一个带全局 `* { font-family: X; line-height: Y }` 与 `button { … }`
+  的页面上打开浮层，MUST NOT 出现字体、行高或按钮外观被宿主页改写。
+- **SC-019**: 浮层 MUST **不泄漏**样式到宿主页 ——
+  在一个带 `h1` / `p` / `button` 的页面上，浮层出现前后，
+  宿主页这些元素的计算样式 MUST 完全不变。
+- **SC-020**: 「双击时间戳 → 浮层出现」MUST 仍在 **100ms 内**（章程性能预算）。
 
 ## 假设
 
@@ -444,12 +587,33 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   MUST NOT 因为本轮而引入 Tailwind 依赖（浮层保持零 UI 库依赖）。
 - 深色模式沿用现有 `prefers-color-scheme` 机制（MUST NOT 引入 `.dark` 类），
   且本轮 MUST NOT 为跟随系统引入任何 JS。
-- 焦点环（`--ring`）保持中性灰、页面内浮层旧蓝（`#2563eb`）保持不变 ——
-  两者均记入「非目标」，作为后续可独立发起的小改。
+- 焦点环（`--ring`）保持中性灰 —— 记入「非目标」，作为后续可独立发起的小改。
 - README 精简后**不承载功能细节**（FR-024）；细节的去处是**商店描述**
   （16,000 字符额度）与扩展本身。本轮 MUST NOT 为此新建 wiki / docs 站点。
 - 截图由本机 Chrome 加载打包后的扩展实拍，MUST NOT 引入截图自动化工具链
   （Puppeteer / Playwright 等）到项目依赖里。
+
+## 本轮推翻的已定约定（原则九：显式记录）
+
+用户已明确授权「浮层真的引入 shadcn + React」，这推翻了以下**已定约定**。
+每一条 MUST 在 `/speckit.plan` 阶段同步修订对应文档，MUST NOT 留下新旧口径冲突。
+
+| # | 被推翻的约定 | 出处 | 本轮改为 |
+|---|-------------|------|----------|
+| 1 | 内容脚本 MUST 零 UI 库依赖（MUST NOT 引入 Tailwind / shadcn / Radix） | `src/content/content.css` 头部约束 | 浮层引入 React + shadcn/ui（FR-033） |
+| 2 | 内容脚本入口 MUST 是 `.ts`（「Plasmo 只为 `.tsx` 打包 React 运行时」，决策 D14） | `src/contents/timelens.ts` 头部 + 004 规格 FR-001 | 入口改为 `.tsx`，但 React 根**手动**挂进 shadow root（FR-034） |
+| 3 | 页面内浮层的版式与配色 MUST NOT 改动（Q1 裁决） | 本规格「非目标」节 | 版式与配色本轮重做（FR-027 ~ FR-031、FR-029） |
+| 4 | 页面内浮层里的旧蓝 `#2563eb` MUST NOT 改（Q1 裁决） | 本规格「主色落点裁决表」第 9 行 | 改用主色 `#0077FF` |
+
+**未被推翻、必须继续守住的**：shadow DOM 样式隔离（v0.1.0/v0.2.0 契约）、
+权限画像不变（章程）、浮层的功能行为不变（FR-032）。
+
+**代价（须在计划阶段核实并汇报）**
+- 内容脚本包从 57KB 涨到约 200KB（React 19 + ReactDOM + shadcn 组件）。
+  注：章程「包体积 ≤ 1MB」按 **zip 后**计 —— 当前 `build/chrome-mv3-prod.zip` 为 404KB，
+  尚有余量；但 `popup.js` **未压缩**已 1.08MB，本轮 MUST NOT 再让它变大。
+- 内容脚本**启动变慢**（React 运行时 + Tailwind 样式字符串注入）。
+  章程「弹窗 100ms 内呈现」MUST NOT 因此破线。
 
 ## 主色与对比度（实现依据）
 
@@ -476,7 +640,7 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 | 6 | Tooltip 气泡底色 | **豁免，保持中性** | 阅读辅助，越蓝越吵 |
 | 7 | `Badge` 默认变体 | **不改，保持中性** | 当前业务里几乎未用，改了没有收益 |
 | 8 | 焦点环 `--ring` | **不改，保持中性** | 焦点环需在所有背景上都可见，中性色更稳 |
-| 9 | 页面内浮层的「已固定」激活态（`#2563eb`） | **不改** | 浮层是独立手写样式表，本轮刻意不动 |
+| 9 | 页面内浮层的「已固定」激活态（`#2563eb`） | **改主色**（Q11 推翻原裁决） | 浮层本轮整体重做（React + shadcn），激活态 MUST 与主色一致 —— 留两套蓝最伤品牌 |
 | 10 | 弹窗标题旁的品牌图标 | **改为矢量源本身** | FR-005（Q3 裁决：全项目统一用 SVG） |
 
 ## 非目标（显式不做）
@@ -484,7 +648,9 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 - 不改任何转换 / 时区 / 格式 / 批量转换的功能行为。
 - 不改权限声明、不改数据存储口径、不引入同步能力。
 - 不做完整的品牌手册（字体、栅格、动效规范）。
-- 不重做页面内浮层的版式或配色（Q1 已裁决为不改）。
+- **不改页面内浮层的结构与交互契约**：双击 / 选中触发、拖动、固定、关闭路径、
+  自动消失时长、检测器抑制窗口 MUST 全部保持不变（FR-032）——
+  本轮只改**版式与配色**，MUST NOT 重写它的行为。
 - 不给焦点环、`Badge` 默认变体换主色（Q1 已裁决为不改）。
 - 不引入主题切换器（用户可自定义主色）。
 - 不为「深色模式图标」另做一份图形资源（用同一份浅色矢量，靠透明角与尺寸解决）。
@@ -554,7 +720,7 @@ build/…/gen-assets/icon*.png    ← 扩展清单里的图标
 |---|--------|------|----------|
 | 18 | Double-click any timestamp | 页面上双击或选中文本，浮层立刻出现 | `detector.ts` |
 | 19 | Full format | UTC 偏移 + IANA 标识 + 可读地名 | `formatZoneLine` |
-| 20 | Drag, pin, copy, dismiss | 可拖动、可固定、可复制、可自动消失 | `popup-actions.ts` |
+| 20 | Drag, pin, copy, dismiss | 可拖动、可固定、可复制（**每个时区行一个**复制按钮）、可自动消失 | `popup-actions.ts`、`popup-render.ts` |
 
 ### 批量转换（2）
 
