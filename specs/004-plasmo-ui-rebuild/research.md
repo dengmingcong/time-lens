@@ -260,6 +260,12 @@ searchText = [id, city, displayName, ...legacyIds,
 - 底座换 Plasmo 0.90.5，**版本精确锁定**（不跟 `latest`，不用 `lab`）
 - 目录约定：`src/popup.tsx` / `src/background.ts` / `src/contents/*.ts` / `src/tabs/batch.tsx` / `src/style.css`
 - 内容脚本保持 **`.ts`（非 `.tsx`）** → Plasmo 不为它打包 React 运行时，**本项目的「内容脚本零依赖」分层约束天然保住**
+  > ⚠ **005 勘误（2026-12-27）**：上面这条的**理由**已被实测推翻 —— Plasmo 按**导入图**
+  > 决定打包内容，`.ts` 入口只要 `import` 了 React，运行时**照样**被打包（实测 238 KB）。
+  > **结论保留、理由更换**：入口仍保持 `.ts`，因为 `.tsx` 内容脚本会被 Plasmo 自动包装成
+  > Content Script UI（`createRoot(document.documentElement)` 渲进**页面 DOM**）→
+  > 005 裁决：React 组件另放 `src/content/overlay/*.tsx`，由入口手动
+  > `createRoot(shadowRoot)`。详见 `specs/005-brand-refresh/research.md` D5。
 - `matches` 显式声明为 `["http://*/*","https://*/*"]`（而非 Plasmo 默认的 `<all_urls>`，避免多声明 `file://` / `ftp://`）
 - **运行时**判定（拒绝清单）放在**脚本内部**，而非 `matches` —— 因为 `matches` 是构建期静态的
 

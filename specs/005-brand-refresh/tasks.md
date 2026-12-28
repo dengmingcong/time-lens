@@ -52,10 +52,10 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 **⚠️ CRITICAL**: 本阶段未完成前，任何用户故事都不能开始
 
-- [ ] T006 [P] 在 `specs/004-plasmo-ui-rebuild/plan.md` 的**技术约束表第 8 行**加勘误注：「内容脚本 MUST 零 UI 库依赖（MUST NOT 引入 Tailwind / shadcn / Radix）」**已被 005 推翻** —— 浮层本轮改为 React + shadcn/ui（005 FR-033）；保留历史正文不改写
-- [ ] T007 [P] 在 `specs/004-plasmo-ui-rebuild/research.md` 的 **D3 / D14** 两处加勘误注：D14 的前提「Plasmo 只为 `.tsx` 内容脚本打包 React 运行时」**已被实测推翻**（实测：`.ts` 入口 `import` React 组件后产物同样含 React，238 KB）；D3 的「内容脚本零 UI 库」约束**已被 005 推翻**；保留历史正文不改写
-- [ ] T008 在 `specs/005-brand-refresh/spec.md` 的「假设」与「非目标」两节加**作废标注**：那句「页面内浮层（`src/content/content.css`）本轮不改配色 …… MUST NOT 引入 Tailwind 依赖」已被 **Q11 裁决推翻**（浮层本轮整体重做为 React + shadcn/ui，FR-033 ~ FR-039）；同节「页面内浮层的版式与配色 MUST NOT 改动（Q1 裁决）」亦作废（FR-027 ~ FR-031）；保留历史正文不改写，只加标注
-- [ ] T009 在 `specs/005-brand-refresh/research.md` 末尾新增「§16 回归基线快照」小节，实测并记录：`pnpm test`（基线 **45 个文件 / 637 个用例全过**）、`pnpm build`（≈ 6.5s）、`pnpm package`（zip = **591,293 B**）、`wc -c README.md`（= **7,247 B**）、`build/chrome-mv3-prod/manifest.json` 的 `content_scripts[].css` 当前值、产物内 `popup.js` raw 体积（基线 **1,107,917 B**）、内容脚本 raw 体积（基线 **57,035 B**）—— 后续每一批的验收都以此为对照（SC-007 / SC-008 / SC-015）
+- [X] T006 [P] 在 `specs/004-plasmo-ui-rebuild/plan.md` 的**技术约束表第 8 行**加勘误注：「内容脚本 MUST 零 UI 库依赖（MUST NOT 引入 Tailwind / shadcn / Radix）」**已被 005 推翻** —— 浮层本轮改为 React + shadcn/ui（005 FR-033）；保留历史正文不改写
+- [X] T007 [P] 在 `specs/004-plasmo-ui-rebuild/research.md` 的 **D3 / D14** 两处加勘误注：D14 的前提「Plasmo 只为 `.tsx` 内容脚本打包 React 运行时」**已被实测推翻**（实测：`.ts` 入口 `import` React 组件后产物同样含 React，238 KB）；D3 的「内容脚本零 UI 库」约束**已被 005 推翻**；保留历史正文不改写
+- [X] T008 在 `specs/005-brand-refresh/spec.md` 的「假设」与「非目标」两节加**作废标注**：那句「页面内浮层（`src/content/content.css`）本轮不改配色 …… MUST NOT 引入 Tailwind 依赖」已被 **Q11 裁决推翻**（浮层本轮整体重做为 React + shadcn/ui，FR-033 ~ FR-039）；同节「页面内浮层的版式与配色 MUST NOT 改动（Q1 裁决）」亦作废（FR-027 ~ FR-031）；保留历史正文不改写，只加标注
+- [X] T009 在 `specs/005-brand-refresh/research.md` 末尾新增「§16 回归基线快照」小节，实测并记录：`pnpm test`（基线 **45 个文件 / 637 个用例全过**）、`pnpm build`（≈ 6.5s）、`pnpm package`（zip = **591,293 B**）、`wc -c README.md`（= **7,247 B**）、`build/chrome-mv3-prod/manifest.json` 的 `content_scripts[].css` 当前值、产物内 `popup.js` raw 体积（基线 **1,107,917 B**）、内容脚本 raw 体积（基线 **57,035 B**）—— 后续每一批的验收都以此为对照（SC-007 / SC-008 / SC-015）
 
 **Checkpoint**: 新旧口径无冲突、回归基线固定 —— 用户故事实现可以开始
 
@@ -69,11 +69,11 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 ### Implementation for User Story 1
 
-- [ ] T010 [US1] 运行 `node scripts/derive-icon.mjs` 生成 `assets/icon.png`（512×512、PNG、带 alpha），并核验光栅化结果与契约基线一致：128px = **5,824 B** / 48px = **1,825 B** / 32px = **1,080 B** / 16px = **489 B**，四档尺寸校验通过且带 alpha；再跑 `pnpm build`，核验产物 `build/chrome-mv3-prod/manifest.json` 的 `icons` 字段有 16/32/48/64/128 五档、`action.default_icon` 指向同一组
-- [ ] T011 [US1] 做**派生失败必须中断**的负向验证：把 `assets/icon.svg` 临时破坏成非法 SVG → `pnpm build` MUST 以**非零退出码**中断，MUST NOT 静默沿用上一轮的旧产物；恢复矢量源后重新构建 MUST 成功（契约 §3.1 / A3、FR-003 / V7 / V8）
-- [ ] T012 [US1] 更新 `src/popup.tsx` 的标题区（第 628–629 行附近）：把 lucide `Clock` 组件换成**直接引用矢量源 `assets/icon.svg` 本身**的 `<img>`（经 Plasmo 的资源管线取 URL；若根 `assets/` 目录不可直接导入，则用 `chrome.runtime.getURL('icon.svg')` 或等价方式引用**同一份**矢量源 —— MUST NOT 复制出第二份文件）；渲染尺寸 MUST 为 **20px**（16px 下放大镜环与时针会糊成一团）；MUST NOT 引用派生的 `assets/icon.png`；MUST NOT 残留 `lucide-react` 的 `Clock` 导入
-- [ ] T013 [US1] 调整 `src/popup.tsx` 标题区新图标的呈现样式：MUST NOT 加任何滤镜（深浅滤镜会破坏蓝青渐变）；浅色与深色模式下 MUST 清晰可辨；MUST NOT 出现「突兀的白色方块」—— SVG 的**透明角**与浅冰蓝圆角方底 MUST 保留（FR-019）
-- [ ] T014 [US1] 做仓库与产物的一致性核对：`git ls-files assets` MUST 只返回 `assets/icon.svg`（MUST NOT 有 `icon.png`）；产物中 MUST NOT 残留旧图标（换图后 MUST NOT 有旧图以别的名字继续被打包，I3 / SC-009）；扩展栏 / 商店条目 / 产物三处 MUST 是**同一张**图（SC-001 / I4）
+- [X] T010 [US1] 运行 `node scripts/derive-icon.mjs` 生成 `assets/icon.png`（512×512、PNG、带 alpha），并核验光栅化结果与契约基线一致：128px = **5,824 B** / 48px = **1,825 B** / 32px = **1,080 B** / 16px = **489 B**，四档尺寸校验通过且带 alpha；再跑 `pnpm build`，核验产物 `build/chrome-mv3-prod/manifest.json` 的 `icons` 字段有 16/32/48/64/128 五档、`action.default_icon` 指向同一组
+- [X] T011 [US1] 做**派生失败必须中断**的负向验证：把 `assets/icon.svg` 临时破坏成非法 SVG → `pnpm build` MUST 以**非零退出码**中断，MUST NOT 静默沿用上一轮的旧产物；恢复矢量源后重新构建 MUST 成功（契约 §3.1 / A3、FR-003 / V7 / V8）
+- [X] T012 [US1] 更新 `src/popup.tsx` 的标题区（第 628–629 行附近）：把 lucide `Clock` 组件换成**直接引用矢量源 `assets/icon.svg` 本身**的 `<img>`（经 Plasmo 的资源管线取 URL；若根 `assets/` 目录不可直接导入，则用 `chrome.runtime.getURL('icon.svg')` 或等价方式引用**同一份**矢量源 —— MUST NOT 复制出第二份文件）；渲染尺寸 MUST 为 **20px**（16px 下放大镜环与时针会糊成一团）；MUST NOT 引用派生的 `assets/icon.png`；MUST NOT 残留 `lucide-react` 的 `Clock` 导入
+- [X] T013 [US1] 调整 `src/popup.tsx` 标题区新图标的呈现样式：MUST NOT 加任何滤镜（深浅滤镜会破坏蓝青渐变）；浅色与深色模式下 MUST 清晰可辨；MUST NOT 出现「突兀的白色方块」—— SVG 的**透明角**与浅冰蓝圆角方底 MUST 保留（FR-019）
+- [X] T014 [US1] 做仓库与产物的一致性核对：`git ls-files assets` MUST 只返回 `assets/icon.svg`（MUST NOT 有 `icon.png`）；产物中 MUST NOT 残留旧图标（换图后 MUST NOT 有旧图以别的名字继续被打包，I3 / SC-009）；扩展栏 / 商店条目 / 产物三处 MUST 是**同一张**图（SC-001 / I4）
 
 **Checkpoint**: 用户故事 1 可独立验收 —— 扩展栏图标是新的放大镜时钟，且它只有一份来源
 

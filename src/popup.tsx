@@ -2,7 +2,9 @@ import './style.css';
 import './popup.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, Cog } from 'lucide-react';
+import { Cog } from 'lucide-react';
+
+import brandIconUrl from '../assets/icon.svg';
 
 import { Button } from '@/components/ui/button';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -625,7 +627,20 @@ export default function Popup(): React.JSX.Element {
             <header data-popup-header className="flex shrink-0 flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  {/*
+                   * 品牌图标 —— **直接引用矢量源**（`assets/icon.svg`），不是构建期
+                   * 派生的位图：矢量才能在任意尺寸下清晰（FR-005 / V9）。
+                   * 20px —— 16px 下放大镜环与时针会糊成一团。
+                   * MUST NOT 加任何滤镜：深浅滤镜会破坏蓝青渐变（FR-019）。
+                   */}
+                  <img
+                    src={brandIconUrl}
+                    width={20}
+                    height={20}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-5 w-5 shrink-0"
+                  />
                   Time Lens
                 </span>
                 <Button

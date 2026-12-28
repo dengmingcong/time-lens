@@ -372,6 +372,10 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 - 焦点环 `--ring` 保持中性灰：本轮不动（属「非目标」），后续可作为独立小改。
 - 页面内浮层（`src/content/content.css`）是**独立手写样式表**，不走主色令牌 ——
   本轮不改它的颜色，也不引入 Tailwind 依赖。
+  > ⚠ **已被 Q11 裁决推翻（2026-12-27）**：浮层本轮**整体重做**为 React + shadcn/ui
+  > （FR-033 ~ FR-039），样式经 `data-text:` 管线注入影子根；其激活态 MUST 改用主色
+  > （原 Q1「不改浮层颜色」的裁决随之作废）。手写样式表 `src/content/content.css`
+  > 本轮废弃 → 改为 `src/content/overlay/overlay-tokens.css`。
 - 图标资产 MUST **只有一份矢量源**；一切位图 MUST 是它的**构建期派生产物**。
   仓库 MUST NOT 提交派生位图，MUST NOT 出现「手工画的第二张图」。
 - 派生步骤 MUST **失败即失败**（MUST NOT 静默跳过、留下旧的派生文件继续用）——
@@ -612,6 +616,8 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   `Badge` 默认变体（不改）、以及 `Button` 的 `default` / `link` 变体。
 - **页面内浮层是独立样式表**：`src/content/content.css` 不走 Tailwind 令牌，
   改主色**不会**自动传导过去 —— 本轮**刻意**不改它。
+  > ⚠ **已被 Q11 裁决推翻（2026-12-27）**：浮层本轮**整体重做**为 React + shadcn/ui
+  > （FR-033 ~ FR-039），改用主色令牌；`src/content/content.css` 手写样式表本轮废弃。
 - **`Save` 按钮不止一处语义**：`FormatEditor` 的 `Save` 是 `default` 变体
   （`bg-primary`），`Cancel` 是 `ghost` —— 两者 MUST 保持视觉层级差异。
 - **旧的扩展图标残留在产物里**：换图后 MUST NOT 有旧图以别的名字继续被打包
@@ -922,6 +928,11 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 - 本轮只做**品牌层**改动，不引入新功能、不改数据模型、不改权限。
 - 页面内浮层（`src/content/content.css`）本轮**不改**配色（Q1 已裁决）；
   MUST NOT 因为本轮而引入 Tailwind 依赖（浮层保持零 UI 库依赖）。
+  > ⚠ **已被 Q11 裁决推翻（2026-12-27）**：浮层本轮**整体重做**为 React + shadcn/ui
+  > （FR-033 ~ FR-039），样式经 `data-text:` 管线注入影子根；手写样式表
+  > `src/content/content.css` 废弃 → 改为 `src/content/overlay/overlay-tokens.css`。
+  > **行为**（双击 / 选中触发、拖动、固定、关闭路径、自动消失时长）仍 MUST 零变化
+  > （FR-032）—— 被推翻的只是「外观与配色不得改动」这一条（Q1 原裁决）。
 - 深色模式沿用现有 `prefers-color-scheme` 机制（MUST NOT 引入 `.dark` 类），
   且本轮 MUST NOT 为跟随系统引入任何 JS。
 - 焦点环（`--ring`）保持中性灰 —— 记入「非目标」，作为后续可独立发起的小改。

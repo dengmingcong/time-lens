@@ -48,7 +48,7 @@ TimeLens v0.3.0 已交付：自建 Vite 三次构建 + 手写 CSS 的工具栏�
 | D11 | 站点启用改为**拒绝清单**（`disabledSite:<origin>`），`site-permissions.ts` 大部分作废 | 「默认全局启用」使逐站点授权失去意义；判定只看拒绝清单（research.md R0.4） |
 | D12 | 新增 `@testing-library/react` + jsdom polyfill 装置 | Radix 组件在 jsdom 下无法直接交互；既有「规则外提」手法保留（research.md D4） |
 | D13 | Plasmo 版本**精确锁定 0.90.5**（不跟 `latest`、不用 `lab` tag） | `lab` tag（0.65.4-lab.0）比 latest 还旧；`main` 未发布。构建必须可复现（research.md D5） |
-| D14 | 内容脚本用 **`.ts`（非 `.tsx`）** | Plasmo 只为 `.tsx` 内容脚本打包 React 运行时；`.ts` 天然满足「内容脚本零依赖」分层约束（research.md D5） |
+| D14 | 内容脚本用 **`.ts`（非 `.tsx`）** | Plasmo 只为 `.tsx` 内容脚本打包 React 运行时；`.ts` 天然满足「内容脚本零依赖」分层约束（research.md D5）<br>⚠ **005 勘误（2026-12-27）**：这条**理由**已被实测推翻 —— Plasmo 按**导入图**决定打包内容，`.ts` 入口 `import` 了 React 就**照样**被打包（实测 238 KB）。**结论保留、理由更换**：入口仍用 `.ts`，因为 `.tsx` 会被 Plasmo 自动包装成 Content Script UI 并渲进**页面 DOM**（research.md D5 的「005 勘误」行 / `specs/005-brand-refresh/research.md` D5） |
 | D15 | 沿用既有 `src/shared/storage.ts`，**不引入** `@plasmohq/storage` | 后者只是 `chrome.storage` 的薄封装；本项目的规范化逻辑（丢弃非法 ID / 压紧 order / 夹取时长 / 失效选择回退）是资产（research.md D5） |
 | D16 | Radix 用**各个 `@radix-ui/react-*` 包**，不用新版统一包 `radix-ui` | **理由经实测修正**：体积上两者**完全等价**（A/B 实测 259.26 vs 259.24 kB，`sideEffects: false` 摇树生效）；真正的原因是 shadcn `new-york` 组件源码的 import 路径就是各个包，统一包是 v4 时代 `radix-*` 风格的产物（research.md D8） |
 | D17 | `darkMode: 'media'`，深色令牌放 `@media (prefers-color-scheme: dark)` | 这是对 shadcn v3 默认 `class` 策略的**刻意偏离** —— 弹窗里的 `prefers-color-scheme` 跟随 Chrome 外观设置，零 JS 且不受扩展 CSP 的内联脚本限制（research.md D7 / D8） |
@@ -213,7 +213,7 @@ TimeLens v0.3.0 已交付：自建 Vite 三次构建 + 手写 CSS 的工具栏�
 | pointer events 拖拽而非 HTML5 DnD（D8） | HTML5 DnD 会进入**浏览器进程的系统级拖拽循环**（拖拽源可能在拖拽中途被销毁 → issue 40185449），且 OS 绘制的拖拽影像会溢出弹窗边界；pointer events 路径不进入该循环，且能顺带得到键盘等价路径（research.md D7） |
 | Tailwind 锁 v3 而非 v4（D2） | v4 与 Plasmo 0.90.5 不兼容（issue #1188），绕过需 patch 传递依赖 → 构建不可复现；shadcn/ui 对 v3 完全支持 |
 | Plasmo 版本精确锁定（D13） | Plasmo 自述 alpha，latest 已 19 个月未发；`lab` tag 更旧、`main` 未发布 |
-| 内容脚本用 `.ts`（D14） | Plasmo 只为 `.tsx` 打包 React 运行时；`.ts` 是保住「内容脚本零依赖」的最直接手段 |
+| 内容脚本用 `.ts`（D14） | Plasmo 只为 `.tsx` 打包 React 运行时；`.ts` 是保住「内容脚本零依赖」的最直接手段<br>⚠ **005 勘误（2026-12-27）**：这条**理由**已被实测推翻（`.ts` 入口 `import` React 后照样打包，238 KB）；**结论保留、理由更换** —— `.tsx` 会被 Plasmo 自动包装进**页面 DOM**，故入口**仍**用 `.ts`（research.md D5 的「005 勘误」行） |
 | 不引入 `@plasmohq/storage`（D15） | 既有存储层的规范化逻辑是可复用资产，换成薄封装等于重写 |
 | Radix 用各个包而非统一包（D16） | shadcn v3 流程的组件源码 import 的是 `@radix-ui/react-*`；统一包与 v3 组件源码不匹配 |
 | `darkMode: 'media'` 而非 shadcn 默认的 `class`（D17） | 弹窗的 `prefers-color-scheme` 跟随 Chrome 外观设置 → 零 JS 实现「跟随系统」，且不受扩展 CSP 限制 |

@@ -505,3 +505,101 @@ MUST NOT 引入 Puppeteer / Playwright（spec「非目标」）。
 | 提取页组件从哪来 | D8：registry 直取 `Textarea` / `Table`，不装 CLI |
 | 体积会不会破线 | D1/D10：内容脚本 57 KB → 238 KB；zip 591 KB → 预计 ≈650 KB（预算 1 MB） |
 | 入口扩展名 | **Q23 已由用户拍板**：保持 `.ts` |
+
+---
+
+## §16 回归基线快照（2026-12-28 实测）
+
+> 本节是**每一批交付的对照基准**。任何一处的数字变化都 MUST 能解释；
+> 解释不了的回归 MUST 在当批次内处理，不得留到下一轮。
+
+### 16.1 质量门禁
+
+| 项 | 基线 | 本轮实测 | 判定 |
+|----|------|---------|------|
+| `pnpm typecheck`（`tsc --noEmit`） | 0 errors | **0 errors** | ✅ |
+| `pnpm lint`（`eslint .`） | 0 warnings | **0 warnings** | ✅ |
+| `pnpm test`（vitest 5.1.2, jsdom） | 45 文件 / **637** 用例 | **45 文件 / 637 用例全过** | ✅ 与基线一致 |
+| `pnpm build`（plasmo 0.90.5） | ≈ 6.5s | **5,073 ms** | ✅ |
+
+### 16.2 体积
+
+| 项 | 基线 | 本轮实测 | 判定 |
+|----|------|---------|------|
+| zip（`build/chrome-mv3-prod.zip`） | 591,293 B | **598,968 B（+7,675 B）** | ✅ 远低于 +100 KB 上限（SC-007）；占 1 MB 预算 **57.1%**（其中 +6,204 B 来自派生的图标，+1,471 B 来自弹窗引用的矢量源） |
+| 产物 `popup.js`（raw） | 1,107,917 B | **1,108,742 B（+825 B）** | ⚠️ 增加了 825 B —— 标题旁的图标由 lucide `Clock` 组件换成 `<img>` + 资源引用（US1）。**MUST NOT 再让它变大**（R4） |
+| 内容脚本 `timelens.*.js`（raw） | 57,035 B | **57,035 B** | ✅ Phase 5 引入 React 后**预计**升至 ≈238 KB |
+| 弹窗引用的矢量源 `icon.*.svg` | — | **3,118 B** | ✅ Parcel 的 SVGO 优化产物（颜色无损：`#0077FF`→`#07F`；`viewBox` 被 `removeViewBox` 去掉 → **实测 Chrome 会按显示尺寸重新光栅化，20px 与 120px 均与源文件渲染一致**，见 §16.6） |
+| 派生的 `assets/icon.png`（512×512 PNG） | — | **32,290 B**（RGBA 带 alpha） | ✅ 与 D1 的实测基线**完全一致** |
+| Plasmo 产出的图标 5 档 | — | 16=588 / 32=1,423 / 48=2,541 / 64=3,448 / 128=**8,284** B | ✅ 全部为新图形（旧默认约 1.4 KB） |
+
+### 16.3 清单与权限
+
+| 项 | 值 | 判定 |
+|----|----|------|
+| `manifest.permissions` | `["storage"]` | ✅ **零变化**（FR-004） |
+| `manifest.host_permissions` | `["http://*/*", "https://*/*"]` | ✅ **零变化**（FR-004） |
+| `manifest.icons` / `action.default_icon` | 5 档全部指向派生产物 | ✅ |
+| `manifest.content_scripts[].css` | `["timelens.bd1d8662.css"]` | ⚠️ **Phase 5 后 MUST 变成 `[]`**（FR-035 / SC-024 的零注入检查项） |
+
+### 16.4 仓库与文档
+
+| 项 | 基线 | 本轮实测 | 判定 |
+|----|------|---------|------|
+| `wc -c README.md` | 7,247 B | **7,247 B** | ✅ US5 重写后 MUST **≤ 7,247 B**（FR-026 / SC-015） |
+| `git ls-files assets` | `assets/icon.png` | **仅 `assets/icon.svg`**（Phase 1 起） | ✅ 仓库只有一份图标资产 |
+| 图标管线 | — | `predev` / `prebuild` → `scripts/derive-icon.mjs`；派生**幂等**；破坏 SVG → `exit 1` **且删除旧产物** | ✅ FR-003 / V7 / V8 |
+
+### 16.5 环境注记（非仓库缺陷）
+
+- 本机 `pnpm` **不在 PATH**（只有 `corepack pnpm` 可用）→ `pnpm package` 会在其内部的
+  `pnpm run build` 处失败（`sh: pnpm: command not found`）。
+  ** workaround**：`corepack pnpm exec plasmo package`。仓库的 `packageManager`
+  字段已锁 `pnpm@10.11.0`，**仓库本身无此缺陷**。
+- pnpm 10 的 `enable-pre-post-scripts` 默认为 `true` → `predev` / `prebuild`
+  **实测生效**（已用最小样例验证 `prebuild` 会先于 `build` 运行）。
+
+### 16.6 标题图标的渲染实测（2026-12-28）
+
+> 结论先行：**弹窗标题旁用的是「矢量源」，不是位图；20px 下渲染清晰。**
+
+**Plasmo / Parcel 的资产行为（实测，非推测）**
+
+| 事实 | 实测结果 |
+|------|---------|
+| Plasmo 是否把 `assets/icon.svg` 拷进产物 | **否** —— `assets/` 目录只被扫 `*.png` 作基础图标（源码 `Fc()` 只列 `.png` 名字）；产物里没有 `icon.svg` |
+| `import url from '../assets/icon.svg'` 得到什么 | Parcel 的**默认资产管线** → 产物的 **URL 字符串**（`@plasmohq/parcel-config` 只对 `react:*.svg` 特判成 React 组件） |
+| 产物里有什么 | `icon.18a49e69.svg`（**3,118 B**）+ `popup.js` 的资源映射 `{"34Q55":"icon.18a49e69.svg"}` |
+| SVGO 做了什么 | 颜色**无损**（`#0077FF` → `#07F`）、压掉 `<title>`、**去掉 `viewBox`**（SVGO 的 `removeViewBox`，因 `width`/`height` 在位） |
+
+**「`viewBox` 被去掉」是否影响 20px 的清晰度？—— 实测结论：不影响。**
+
+用本机 Chrome（headless，8× 设备像素比）把三种输入并排渲染后截图对比：
+
+| 输入 | 20px | 120px |
+|------|------|-------|
+| A：源 SVG（**带** `viewBox`） | 清晰 | 清晰 |
+| B：SVGO 产物（**无** `viewBox`） | **与 A 逐像素一致** | **与 A 逐像素一致** |
+| C：`assets/icon.png`（512px 位图） | 清晰 | 清晰 |
+
+→ Chrome 对 **SVG 图像**按**显示尺寸重新光栅化**，不是「先按 1024px 渲染再缩放」，
+所以 `viewBox` 的有无不影响最终清晰度。**因此不需要** `svgo.config.json`、
+不需要 `dangerouslySetInnerHTML`、也不需要 data URI —— `<img src={资源URL}>` 即可。
+
+**真实扩展环境下的验证**（把构建产物用 HTTP 服务起来 + 注入 `chrome.*` 桩 +
+CDP 探测 DOM，脚本不进仓库）：
+
+```text
+headerFound: true      imgFound: true
+src: "…/icon.18a49e69.svg"   naturalSize: 1024x1024   renderedSize: 20x20
+imgComplete: true      oldLucideClock: 0      brandText: "Time Lens"
+```
+
+→ 资源的 URL **在运行时正确解析**（相对 bundle 解析到扩展根），
+`<img>` 拿到 1024×1024 的自然尺寸并按 **20×20** 呈现，
+旧的 lucide `Clock` **已完全移除**（`oldLucideClock: 0`）。
+
+**深色模式**：浅色与深色两套底色各渲染一张 —— 20px 下均清晰可辨；
+深色模式下那枚浅冰蓝圆角方底会「比周围亮」，这是**规格已接受**的观感
+（「深色模式下这枚浅底图标会显得比周围亮 —— 这与『app 图标保持自己的配色』一致，
+本轮接受该观感，不做滤镜处理」），MUST NOT 加滤镜（FR-019）。
