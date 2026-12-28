@@ -36,11 +36,11 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 **Purpose**: 把「仓库只提交一份矢量源 + 位图构建期自动派生」的管线接好。此阶段**不改变任何用户可见行为**。
 
-- [ ] T001 更新 `.gitignore`：新增 `assets/icon.png`（派生产物**不入库**，FR-002 / I2）；执行 `git rm --cached assets/icon.png` 取消跟踪（仓库 MUST 只剩矢量源一份图标资产，SC-009 / I1）
-- [ ] T002 更新 `package.json` 的 `devDependencies`：新增 `sharp@0.33.5`（**精确锁定**，与 plasmo 锁定的版本一致）；MUST **NOT** 进 `dependencies`（构建期专用，不进扩展运行时 → 不违反 FR-018）；确认 `pnpm.onlyBuiltDependencies` **已含** `sharp`（MUST NOT 新增构建批准项）
-- [ ] T003 更新 `package.json` 的 `scripts`：新增 `"predev": "node scripts/derive-icon.mjs"` 与 `"prebuild": "node scripts/derive-icon.mjs"`（派生 MUST 在开发启动与构建之前**自动**发生，MUST NOT 需要人工额外跑一步，FR-003 / V6）
-- [ ] T004 创建 `scripts/derive-icon.mjs`：用 `sharp` 把 `assets/icon.svg` 光栅化为 `assets/icon.png`（**512×512**、PNG、带 alpha）；MUST **失败即失败**（非零退出码，MUST NOT 静默跳过或沿用旧产物，FR-003 / V7）；MUST **幂等**（可重复执行）；MUST 可选传入输出尺寸参数
-- [ ] T005 把用户指定的矢量源入库为 `assets/icon.svg`（**唯一真相源**）：`viewBox` = `0 0 1024 1024`、四角**完全透明**（内含一枚浅冰蓝圆角方底）、放大镜渐变起点色 = `#0077FF`（与主色天然同源）、`<title>` = `TimeLens Icon (Light)`；MUST NOT 为深色模式另做一份图形资源；MUST NOT 出现第二份手工维护的位图
+- [X] T001 更新 `.gitignore`：新增 `assets/icon.png`（派生产物**不入库**，FR-002 / I2）；执行 `git rm --cached assets/icon.png` 取消跟踪（仓库 MUST 只剩矢量源一份图标资产，SC-009 / I1）
+- [X] T002 更新 `package.json` 的 `devDependencies`：新增 `sharp@0.33.5`（**精确锁定**，与 plasmo 锁定的版本一致）；MUST **NOT** 进 `dependencies`（构建期专用，不进扩展运行时 → 不违反 FR-018）；确认 `pnpm.onlyBuiltDependencies` **已含** `sharp`（MUST NOT 新增构建批准项）
+- [X] T003 更新 `package.json` 的 `scripts`：新增 `"predev": "node scripts/derive-icon.mjs"` 与 `"prebuild": "node scripts/derive-icon.mjs"`（派生 MUST 在开发启动与构建之前**自动**发生，MUST NOT 需要人工额外跑一步，FR-003 / V6）
+- [X] T004 创建 `scripts/derive-icon.mjs`：用 `sharp` 把 `assets/icon.svg` 光栅化为 `assets/icon.png`（**512×512**、PNG、带 alpha）；MUST **失败即失败**（非零退出码，MUST NOT 静默跳过或沿用旧产物，FR-003 / V7）；MUST **幂等**（可重复执行）；MUST 可选传入输出尺寸参数
+- [X] T005 把用户指定的矢量源入库为 `assets/icon.svg`（**唯一真相源**）：`viewBox` = `0 0 1024 1024`、四角**完全透明**（内含一枚浅冰蓝圆角方底）、放大镜渐变起点色 = `#0077FF`（与主色天然同源）、`<title>` = `TimeLens Icon (Light)`；MUST NOT 为深色模式另做一份图形资源；MUST NOT 出现第二份手工维护的位图
 
 **Checkpoint**: 删掉 `assets/icon.png` 后 `pnpm build` 仍能成功 → 图标管线的「唯一真相源」成立
 

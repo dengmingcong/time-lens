@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" fill="none">
+  <title>TimeLens Icon (Light)</title>
+  <defs>
+    <!-- Outer soft ice-blue rounded square rim gradient -->
+    <linearGradient id="rimGrad" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2F7FF"/>
+      <stop offset="45%" stop-color="#E6F0FF"/>
+      <stop offset="100%" stop-color="#D2E4FF"/>
+    </linearGradient>
+
+    <!-- Subtle crisp border around outer badge -->
+    <linearGradient id="rimStrokeGrad" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DCEAFF" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#BFD7FA" stop-opacity="0.9"/>
+    </linearGradient>
+
+    <!-- Inner cool off-white to ice-blue face gradient -->
+    <linearGradient id="faceGrad" x1="512" y1="138" x2="512" y2="886" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5F9FF"/>
+      <stop offset="55%" stop-color="#ECF3FF"/>
+      <stop offset="100%" stop-color="#DCEBFF"/>
+    </linearGradient>
+
+    <!-- Subtle crisp light-blue/white highlight stroke on inner face -->
+    <linearGradient id="faceStrokeGrad" x1="512" y1="138" x2="512" y2="886" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#E2EEFF" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#C8DFFF" stop-opacity="0.85"/>
+    </linearGradient>
+
+    <!-- Electric blue to cyan gradient shared across ring and handle -->
+    <linearGradient id="lensGrad" x1="278" y1="278" x2="770" y2="770" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0077FF"/>
+      <stop offset="45%" stop-color="#009EFF"/>
+      <stop offset="100%" stop-color="#00D4FF"/>
+    </linearGradient>
+
+    <!-- Electric blue to cyan gradient for tick marks -->
+    <linearGradient id="tickGrad" x1="340" y1="340" x2="684" y2="684" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0077FF"/>
+      <stop offset="50%" stop-color="#00A6FF"/>
+      <stop offset="100%" stop-color="#00D4FF"/>
+    </linearGradient>
+
+    <!-- Center dot gradient -->
+    <linearGradient id="dotGrad" x1="486" y1="486" x2="538" y2="538" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0077FF"/>
+      <stop offset="55%" stop-color="#00A8FF"/>
+      <stop offset="100%" stop-color="#00D4FF"/>
+    </linearGradient>
+
+    <!-- Soft ice-blue shadow for inner raised face -->
+    <filter id="faceShadow" x="90" y="90" width="844" height="844" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#8EB4E8" flood-opacity="0.28"/>
+    </filter>
+
+    <!-- Subtle glow for center dot -->
+    <filter id="dotGlow" x="456" y="456" width="112" height="112" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Outer soft off-white / ice-blue rounded square badge (100% transparent outside) -->
+  <rect
+    x="100" y="100"
+    width="824" height="824"
+    rx="185" ry="185"
+    fill="url(#rimGrad)"
+    stroke="url(#rimStrokeGrad)"
+    stroke-width="2"
+  />
+
+  <!-- Inner rounded face with subtle border highlight and soft depth -->
+  <rect
+    x="138" y="138"
+    width="748" height="748"
+    rx="150" ry="150"
+    fill="url(#faceGrad)"
+    stroke="url(#faceStrokeGrad)"
+    stroke-width="3"
+    filter="url(#faceShadow)"
+  />
+
+  <!-- Magnifying glass handle (aligned 45° down-right) -->
+  <line
+    x1="664" y1="664"
+    x2="752" y2="752"
+    stroke="url(#lensGrad)"
+    stroke-width="46"
+    stroke-linecap="round"
+  />
+
+  <!-- Magnifying glass ring -->
+  <circle
+    cx="512" cy="512" r="212"
+    stroke="url(#lensGrad)"
+    stroke-width="45"
+    fill="none"
+  />
+
+  <!-- Four small blue-cyan clock tick marks inside the lens (12, 3, 6, 9 o'clock) -->
+  <g stroke="url(#tickGrad)" stroke-width="12" stroke-linecap="round">
+    <line x1="512" y1="342" x2="512" y2="375"/>
+    <line x1="682" y1="512" x2="649" y2="512"/>
+    <line x1="512" y1="682" x2="512" y2="649"/>
+    <line x1="342" y1="512" x2="375" y2="512"/>
+  </g>
+
+  <!-- Crisp dark slate-blue clock hands (~10:10) -->
+  <g stroke="#1E293B" stroke-linecap="round">
+    <!-- Hour hand -->
+    <line x1="512" y1="512" x2="424" y2="458" stroke-width="24"/>
+    <!-- Minute hand -->
+    <line x1="512" y1="512" x2="622" y2="408" stroke-width="19"/>
+  </g>
+
+  <!-- Glowing blue-to-cyan center dot -->
+  <circle
+    cx="512" cy="512" r="26"
+    fill="url(#dotGrad)"
+    filter="url(#dotGlow)"
+  />
+</svg>

@@ -26,3 +26,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# 图标派生产物（唯一真相源是 assets/icon.svg；位图由构建期自动派生）
+assets/icon.png
