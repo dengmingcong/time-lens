@@ -85,8 +85,8 @@ createRoot(mountPoint).render(createElement(OverlayRoot, props));
 
 @layer base {
   :host {
-    --primary: 214 100% 50%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 210.1 100% 52%;            /* = #0A84FF —— 与 src/style.css 同值 */
+    --primary-foreground: 0 0% 100%; /* = #FFFFFF —— 与 src/style.css 同值 */
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
     --card: 0 0% 100%;
@@ -106,12 +106,16 @@ createRoot(mountPoint).render(createElement(OverlayRoot, props));
       --border: 0 0% 24%;
       --muted: 0 0% 11%;
       --muted-foreground: 0 0% 65%;
-      --primary: 214 100% 50%;       /* 与浅色同值 */
-      --primary-foreground: 0 0% 9%;
+      --primary: 210.1 100% 52%;       /* 与浅色同值 */
+      --primary-foreground: 0 0% 100%; /* 与浅色同值 */
     }
   }
 }
 ```
+
+> ⚠️ 浮层的 `--primary` MUST 与 `src/style.css` **逐字同值**（批次② 依赖批次①）。
+> 实测值：**`210.1 100% 52%` = `#0A84FF`**、**`0 0% 100%` = `#FFFFFF`**
+> （浅深两档都相同）。详见 [brand-tokens.md](./brand-tokens.md) §1.1。
 
 | # | 规则 | 依据 |
 |---|------|------|

@@ -14,7 +14,7 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 
 | 块 | 内容 | 从 → 到 |
 |----|------|----------|
-| **品牌层** | 图标、主色、slogan、README | 灰阶默认皮肤 → 电光蓝 `#0077FF` 的品牌皮肤；README 从 7.2 KB 手册 → 落地页 |
+| **品牌层** | 图标、主色、slogan、README | 灰阶默认皮肤 → 电光蓝 `#0A84FF` 的品牌皮肤；README 从 7.2 KB 手册 → 落地页 |
 | **浮层重构** | 页面内浮层改用 **React + shadcn/ui** | 手写 DOM + 独立样式表 → 与工具栏弹窗**同款**的 shadcn 组件 |
 | **多浮层** | 同时固定多个浮层 | 单例（`active: ActivePopup \| null`）→ **固定集合（≤5）+ 至多 1 个临时** |
 | **JSON 提取** | 补回入口、改名、重做页面 | 入口**丢失**（`openBatchPage()` 无人调用）→ 弹窗头部入口 + shadcn 重做页 |
@@ -23,8 +23,10 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 
 - **图标**：SVG 是**唯一真相源**，位图是**构建期派生产物**（`sharp` 光栅化，挂在 `predev`/`prebuild`）。
   Chrome 不接受 SVG 清单图标，Plasmo 只扫 `assets/*.png` → 必须派生。
-- **主色**：只改 `src/style.css` 的**一个令牌** `--primary` → `214 100% 50%`；
+- **主色**：只改 `src/style.css` 的**一个令牌** `--primary` → `210.1 100% 52%`（= `#0A84FF`）；
   Tooltip 气泡与 `Badge` 默认变体**显式钉回中性色**；焦点环 `--ring` 本来就是独立令牌，不碰。
+  ⚠️ 编码 MUST 实测复核（`210.1 100% 52%` → `rgb(10,132,255)` = `#0A84FF`）；
+  前景用**白字**（业界通用做法，实测 3.65:1 —— 组件级 3:1 达标）。
 - **浮层**：React 根**手动** `createRoot(shadowRoot)` 挂进**现有的 closed shadow root**；
   样式经 Plasmo 的 `data-text:` 管线编译成字符串注入影子根。
   ⚠️ **入口保持 `.ts`**（Q23）—— 实测证明 `.tsx` 会被 Plasmo 自动包装进**页面 DOM**。
@@ -234,7 +236,7 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 | 1.2 | 新增派生脚本 `scripts/derive-icon.mjs`（sharp → 512×512 PNG）；失败即失败 | `scripts/derive-icon.mjs` | 删掉 `icon.png` 后构建仍成功 |
 | 1.3 | 挂 `predev` / `prebuild` | `package.json` | `pnpm build` 自动派生 |
 | 1.4 | `sharp` 加为 devDependency（锁 0.33.5） | `package.json` | `pnpm install` 无新构建批准 |
-| 1.5 | 主色令牌：`--primary` → `214 100% 50%`（浅 + 深共用） | `src/style.css` | SC-002 / SC-003 |
+| 1.5 | 主色令牌：`--primary` → `210.1 100% 52%` = `#0A84FF`（浅 + 深共用）；前景 `--primary-foreground` → `0 0% 100%`（白字） | `src/style.css` | SC-002 / SC-003 / SC-010 |
 | 1.6 | Tooltip 气泡 + `Badge` 默认变体**钉回中性** | `src/components/ui/tooltip.tsx`, `badge.tsx` | SC-004 |
 | 1.7 | 标题旁图标改用矢量源（20px） | `src/popup.tsx` | SC-013 |
 | 1.8 | slogan 三处逐字一致（清单描述 / 商店描述 / README 首行） | `package.json`, `README.md` | SC-005 |

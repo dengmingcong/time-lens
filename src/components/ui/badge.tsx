@@ -8,7 +8,12 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground hover:bg-primary/80',
+        /**
+         * 默认变体**豁免**主色（FR-009 / 契约 §1.2 / SC-004）——
+         * 保持中性色（`bg-secondary`），不跟随 `--primary` 令牌。
+         */
+        default:
+          'border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80',
         secondary:
           'border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80',
         destructive:

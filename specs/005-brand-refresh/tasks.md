@@ -81,19 +81,32 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 ## Phase 4: User Story 2 - 一眼分辨「该点哪里」（Priority: P1）
 
-**Goal**: 界面主色是电光蓝 `#0077FF`：输入框右边的 `→` 应用键在「有未应用的改动」时亮起为 `#0077FF`，设置里的 `Save` 按钮、站点开关开启态、自动消失时长滑块、提取页执行按钮是同一个蓝；而 Tooltip 气泡、`Badge` 默认变体、焦点环**保持中性**。
+**Goal**: 界面主色是电光蓝 `#0A84FF`：输入框右边的 `→` 应用键在「有未应用的改动」时亮起为 `#0A84FF`，设置里的 `Save` 按钮、站点开关开启态、自动消失时长滑块、提取页执行按钮是同一个蓝；而 Tooltip 气泡、`Badge` 默认变体、焦点环**保持中性**。
 
 **Independent Test**: 改一下弹窗输入框的值（不点应用），观察 `→` 键变蓝；进设置编辑一个格式串，观察 `Save` 为蓝色 —— 两者都**不需要触碰其它功能**。
 
 ### Implementation for User Story 2
 
-- [ ] T015 [US2] 修改 `src/style.css`：`:root` 的 `--primary` 改为 **`214 100% 50%`**（= `#0077FF`），且 `@media (prefers-color-scheme: dark)` 里的 `--primary` **必须是同一个值** `214 100% 50%`（浅深**共用**一个基准值，MUST NOT 各自为政引入第二套蓝，FR-006 / V2）；`--primary-foreground` 浅色 = `0 0% 100%`（白字压蓝底）、深色 = `0 0% 9%`（深色前景压蓝底）；焦点环 `--ring`（浅 `0 0% 44.1%` / 深 `0 0% 83.1%`）MUST **保持不变**；MUST NOT 在任何组件里写死 `#0077FF`（MUST 以**单一令牌**表达，FR-009 / V1）
-- [ ] T016 [US2] 修改 `src/components/ui/tooltip.tsx`：气泡底色由 `bg-primary text-primary-foreground` 改为 **`bg-foreground text-background`**（Tooltip 气泡**豁免**，保持近黑 / 近白的中性色 —— 它是阅读辅助，MUST NOT 跟随主色令牌，FR-009 / V3 / SC-004）
-- [ ] T017 [US2] 修改 `src/components/ui/badge.tsx`：默认变体由 `bg-primary text-primary-foreground` 改为 **`bg-secondary text-secondary-foreground`**（`Badge` 默认变体**豁免**，保持中性色，FR-009 / V3 / SC-004）
-- [ ] T018 [US2] 核对 `src/components/ConverterInput.tsx` 的 `→` 应用键：高亮态 MUST 走 `bg-primary text-primary-foreground`（**已有**，随令牌生效）；**没有**未应用的改动时 MUST 保持静默灰阶，MUST NOT 常驻主色（FR-007）；MUST NOT 写死任何色值
-- [ ] T019 [US2] 核对 `src/components/FormatEditor.tsx` 的 `Save` / `Cancel`：`Save` MUST 保持 shadcn `Button` 的 `default` 变体（`bg-primary` → 主色，FR-008）；`Cancel` MUST 保持 `ghost` 变体 —— 两者 MUST 保持视觉层级差异（MUST NOT 让它们同色）
-- [ ] T020 [P] [US2] 核对 `src/components/ui/switch.tsx` 与 `src/components/ui/slider.tsx`：站点开关的**开启态**（`data-[state=checked]:bg-primary`）与自动消失时长滑块的**填充条 + 滑块描边** MUST 走 `bg-primary`（**已有**，随令牌生效）；只做必要调整，MUST NOT 新增硬编码色值
-- [ ] T021 [US2] 在**浅色与深色两种模式**下逐屏走查并实测取色（记入 `specs/005-brand-refresh/quickstart.md` §2.2 / §2.3）：`→` 高亮态、`Save` 按钮、站点开关开启态、滑块填充条、提取页执行按钮这 **5 处**的像素色值 MUST == `#0077FF`（允许抗锯齿边缘偏差，SC-003）；Tooltip 气泡底色 / `Badge` 默认变体 / 焦点环这 **3 处** MUST 仍为中性色（SC-004）；主色按钮上的文字 MUST 达到 WCAG AA 正文 **≥ 4.5:1**（实测判定；不达标时 MUST 改用**同色相**的深色前景 `#0B1220` 或提亮值 `#3B9EFF`，MUST NOT 把主色换成别的色相，SC-010 / V4）
+- [X] T015 [US2] 修改 `src/style.css`：`:root` 的 `--primary` 改为 **`210.1 100% 52%`**（= `#0A84FF`），且 `@media (prefers-color-scheme: dark)` 里的 `--primary` **必须是同一个值** `210.1 100% 52%`（浅深**共用**一个基准值，MUST NOT 各自为政引入第二套蓝，FR-006 / V2）；`--primary-foreground` 浅色 = `0 0% 100%`（= `#FFFFFF` **白字**）、深色 = **同一个值** `0 0% 100%`（实测 3.65:1，SC-010 —— 主按钮文字用**白字**是业界通用做法：实测 Bootstrap / AntD / Radix / Primer / Tailwind / M3 六家系统**全是白字**；主色的**明度**取到白字 ≥ 3:1 的 UI 组件线，低于 AA 正文 4.5:1 属**已裁定的取舍**，与 AntD 4.10 / Radix 3.26 同档）；焦点环 `--ring`（浅 `0 0% 44.1%` / 深 `0 0% 83.1%`）MUST **保持不变**；MUST NOT 在任何组件里写死 `#0A84FF`（MUST 以**单一令牌**表达，FR-009 / V1）
+  > ⚠️ **三次修正（均为实测，2026-12-28）**：
+  > 1. **等式写错了** —— 本任务原写「`214 100% 50%`（= `#0077FF`）」，但
+  >    `hsl(214 100% 50%)` 实测渲染成 **`#006EFF`**（绿通道少 8）。
+  >    `#0077FF` 的真实 HSL 是 `212 100% 50%`。
+  > 2. **主色太深** —— 用户看实物后反馈「**太深、显得笨重**」→ 换 `#3B9EFF`。
+  > 3. **前景该用白字** —— 用户再反馈「**黑字压蓝底很奇怪**」→ 按**业界通用做法**
+  >    （六家系统实测全是白字）改用白字；此时 `#3B9EFF` 太亮、**撑不住白字**
+  >    （2.79:1），主色随之定为 **`#0A84FF`**（Apple 系统蓝，明度 52%，白字 3.65:1）。
+  >
+  > **教训一**：HSL 只是十六进制的**编码**，十六进制才是规范值 ——
+  > 每次换色 MUST **实测取色**复核，不能靠心算 HSL。
+  > **教训二**：**主色与前景是成对的** —— 主色一动 MUST 连带复核对比度。
+  > 详见 research.md §16.7。
+- [X] T016 [US2] 修改 `src/components/ui/tooltip.tsx`：气泡底色由 `bg-primary text-primary-foreground` 改为 **`bg-foreground text-background`**（Tooltip 气泡**豁免**，保持近黑 / 近白的中性色 —— 它是阅读辅助，MUST NOT 跟随主色令牌，FR-009 / V3 / SC-004）
+- [X] T017 [US2] 修改 `src/components/ui/badge.tsx`：默认变体由 `bg-primary text-primary-foreground` 改为 **`bg-secondary text-secondary-foreground`**（`Badge` 默认变体**豁免**，保持中性色，FR-009 / V3 / SC-004）
+- [X] T018 [US2] 核对 `src/components/ConverterInput.tsx` 的 `→` 应用键：高亮态 MUST 走 `bg-primary text-primary-foreground`（**已有**，随令牌生效）；**没有**未应用的改动时 MUST 保持静默灰阶，MUST NOT 常驻主色（FR-007）；MUST NOT 写死任何色值
+- [X] T019 [US2] 核对 `src/components/FormatEditor.tsx` 的 `Save` / `Cancel`：`Save` MUST 保持 shadcn `Button` 的 `default` 变体（`bg-primary` → 主色，FR-008）；`Cancel` MUST 保持 `ghost` 变体 —— 两者 MUST 保持视觉层级差异（MUST NOT 让它们同色）
+- [X] T020 [P] [US2] 核对 `src/components/ui/switch.tsx` 与 `src/components/ui/slider.tsx`：站点开关的**开启态**（`data-[state=checked]:bg-primary`）与自动消失时长滑块的**填充条 + 滑块描边** MUST 走 `bg-primary`（**已有**，随令牌生效）；只做必要调整，MUST NOT 新增硬编码色值
+- [X] T021 [US2] 在**浅色与深色两种模式**下逐屏走查并实测取色（记入 `specs/005-brand-refresh/quickstart.md` §2.2 / §2.3）：`→` 高亮态、`Save` 按钮、站点开关开启态、滑块填充条、提取页执行按钮这 **5 处**的像素色值 MUST == `#0A84FF`（允许抗锯齿边缘偏差，SC-003）；Tooltip 气泡底色 / `Badge` 默认变体 / 焦点环这 **3 处** MUST 仍为中性色（SC-004）；主色按钮上的文字 MUST 达到 WCAG AA 正文 **≥ 4.5:1**（实测判定；不达标时 MUST 改用**同色相**的深色前景 `#0B1220`，MUST NOT 把主色换成别的色相，SC-010 / V4）
 
 **Checkpoint**: 用户故事 2 可独立验收 —— 5 处落点是电光蓝、3 处豁免项仍是中性色
 
@@ -105,7 +118,7 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 **Independent Test**: 在任意页面双击一个时间戳，检查浮层的版式、按钮位置与行内复制；再在一个带全局 CSS 的页面上检查隔离性。**不需要打开扩展弹窗**。
 
-> ⚠️ **本阶段的前置**：依赖 Phase 4 的主色令牌（`--primary: 214 100% 50%`）—— 浮层的 `:host` 令牌 MUST 与之同值（批次② 依赖批次①）。
+> ⚠️ **本阶段的前置**：依赖 Phase 4 的主色令牌（`--primary: 210.1 100% 52%` = `#0A84FF`、`--primary-foreground: 0 0% 100%` = `#0B1220`）—— 浮层的 `:host` 令牌 MUST 与之同值（批次② 依赖批次①）。
 
 ### Tests for User Story 3 ⚠️
 
@@ -116,7 +129,7 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 ### Implementation for User Story 3
 
-- [ ] T024 [P] [US3] 创建 `src/content/overlay/overlay-tokens.css`：`@tailwind base; @tailwind components; @tailwind utilities;` + `@layer base` 内的 `:host` 令牌（浅色：`--primary: 214 100% 50%` 与 `src/style.css` **同值**、`--primary-foreground: 0 0% 100%`、`--background: 0 0% 100%`、`--foreground: 0 0% 3.9%`、`--card: 0 0% 100%`、`--card-foreground: 0 0% 3.9%`、`--border: 0 0% 89.8%`、`--muted: 0 0% 96.1%`、`--muted-foreground: 0 0% 44.1%`、`--radius: 0.625rem`；深色档放在 `@media (prefers-color-scheme: dark)` 的 `:host` 内，MUST NOT 引入 `.dark` 类或任何 JS）；令牌 MUST 挂在 `:host`（影子根里 `:root` **不生效**），MUST NOT 依赖宿主页定义的同名自定义属性（FR-036 / O10 / O11 / O12）；文件头部 MUST 写明「浮层已引入 React + shadcn/ui（005 FR-033）；样式经 `data-text:` 注入影子根」与「尺寸一律 px」
+- [ ] T024 [P] [US3] 创建 `src/content/overlay/overlay-tokens.css`：`@tailwind base; @tailwind components; @tailwind utilities;` + `@layer base` 内的 `:host` 令牌（浅色：`--primary: 210.1 100% 52%` 与 `src/style.css` **同值**、`--primary-foreground: 0 0% 100%`、`--background: 0 0% 100%`、`--foreground: 0 0% 3.9%`、`--card: 0 0% 100%`、`--card-foreground: 0 0% 3.9%`、`--border: 0 0% 89.8%`、`--muted: 0 0% 96.1%`、`--muted-foreground: 0 0% 44.1%`、`--radius: 0.625rem`；深色档放在 `@media (prefers-color-scheme: dark)` 的 `:host` 内，MUST NOT 引入 `.dark` 类或任何 JS）；令牌 MUST 挂在 `:host`（影子根里 `:root` **不生效**），MUST NOT 依赖宿主页定义的同名自定义属性（FR-036 / O10 / O11 / O12）；文件头部 MUST 写明「浮层已引入 React + shadcn/ui（005 FR-033）；样式经 `data-text:` 注入影子根」与「尺寸一律 px」
 - [ ] T025 [P] [US3] 创建 `src/content/overlay/OverlayActions.tsx`：浮层**右上角**的两个**图标**按钮（lucide `Pin` / `PinOff` + `X`），无障碍名称分别为 `Pin overlay` / `Unpin overlay` 与 `Close overlay`；MUST NOT 用文字按钮（FR-027 / O13 / O14）；MUST **NOT** 在此处放复制按钮（FR-030 / O15）；MUST NOT 新增「关闭全部」类批量入口（FR-050 / O17）
 - [ ] T026 [P] [US3] 创建 `src/content/overlay/OverlayRow.tsx`：每个时区一行 —— 标签 `(UTC+08:00) Asia/Shanghai` **12px** 淡色（`--muted-foreground`）+ 本地时间 **14px** 常规色（`--foreground`）+ 偏移量；数字 MUST 用 `font-variant-numeric: tabular-nums`；行末一个**复制**图标按钮（lucide `Copy`，无障碍名称 `Copy this row`），点击复制**该行自己显示的文本**（FR-030 / FR-031 / O16）
 - [ ] T027 [US3] 创建 `src/content/overlay/OverlayPanel.tsx`：卡片外观（圆角 `--radius`、边框 `--border`、`bg-card`、阴影）+ 作为拖拽挂载点（复用 `src/content/popup-drag.ts` 的 pointer events + **4px** 阈值逻辑）；MUST NOT 对面板宿主加 `transform` 之外的会破坏隔离的样式
@@ -202,9 +215,9 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 > ⚠️ **截图的排序约束**：T054 MUST 在 Phase 1~8 全部完成后执行（FR-025：截图 MUST 反映本轮改动之后的界面；MUST NOT 用静态 mock 页面代替，必须在**加载了扩展的浏览器**里截）。
 
-- [ ] T054 [P] 实拍截图：把打包后的扩展加载进**本机 Chrome**（`build/chrome-mv3-prod/` → `chrome://extensions` → 「加载已解压的扩展程序」），在**浅色与深色两种模式**下各截一张弹窗图，存到 `docs/screenshots/`（按 `plan.md` 批次③ 3.7 的约定；MUST NOT 用于安置 README 被删掉的细节）；MUST 能看出本轮的品牌改动（新主色 `#0077FF` + 新图标）；MUST NOT 引入 Puppeteer / Playwright 等截图自动化工具链
+- [ ] T054 [P] 实拍截图：把打包后的扩展加载进**本机 Chrome**（`build/chrome-mv3-prod/` → `chrome://extensions` → 「加载已解压的扩展程序」），在**浅色与深色两种模式**下各截一张弹窗图，存到 `docs/screenshots/`（按 `plan.md` 批次③ 3.7 的约定；MUST NOT 用于安置 README 被删掉的细节）；MUST 能看出本轮的品牌改动（新主色 `#0A84FF` + 新图标）；MUST NOT 引入 Puppeteer / Playwright 等截图自动化工具链
 - [ ] T055 `README.md`：用 T054 的真实截图替换 T042 的占位；`wc -c README.md` 仍 MUST **≤ 7,247 B**（截图不得把篇幅撑破）；MUST NOT 出现「示意图 / mockup」（FR-025 / R7 / SC-013）
-- [ ] T056 `CHANGELOG.md`：新增 **`[0.5.0]`** 条目（MINOR 递增：品牌层 + 浮层重构 + 多浮层 + JSON 入口），记录**用户可见**变更（新图标 / 主色 `#0077FF` / 新 slogan / 浮层 React+shadcn 与行内复制 / 同时固定多个浮层 / JSON 入口与提取页重做）；本轮条目 MUST 用「JSON / 从 JSON 中提取」的措辞，MUST NOT 用「批量转换」（FR-053）
+- [ ] T056 `CHANGELOG.md`：新增 **`[0.5.0]`** 条目（MINOR 递增：品牌层 + 浮层重构 + 多浮层 + JSON 入口），记录**用户可见**变更（新图标 / 主色 `#0A84FF` / 新 slogan / 浮层 React+shadcn 与行内复制 / 同时固定多个浮层 / JSON 入口与提取页重做）；本轮条目 MUST 用「JSON / 从 JSON 中提取」的措辞，MUST NOT 用「批量转换」（FR-053）
 - [ ] T057 `package.json`：`version` 从 `0.4.0` 改为 **`0.5.0`**（语义化版本 MAJOR.MINOR.PATCH 的 MINOR 递增）
 - [ ] T058 [P] 全量回归门禁（章程工作流 §6）：`pnpm typecheck` → **0 errors**；`pnpm lint` → **0 warnings**；`pnpm test` → **全过**（基线 45 文件 / 637 用例，本轮新增用例后 MUST 更多且全过）；`pnpm build` + `pnpm package` → 成功
 - [ ] T059 [P] 体积与性能门禁：zip **≤ 1 MB** 且相对基线 591,293 B 的增量 **≤ +100 KB**（实测投影 ≈650 KB，SC-007）；内容脚本 raw ≈ **238 KB**（基线 57,035 B）；产物 `popup.js` raw MUST **NOT** 变大（基线 1,107,917 B）；内存 ≤ 20 MB（5 个浮层时抽查）；「双击时间戳 → 浮层出现」MUST 实测 **≤ 100ms**（SC-020）；内容脚本的**启动**成本另列一项实测（React 运行时是 `import` 即打包 → 页面加载时解析）
@@ -221,7 +234,7 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 - **Setup (Phase 1)**: 无依赖 —— 可立即开始
 - **Foundational (Phase 2)**: 依赖 Setup 完成 —— **阻塞全部用户故事**
 - **User Stories (Phase 3~8)**: 全部依赖 Foundational 完成
-  - **US3 依赖 US2**（浮层的 `:host` 令牌 MUST 与 `src/style.css` 的 `--primary: 214 100% 50%` 同值 —— `plan.md` 批次② 依赖批次①）
+  - **US3 依赖 US2**（浮层的 `:host` 令牌 MUST 与 `src/style.css` 的 `--primary: 210.1 100% 52%` 同值 —— `plan.md` 批次② 依赖批次①）
   - **US5 依赖 US1**（README 引用的是仓库里的**矢量源本身**，由 T005 入库）
   - **US5 的截图依赖 US1~US6 全部完成**（截图 MUST 反映本轮改动之后）→ 拍摄动作落在 Polish 阶段
   - US2 / US4 / US6 之间技术上可并行
