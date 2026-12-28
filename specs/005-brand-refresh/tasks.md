@@ -1,0 +1,350 @@
+---
+
+description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / README / 浮层重构 / JSON 提取）"
+---
+
+# Tasks: TimeLens 品牌焕新（图标 / 主色 / Slogan / README / 浮层重构 / JSON 提取）
+
+**Input**: Design documents from `/specs/005-brand-refresh/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md
+
+**Tests**: 测试任务**包含在内**。依据：① `plan.md`「Project Structure」明确列出两个新的测试文件（`tests/unit/json-page.test.ts`、`tests/unit/content-overlay*.test.ts`）；② `spec.md`「边界情况」明确要求「补入口时 MUST 有对应的**可达性测试**（点入口 MUST 能打开提取页），MUST NOT 只测『按钮渲染出来了』」；③ 章程「开发工作流 §6 质量门禁」要求单元测试覆盖核心业务逻辑且全部通过；④ `contracts/overlay-ui.md` §5 / `contracts/json-page.md` §1.3 把可测行为写成了编号约束（O1–O24 / J1–J20）。其余靠 `quickstart.md` 的实测项与 Chrome 手工走查验收。
+
+**Organization**: 任务按用户故事分组，每个故事可独立实现、独立测试、独立交付。
+**交付批次**（`plan.md`「交付计划：三批」）：① 品牌层（US1 + US2 + US5 的文字部分）→ ② 浮层重构 + 多浮层（US3 + US4）→ ③ JSON 入口 + 提取页（US6）。**截图 MUST 在三批全部完成后才拍**（FR-025）→ 落在最后的 Polish 阶段。
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: 可并行执行（不同文件、无未完成任务的依赖）
+- **[Story]**: 所属用户故事（US1 ~ US6）；Setup / Foundational / Polish 阶段**无**故事标签
+- 描述中包含**精确文件路径**与该任务必须满足的关键约束（约束原文 MUST 逐字落进描述，不留给实现期自由裁量）
+
+## Path Conventions
+
+- **单一项目**：`src/`、`tests/`、`assets/`、`scripts/` 位于仓库根目录
+- **Plasmo 文件约定**：`src/popup.tsx`（工具栏弹窗）、`src/background.ts`（service worker）、
+  `src/contents/*.ts`（内容脚本，**入口 MUST 保持 `.ts`** → 避免 Plasmo 的 CSUI 自动包装）、
+  `src/tabs/*.tsx`（独立标签页）、`src/style.css`（全局样式）
+- **shadcn/ui 组件源码入仓**：`src/components/ui/`（`new-york` 变体），**不是**运行时依赖
+- **纯逻辑层**：`src/lib/**` —— MUST NOT 依赖 `chrome.*` 或 DOM（`src/lib/jmespath-batch.ts` 本轮**零改动**）
+- **内容脚本层**：`src/content/**` —— 本轮**推翻**「零 UI 库依赖」，改为 React + shadcn/ui
+
+---
+
+## Phase 1: Setup (共享基础设施：图标派生管线与仓库卫生)
+
+**Purpose**: 把「仓库只提交一份矢量源 + 位图构建期自动派生」的管线接好。此阶段**不改变任何用户可见行为**。
+
+- [ ] T001 更新 `.gitignore`：新增 `assets/icon.png`（派生产物**不入库**，FR-002 / I2）；执行 `git rm --cached assets/icon.png` 取消跟踪（仓库 MUST 只剩矢量源一份图标资产，SC-009 / I1）
+- [ ] T002 更新 `package.json` 的 `devDependencies`：新增 `sharp@0.33.5`（**精确锁定**，与 plasmo 锁定的版本一致）；MUST **NOT** 进 `dependencies`（构建期专用，不进扩展运行时 → 不违反 FR-018）；确认 `pnpm.onlyBuiltDependencies` **已含** `sharp`（MUST NOT 新增构建批准项）
+- [ ] T003 更新 `package.json` 的 `scripts`：新增 `"predev": "node scripts/derive-icon.mjs"` 与 `"prebuild": "node scripts/derive-icon.mjs"`（派生 MUST 在开发启动与构建之前**自动**发生，MUST NOT 需要人工额外跑一步，FR-003 / V6）
+- [ ] T004 创建 `scripts/derive-icon.mjs`：用 `sharp` 把 `assets/icon.svg` 光栅化为 `assets/icon.png`（**512×512**、PNG、带 alpha）；MUST **失败即失败**（非零退出码，MUST NOT 静默跳过或沿用旧产物，FR-003 / V7）；MUST **幂等**（可重复执行）；MUST 可选传入输出尺寸参数
+- [ ] T005 把用户指定的矢量源入库为 `assets/icon.svg`（**唯一真相源**）：`viewBox` = `0 0 1024 1024`、四角**完全透明**（内含一枚浅冰蓝圆角方底）、放大镜渐变起点色 = `#0077FF`（与主色天然同源）、`<title>` = `TimeLens Icon (Light)`；MUST NOT 为深色模式另做一份图形资源；MUST NOT 出现第二份手工维护的位图
+
+**Checkpoint**: 删掉 `assets/icon.png` 后 `pnpm build` 仍能成功 → 图标管线的「唯一真相源」成立
+
+---
+
+## Phase 2: Foundational (阻塞性前置：口径同步与回归基线)
+
+**Purpose**: 本轮**推翻了 4 条已定约定**（章程原则九）—— MUST 先把新旧口径统一，再动手实现；同时固定回归基线供每一批对照。
+
+**⚠️ CRITICAL**: 本阶段未完成前，任何用户故事都不能开始
+
+- [ ] T006 [P] 在 `specs/004-plasmo-ui-rebuild/plan.md` 的**技术约束表第 8 行**加勘误注：「内容脚本 MUST 零 UI 库依赖（MUST NOT 引入 Tailwind / shadcn / Radix）」**已被 005 推翻** —— 浮层本轮改为 React + shadcn/ui（005 FR-033）；保留历史正文不改写
+- [ ] T007 [P] 在 `specs/004-plasmo-ui-rebuild/research.md` 的 **D3 / D14** 两处加勘误注：D14 的前提「Plasmo 只为 `.tsx` 内容脚本打包 React 运行时」**已被实测推翻**（实测：`.ts` 入口 `import` React 组件后产物同样含 React，238 KB）；D3 的「内容脚本零 UI 库」约束**已被 005 推翻**；保留历史正文不改写
+- [ ] T008 在 `specs/005-brand-refresh/spec.md` 的「假设」与「非目标」两节加**作废标注**：那句「页面内浮层（`src/content/content.css`）本轮不改配色 …… MUST NOT 引入 Tailwind 依赖」已被 **Q11 裁决推翻**（浮层本轮整体重做为 React + shadcn/ui，FR-033 ~ FR-039）；同节「页面内浮层的版式与配色 MUST NOT 改动（Q1 裁决）」亦作废（FR-027 ~ FR-031）；保留历史正文不改写，只加标注
+- [ ] T009 在 `specs/005-brand-refresh/research.md` 末尾新增「§16 回归基线快照」小节，实测并记录：`pnpm test`（基线 **45 个文件 / 637 个用例全过**）、`pnpm build`（≈ 6.5s）、`pnpm package`（zip = **591,293 B**）、`wc -c README.md`（= **7,247 B**）、`build/chrome-mv3-prod/manifest.json` 的 `content_scripts[].css` 当前值、产物内 `popup.js` raw 体积（基线 **1,107,917 B**）、内容脚本 raw 体积（基线 **57,035 B**）—— 后续每一批的验收都以此为对照（SC-007 / SC-008 / SC-015）
+
+**Checkpoint**: 新旧口径无冲突、回归基线固定 —— 用户故事实现可以开始
+
+---
+
+## Phase 3: User Story 1 - 认出「这是 Time Lens」（Priority: P1）🎯 MVP
+
+**Goal**: 扩展栏、商店条目、打包产物三处显示的图标是同一张新的「放大镜里的时钟」；弹窗标题 `Time Lens` 旁是**同一只**放大镜时钟；仓库里只有一份矢量源，位图是它的**构建期派生产物**。
+
+**Independent Test**: 把新图标装到扩展上，在扩展栏图标列表中确认显示为新图即可，**不需要验证任何交互**。
+
+### Implementation for User Story 1
+
+- [ ] T010 [US1] 运行 `node scripts/derive-icon.mjs` 生成 `assets/icon.png`（512×512、PNG、带 alpha），并核验光栅化结果与契约基线一致：128px = **5,824 B** / 48px = **1,825 B** / 32px = **1,080 B** / 16px = **489 B**，四档尺寸校验通过且带 alpha；再跑 `pnpm build`，核验产物 `build/chrome-mv3-prod/manifest.json` 的 `icons` 字段有 16/32/48/64/128 五档、`action.default_icon` 指向同一组
+- [ ] T011 [US1] 做**派生失败必须中断**的负向验证：把 `assets/icon.svg` 临时破坏成非法 SVG → `pnpm build` MUST 以**非零退出码**中断，MUST NOT 静默沿用上一轮的旧产物；恢复矢量源后重新构建 MUST 成功（契约 §3.1 / A3、FR-003 / V7 / V8）
+- [ ] T012 [US1] 更新 `src/popup.tsx` 的标题区（第 628–629 行附近）：把 lucide `Clock` 组件换成**直接引用矢量源 `assets/icon.svg` 本身**的 `<img>`（经 Plasmo 的资源管线取 URL；若根 `assets/` 目录不可直接导入，则用 `chrome.runtime.getURL('icon.svg')` 或等价方式引用**同一份**矢量源 —— MUST NOT 复制出第二份文件）；渲染尺寸 MUST 为 **20px**（16px 下放大镜环与时针会糊成一团）；MUST NOT 引用派生的 `assets/icon.png`；MUST NOT 残留 `lucide-react` 的 `Clock` 导入
+- [ ] T013 [US1] 调整 `src/popup.tsx` 标题区新图标的呈现样式：MUST NOT 加任何滤镜（深浅滤镜会破坏蓝青渐变）；浅色与深色模式下 MUST 清晰可辨；MUST NOT 出现「突兀的白色方块」—— SVG 的**透明角**与浅冰蓝圆角方底 MUST 保留（FR-019）
+- [ ] T014 [US1] 做仓库与产物的一致性核对：`git ls-files assets` MUST 只返回 `assets/icon.svg`（MUST NOT 有 `icon.png`）；产物中 MUST NOT 残留旧图标（换图后 MUST NOT 有旧图以别的名字继续被打包，I3 / SC-009）；扩展栏 / 商店条目 / 产物三处 MUST 是**同一张**图（SC-001 / I4）
+
+**Checkpoint**: 用户故事 1 可独立验收 —— 扩展栏图标是新的放大镜时钟，且它只有一份来源
+
+---
+
+## Phase 4: User Story 2 - 一眼分辨「该点哪里」（Priority: P1）
+
+**Goal**: 界面主色是电光蓝 `#0077FF`：输入框右边的 `→` 应用键在「有未应用的改动」时亮起为 `#0077FF`，设置里的 `Save` 按钮、站点开关开启态、自动消失时长滑块、提取页执行按钮是同一个蓝；而 Tooltip 气泡、`Badge` 默认变体、焦点环**保持中性**。
+
+**Independent Test**: 改一下弹窗输入框的值（不点应用），观察 `→` 键变蓝；进设置编辑一个格式串，观察 `Save` 为蓝色 —— 两者都**不需要触碰其它功能**。
+
+### Implementation for User Story 2
+
+- [ ] T015 [US2] 修改 `src/style.css`：`:root` 的 `--primary` 改为 **`214 100% 50%`**（= `#0077FF`），且 `@media (prefers-color-scheme: dark)` 里的 `--primary` **必须是同一个值** `214 100% 50%`（浅深**共用**一个基准值，MUST NOT 各自为政引入第二套蓝，FR-006 / V2）；`--primary-foreground` 浅色 = `0 0% 100%`（白字压蓝底）、深色 = `0 0% 9%`（深色前景压蓝底）；焦点环 `--ring`（浅 `0 0% 44.1%` / 深 `0 0% 83.1%`）MUST **保持不变**；MUST NOT 在任何组件里写死 `#0077FF`（MUST 以**单一令牌**表达，FR-009 / V1）
+- [ ] T016 [US2] 修改 `src/components/ui/tooltip.tsx`：气泡底色由 `bg-primary text-primary-foreground` 改为 **`bg-foreground text-background`**（Tooltip 气泡**豁免**，保持近黑 / 近白的中性色 —— 它是阅读辅助，MUST NOT 跟随主色令牌，FR-009 / V3 / SC-004）
+- [ ] T017 [US2] 修改 `src/components/ui/badge.tsx`：默认变体由 `bg-primary text-primary-foreground` 改为 **`bg-secondary text-secondary-foreground`**（`Badge` 默认变体**豁免**，保持中性色，FR-009 / V3 / SC-004）
+- [ ] T018 [US2] 核对 `src/components/ConverterInput.tsx` 的 `→` 应用键：高亮态 MUST 走 `bg-primary text-primary-foreground`（**已有**，随令牌生效）；**没有**未应用的改动时 MUST 保持静默灰阶，MUST NOT 常驻主色（FR-007）；MUST NOT 写死任何色值
+- [ ] T019 [US2] 核对 `src/components/FormatEditor.tsx` 的 `Save` / `Cancel`：`Save` MUST 保持 shadcn `Button` 的 `default` 变体（`bg-primary` → 主色，FR-008）；`Cancel` MUST 保持 `ghost` 变体 —— 两者 MUST 保持视觉层级差异（MUST NOT 让它们同色）
+- [ ] T020 [P] [US2] 核对 `src/components/ui/switch.tsx` 与 `src/components/ui/slider.tsx`：站点开关的**开启态**（`data-[state=checked]:bg-primary`）与自动消失时长滑块的**填充条 + 滑块描边** MUST 走 `bg-primary`（**已有**，随令牌生效）；只做必要调整，MUST NOT 新增硬编码色值
+- [ ] T021 [US2] 在**浅色与深色两种模式**下逐屏走查并实测取色（记入 `specs/005-brand-refresh/quickstart.md` §2.2 / §2.3）：`→` 高亮态、`Save` 按钮、站点开关开启态、滑块填充条、提取页执行按钮这 **5 处**的像素色值 MUST == `#0077FF`（允许抗锯齿边缘偏差，SC-003）；Tooltip 气泡底色 / `Badge` 默认变体 / 焦点环这 **3 处** MUST 仍为中性色（SC-004）；主色按钮上的文字 MUST 达到 WCAG AA 正文 **≥ 4.5:1**（实测判定；不达标时 MUST 改用**同色相**的深色前景 `#0B1220` 或提亮值 `#3B9EFF`，MUST NOT 把主色换成别的色相，SC-010 / V4）
+
+**Checkpoint**: 用户故事 2 可独立验收 —— 5 处落点是电光蓝、3 处豁免项仍是中性色
+
+---
+
+## Phase 5: User Story 3 - 页面内浮层与工具栏弹窗同款（Priority: P1）
+
+**Goal**: 页面内浮层改用 **React + shadcn/ui** 实现，与工具栏弹窗肉眼同款；右上角是「固定 / 关闭」两个**图标**按钮；每个时区行末尾有一个**行内复制**图标，复制的是该行自己的文本；宿主页的 CSS 进不来也出不去。
+
+**Independent Test**: 在任意页面双击一个时间戳，检查浮层的版式、按钮位置与行内复制；再在一个带全局 CSS 的页面上检查隔离性。**不需要打开扩展弹窗**。
+
+> ⚠️ **本阶段的前置**：依赖 Phase 4 的主色令牌（`--primary: 214 100% 50%`）—— 浮层的 `:host` 令牌 MUST 与之同值（批次② 依赖批次①）。
+
+### Tests for User Story 3 ⚠️
+
+> **NOTE: 先写测试并确认其失败，再实现**
+
+- [ ] T022 [P] [US3] 创建 `tests/unit/content-overlay-react.test.ts`：覆盖 —— 浮层渲染出卡片外观 + 每时区一行 + 右上角**两个**图标按钮（`Pin` / `X`，MUST NOT 存在文字按钮，MUST NOT 存在浮层级复制按钮）+ 每行末尾一个**复制**图标 + 四个按钮的无障碍名称（`Pin overlay` / `Unpin overlay` / `Close overlay` / `Copy this row`）+ 点某行的复制图标后复制的是**该行自己**的文本（MUST NOT 是第一行，FR-030 / FR-031 / O15 / O16）
+- [ ] T023 [P] [US3] 创建 `tests/unit/content-overlay-isolation.test.ts`：覆盖 —— 影子根为 **closed** 模式（MUST NOT 改成 open，O2）+ 宿主用 `all: initial` 阻断宿主页继承（O3 / FR-038）+ 宿主 `id` **唯一化**（`timelens-root-<n>`，MUST NOT 复用同一个 id，FR-042 / O4）+ 浮层样式 MUST **不出现 `rem` 单位**（一律 px，FR-037 / O6）+ 设计令牌定义在 **`:host`** 上而非 `:root`（FR-036 / O10）+ 浮层销毁时调用 `root.unmount()`（MUST NOT 留下孤儿节点，V15 / O5）
+
+### Implementation for User Story 3
+
+- [ ] T024 [P] [US3] 创建 `src/content/overlay/overlay-tokens.css`：`@tailwind base; @tailwind components; @tailwind utilities;` + `@layer base` 内的 `:host` 令牌（浅色：`--primary: 214 100% 50%` 与 `src/style.css` **同值**、`--primary-foreground: 0 0% 100%`、`--background: 0 0% 100%`、`--foreground: 0 0% 3.9%`、`--card: 0 0% 100%`、`--card-foreground: 0 0% 3.9%`、`--border: 0 0% 89.8%`、`--muted: 0 0% 96.1%`、`--muted-foreground: 0 0% 44.1%`、`--radius: 0.625rem`；深色档放在 `@media (prefers-color-scheme: dark)` 的 `:host` 内，MUST NOT 引入 `.dark` 类或任何 JS）；令牌 MUST 挂在 `:host`（影子根里 `:root` **不生效**），MUST NOT 依赖宿主页定义的同名自定义属性（FR-036 / O10 / O11 / O12）；文件头部 MUST 写明「浮层已引入 React + shadcn/ui（005 FR-033）；样式经 `data-text:` 注入影子根」与「尺寸一律 px」
+- [ ] T025 [P] [US3] 创建 `src/content/overlay/OverlayActions.tsx`：浮层**右上角**的两个**图标**按钮（lucide `Pin` / `PinOff` + `X`），无障碍名称分别为 `Pin overlay` / `Unpin overlay` 与 `Close overlay`；MUST NOT 用文字按钮（FR-027 / O13 / O14）；MUST **NOT** 在此处放复制按钮（FR-030 / O15）；MUST NOT 新增「关闭全部」类批量入口（FR-050 / O17）
+- [ ] T026 [P] [US3] 创建 `src/content/overlay/OverlayRow.tsx`：每个时区一行 —— 标签 `(UTC+08:00) Asia/Shanghai` **12px** 淡色（`--muted-foreground`）+ 本地时间 **14px** 常规色（`--foreground`）+ 偏移量；数字 MUST 用 `font-variant-numeric: tabular-nums`；行末一个**复制**图标按钮（lucide `Copy`，无障碍名称 `Copy this row`），点击复制**该行自己显示的文本**（FR-030 / FR-031 / O16）
+- [ ] T027 [US3] 创建 `src/content/overlay/OverlayPanel.tsx`：卡片外观（圆角 `--radius`、边框 `--border`、`bg-card`、阴影）+ 作为拖拽挂载点（复用 `src/content/popup-drag.ts` 的 pointer events + **4px** 阈值逻辑）；MUST NOT 对面板宿主加 `transform` 之外的会破坏隔离的样式
+- [ ] T028 [US3] 创建 `src/content/overlay/OverlayRoot.tsx`：React 根组件，props 为 `rows`（各时区行）/ `pinned` / `onPin` / `onUnpin` / `onClose` / `onCopy`；组合 `OverlayPanel` + `OverlayActions` + N × `OverlayRow`；MUST NOT 在此组件里读写 `chrome.storage`
+- [ ] T029 [US3] 修改 `src/content/popup-host.ts`：`createPopupHost()` 的 `host.id` 从写死的 `'timelens-root'` 改为**唯一化**的 `timelens-root-<n>`（递增计数器；多个宿主 id 重复是非法 HTML，且按 id 查询只命中第一个，FR-042 / O4）；保留 closed shadow root（`attachShadow({ mode: 'closed' })`）与宿主的 `all: initial` + 逐条 `!important` 隔离写法（O2 / O3）
+- [ ] T030 [US3] 修改 `src/contents/timelens.ts`（入口**保持 `.ts`**，MUST NOT 改成 `.tsx` —— Plasmo 会把 `.tsx` 内容脚本自动包装进**页面 DOM**，与 FR-034 直接冲突）：**移除** `import '../content/content.css'`（普通 import 会把 Tailwind preflight 投进宿主页，MUST 只保留 `data-text:` 导入，O8 / O9）；改用 `createElement()` + `createRoot(shadowRoot)` **手动**挂载 `OverlayRoot`（入口是 `.ts` → 不能写 JSX）；MUST 显式 `import` React 运行时并管理卸载（`root.unmount()`，FR-039 / O1 / V15）；更新文件头部注释（「入口**仍为 `.ts`**：实测证明 `.tsx` 会被 Plasmo 自动包装进页面 DOM（005 Q23）；React 组件另放 `src/content/overlay/*.tsx`」）
+- [ ] T031 [US3] 删除 `src/content/content.css`（手写样式表整体废弃）：`.tl-panel` / `.tl-row` / `.tl-action[data-active]` 与旧蓝 **`#2563eb`** 全部移除，MUST NOT 保留第二份样式表；样式来源改为 `src/content/overlay/overlay-tokens.css`，`src/contents/timelens.ts` 的 `data-text:` 导入路径 MUST 同步更新
+- [ ] T032 [US3] 修改 `src/content/popup-render.ts` 与 `src/content/popup-actions.ts`：行渲染交给 React 组件；**保留** `positionPopup` 的定位 / 翻转 / 夹取逻辑与 `writeToClipboard`（`navigator.clipboard` 主路径 + `execCommand` 回退 + **200ms** 抑制窗口）；浮层级复制按钮 MUST **移除**（下沉到行内，FR-030 / O15）；复制内容来源改为**该行自己**的文本（FR-031 / O16）
+- [ ] T033 [US3] 修改 `src/content/popup-drag.ts` 与 `src/content/popup-content.ts`：拖拽逻辑（pointer events + **4px** 阈值、只移动面板的 `transform`）保留，改为由 React 面板挂载；`buildZoneRows` / `shouldRefreshOnChange` 保留（「格式在浮层创建时定格、时区清单是实时的」的刷新语义 MUST 不变，FR-045 / V22）
+
+**Checkpoint**: 用户故事 3 可独立验收 —— 浮层与弹窗肉眼同款、按钮全是图标、复制在行内、样式双向隔离
+
+---
+
+## Phase 6: User Story 4 - 同时钉住几个时间戳对照看（Priority: P1）
+
+**Goal**: 页面上可以同时存在**多个已固定的浮层**；双击新时间戳不会顶掉、不会关闭其中任何一个；固定上限 **5** 个，超出时移除最早固定的那个并给可见提示。
+
+**Independent Test**: 在任意页面依次双击三个时间戳并固定每一个，观察前两个浮层是否还在；再逐个关闭。**不需要打开扩展弹窗**。
+
+### Tests for User Story 4 ⚠️
+
+- [ ] T034 [P] [US4] 创建 `tests/unit/content-overlay-multi.test.ts`：覆盖 —— 双击新时间戳**不动**任何已固定浮层（位置 / 内容 / 固定状态都不变，V18 / O18）+ 未固定的临时浮层被新浮层顶掉（V19 / O19）+ 固定到第 6 个时**最早固定**的那个被移除（V20 / O20）+ 取消固定只影响它自己（V21 / O21）+ 站点被关停 / 扩展被禁用时销毁**全部**浮层（V21 / O22）+ 时区列表变化时刷新**全部**浮层而格式仍按「创建时定格」（V22 / O23）+ 每个浮层独立的宿主 id / 计时器 / 拖动（FR-043 / O21）
+
+### Implementation for User Story 4
+
+- [ ] T035 [US4] 修改 `src/contents/timelens.ts`：把单例 `active: ActivePopup | null` 改为**固定集合 + 至多一个临时浮层** —— `pinned: OverlayInstance[]`（**上限 5**，队首 = 最早固定）+ `temp: OverlayInstance | null`（至多 1 个）；双击新时间戳 MUST 只顶掉 `temp`，**一个已固定的都不动**（FR-040 / FR-041 / V18 / V19 / O18 / O19）
+- [ ] T036 [US4] 修改 `src/content/auto-dismiss.ts`：把「每浮层各起一份」改为**共享** —— **1** 份全局 `MutationObserver(document.body)`（回调只置 dirty 标志）+ **1** 个全局 rAF 循环（遍历所有浮层逐个判定）；样式 MUST 用**同一个** `CSSStyleSheet`（`adoptedStyleSheets`）或同一份共享字符串引用，MUST NOT 每个影子根各存一份完整副本（FR-046 / V24 / O-共享表 / SC-024）
+- [ ] T037 [US4] 修改 `src/content/detector.ts`：把「排除来自弹窗的事件」从「当前那一个宿主」改为排除**全部**宿主 —— `getPopupHosts: () => OverlayInstance[]`，判定 MUST 用 `event.composedPath().includes(host)` 对**任一**宿主命中即排除（closed 影子根会把 `event.target` 重定向到宿主元素）；点第 2 个浮层 MUST NOT 被误判为「一次新选择」而冒出第 6 个浮层（SC-025 / O §5.3）
+- [ ] T038 [US4] 修改 `src/content/popup-host.ts` 与 `src/contents/timelens.ts`：站点被关停 / 扩展被禁用时 MUST 销毁**全部**浮层（`pinned` + `temp`，MUST NOT 只销毁当前那个，FR-044 / V21 / O22）；时区列表变化时 MUST 刷新**全部**已打开的浮层（显示格式仍按「创建时定格」处理，FR-045 / V22 / O23）
+- [ ] T039 [US4] 修改 `src/content/overlay/OverlayActions.tsx` 与 `src/contents/timelens.ts`：固定 / 取消固定 / 关闭三个动作 MUST **只作用于目标浮层**（一个浮层的「取消固定」MUST NOT 影响其它浮层，FR-043 / O21）；取消固定后该浮层**重新计满**一个完整的自动消失时长（不恢复剩余时间）；固定到第 **6** 个时 MUST 移除**最早固定**的那个并给用户一句**可见提示**（英文，如 `Pinned limit reached — the oldest pinned overlay was removed.`），MUST NOT 静默移除一个用户特意固定下来的浮层（FR-047 / V20 / O20 / SC-022）
+- [ ] T040 [US4] 修改 `src/content/overlay/OverlayPanel.tsx` 与 `src/content/popup-render.ts`：每个浮层 MUST 出现在**它自己**被双击的位置附近（沿用现有的定位与翻转逻辑）；MUST NOT 为「避免互相遮挡」把固定浮层挪到别处，MUST NOT 自动错开（FR-049 / V14 / O24）；在其中一个浮层上拖动时 MUST 只有它移动（FR-043）
+
+**Checkpoint**: 用户故事 4 可独立验收 —— 三个浮层能并存、第 6 个有可见提示、关站时一起消失
+
+---
+
+## Phase 7: User Story 5 - 第一次认识 TimeLens（Priority: P2）
+
+**Goal**: 仓库首页是一张**落地页**：图标 + 新 slogan + 一句话简介（含触发方式）+ 真实截图 + 两节功能清单（`## Features` 10 条 + `## Interaction details` 14 条）；商店条目描述与 README 首行与 slogan **逐字一致**。
+
+**Independent Test**: 只看 README 首屏，验证标语、图标、截图、清单四件齐全；再拿两节清单**逐条**对一遍实际界面（主 10 + 交互 14），正文说清了怎么用即可，**不需要安装扩展**。
+
+### Implementation for User Story 5
+
+- [ ] T041 [US5] 更新 `package.json`：`description` 与 `manifest.description` 改为 **"Zoom into any moment, across the time zones you follow."**（新 slogan，62 字符）；MUST 与 README 首行**逐字一致**（FR-010 / FR-011 / V10 / SC-005）；MUST NOT 出现「同一个产品两套说法」
+- [ ] T042 [US5] 重写 `README.md` 为落地页结构，依次为：`# TimeLens` → **引用仓库里的矢量源本身**的图标图（`assets/icon.svg`，GitHub 能直接渲染 SVG，MUST NOT 另存一份位图，FR-014 / R8）→ slogan 引用行 → 一句话简介（**含触发方式：双击 / 选中文本**，MUST NOT 留下 slogan 未写操作方式的信息断层，FR-016 / R15）→ **真实截图**（本任务先放占位与图片路径；实际拍摄见 Polish 阶段 T054 —— 截图 MUST 反映**本轮全部改动之后**的界面，FR-025 / R7）→ `## Features` → `## Interaction details` → `## Permissions, and why they are needed` → `## Install from source` → `## Development` → `## License`（FR-020 / R1）
+- [ ] T043 [US5] 填写 `README.md` 的两节清单：`## Features` **10 条**（Two-way conversion · Two input modes · Up to 4 time zones · Multi-dimensional search · Your own date & time formats · Double-click any timestamp · Full format · Pin several at once · Extract from JSON · On by default everywhere）+ `## Interaction details` **14 条**（Jump to now · Digit counter · Enter commits · Native date & time picker · Continent grouping + Recent · Drag to reorder · Delete in place · Copy a row · Live preview · Remembered globally · Drag, pin, copy, dismiss · The JSON never leaves the tab · Auto-dismiss 1–10 s · Follows your system theme），每条 MUST 是「**粗体小标题 + 一句说明**」的紧凑结构、整节一屏内扫完（FR-022 / FR-023）；两节 MUST 合起来覆盖 v0.4.0 的**每一个**用户可见能力且**不重复**（FR-023 / R9 / R10）；MUST **删除**原 `## Features` 下的 5 个 `###` 长文小节（Two-way converter / Your time-zone list / Your own date-time formats / On-page overlay / Batch conversion，FR-024 / R3 / SC-014）；MUST **删除** `## Development` 下的「Repository layout」代码树，但**保留**命令清单与 Tech stack 表（FR-026a / R4）
+- [ ] T044 [US5] 对 `README.md` 做事实核对与篇幅验收：时区上限 MUST 写 **4**（实现 `MAX_TIMEZONES = 4`；现行 README 写的「Up to 5」是**事实错误**，FR-013 / R13）；技术栈与命令清单 MUST 与仓库现状一致（FR-015 / R14）；MUST NOT 出现「Batch conversion / 批量转换」（FR-053）；`wc -c README.md` MUST **≤ 7,247 B**（FR-026 / R6 / SC-015）
+
+**Checkpoint**: 用户故事 5 可独立验收 —— README 是落地页、两节清单无遗漏无重复、篇幅不增
+
+---
+
+## Phase 8: User Story 6 - 从 JSON 里把时间戳挑出来（Priority: P2）
+
+**Goal**: 弹窗头部有一个 **JSON** 入口；点它在新标签页打开提取页（标题 `Time Lens — JSON`）；用户粘贴 JSON、写一条 JMESPath 表达式，结果以 **shadcn 表格**呈现，每行末尾一个行内复制图标。
+
+**Independent Test**: 从弹窗头部点 JSON 入口 → 在打开的页面粘贴 JSON + 表达式 → 看到结果表 → 复制其中一行。**不需要改动任何设置**。
+
+### Tests for User Story 6 ⚠️
+
+- [ ] T045 [P] [US6] 把 `tests/unit/batch-page.test.ts` 改名为 `tests/unit/json-page.test.ts`（并更新其引用）：覆盖 `JSON_PAGE_PATH === 'tabs/json.html'`、`openJsonPage()` MUST 用 `chrome.tabs.create({ url, active: false })`（MUST NOT 用 `window.open`；`active: true` 会激活新标签页 → 弹窗销毁 → JS 上下文销毁 → 回调永不触发，J1 / J2）
+- [ ] T046 [P] [US6] 创建 `tests/unit/json-entry-reachable.test.ts`：覆盖弹窗头部渲染出 **JSON** 入口（lucide `Braces` 图标按钮）+ tooltip 文本 `JSON` + 无障碍名称 `aria-label="JSON"`；**点击**它 MUST 真能打开提取页（`chrome.tabs.create` 被调用且 URL 正确）—— MUST NOT 只测「按钮渲染出来了」（这个入口在 v0.4.0 就是「函数活着但没人调用」而丢失的，J §1.3）
+- [ ] T047 [P] [US6] 扩展 `tests/unit/jmespath-batch.test.ts`（**保留**既有全部用例，MUST NOT 修改任何断言）：作为 JMESPath 引擎**零回归**的守门（FR-057 / J11 / SC-030）
+
+### Implementation for User Story 6
+
+- [ ] T048 [US6] 把 `src/shared/batch-page.ts` 改名为 `src/shared/json-page.ts`：导出 `JSON_PAGE_PATH = 'tabs/json.html'` 与 `openJsonPage()`（MUST 用 `chrome.tabs.create` + `active: false`）；MUST NOT 保留 `BATCH_PAGE_PATH` / `openBatchPage()`（FR-058）
+- [ ] T049 [US6] 修改 `src/popup.tsx` 的头部：在品牌名右侧、齿轮按钮旁加一个 **JSON** 入口 —— `Button` 的 `ghost` / `icon-sm` 变体 + lucide **`Braces`** 图标（JSON / 花括号意象，语义 unmistakable）+ shadcn `Tooltip` 文本 **`JSON`** + `aria-label="JSON"`；点击调用 `openJsonPage()`；MUST NOT 做成「只有图标、悬停也不说是什么」的按钮（FR-051 / FR-052 / J §1.1）
+- [ ] T050 [P] [US6] 创建 `src/components/ui/textarea.tsx` 与 `src/components/ui/table.tsx`：从 shadcn 官方 registry 的 **`new-york`** 变体直取源码入库（`https://ui.shadcn.com/r/styles/new-york/textarea.json` / `table.json`）；两个组件**零依赖**（MUST NOT 装 shadcn CLI —— 它会带一整棵依赖树 + 网络）；MUST NOT 自行发明第二套组件（FR-055 / J5 / J6）
+- [ ] T051 [US6] 把 `src/tabs/batch.tsx` 改名为 `src/tabs/json.tsx` 并**整页重做**：`Textarea`（JSON 输入）+ `InputGroup`（表达式输入 + 执行按钮）+ `Alert`（**英文内联**错误提示，MUST NOT 用 `alert()` / `confirm()`，MUST **NOT** 清空已粘贴的 JSON）+ `Badge` × N（结果数 / 跳过数）+ `Separator` + `Table`（结果表）+ 每行末尾一个**行内复制**图标（复制**该行显示的文本**，与浮层、弹窗时区行的复制行为一致）+ 分页（**200 条/页**）；页面标题 `Time Lens — JSON`；页首说明 MUST 说清「粘贴 JSON，用一条 JMESPath 表达式指出时间戳所在的位置，按你配置的时区列表逐个转换」+「会话只保存在这个标签页里，关掉即消失」；MUST NOT 残留裸 `<textarea>` / 裸 `<table>`（FR-054 / FR-055 / FR-056 / J4 / J7 / J8 / J9）
+- [ ] T052 [US6] 核对 `src/lib/jmespath-batch.ts` **零改动**：查询语言 MUST 保持 **JMESPath**，MUST NOT 更换引擎或语法（FR-057 / J10 / J11）；章程「附加约束 · 功能边界」**无需修订**
+- [ ] T053 [US6] 全项目措辞与文件名清查：`rg -n "Batch conversion|批量转换" src/ tests/ README.md` MUST **无命中**（FR-053 / SC-027）；文件名 MUST NOT 继续出现 `batch`（`tabs/batch.*` → `tabs/json.*`，FR-058）；「隐私 / 数据不出本机」这类价值承诺 MUST NOT 在 README 的两节清单里重复陈述（FR-023d / R11）
+
+**Checkpoint**: 用户故事 6 可独立验收 —— 弹窗里的 JSON 入口点得开，提取页是 shadcn 组件，行为零回归
+
+---
+
+## Phase 9: Polish & Cross-Cutting Concerns
+
+**Purpose**: 跨故事的收尾 —— 截图、变更日志、版本号、体积与性能门禁、发布前清单。
+
+> ⚠️ **截图的排序约束**：T054 MUST 在 Phase 1~8 全部完成后执行（FR-025：截图 MUST 反映本轮改动之后的界面；MUST NOT 用静态 mock 页面代替，必须在**加载了扩展的浏览器**里截）。
+
+- [ ] T054 [P] 实拍截图：把打包后的扩展加载进**本机 Chrome**（`build/chrome-mv3-prod/` → `chrome://extensions` → 「加载已解压的扩展程序」），在**浅色与深色两种模式**下各截一张弹窗图，存到 `docs/screenshots/`（按 `plan.md` 批次③ 3.7 的约定；MUST NOT 用于安置 README 被删掉的细节）；MUST 能看出本轮的品牌改动（新主色 `#0077FF` + 新图标）；MUST NOT 引入 Puppeteer / Playwright 等截图自动化工具链
+- [ ] T055 `README.md`：用 T054 的真实截图替换 T042 的占位；`wc -c README.md` 仍 MUST **≤ 7,247 B**（截图不得把篇幅撑破）；MUST NOT 出现「示意图 / mockup」（FR-025 / R7 / SC-013）
+- [ ] T056 `CHANGELOG.md`：新增 **`[0.5.0]`** 条目（MINOR 递增：品牌层 + 浮层重构 + 多浮层 + JSON 入口），记录**用户可见**变更（新图标 / 主色 `#0077FF` / 新 slogan / 浮层 React+shadcn 与行内复制 / 同时固定多个浮层 / JSON 入口与提取页重做）；本轮条目 MUST 用「JSON / 从 JSON 中提取」的措辞，MUST NOT 用「批量转换」（FR-053）
+- [ ] T057 `package.json`：`version` 从 `0.4.0` 改为 **`0.5.0`**（语义化版本 MAJOR.MINOR.PATCH 的 MINOR 递增）
+- [ ] T058 [P] 全量回归门禁（章程工作流 §6）：`pnpm typecheck` → **0 errors**；`pnpm lint` → **0 warnings**；`pnpm test` → **全过**（基线 45 文件 / 637 用例，本轮新增用例后 MUST 更多且全过）；`pnpm build` + `pnpm package` → 成功
+- [ ] T059 [P] 体积与性能门禁：zip **≤ 1 MB** 且相对基线 591,293 B 的增量 **≤ +100 KB**（实测投影 ≈650 KB，SC-007）；内容脚本 raw ≈ **238 KB**（基线 57,035 B）；产物 `popup.js` raw MUST **NOT** 变大（基线 1,107,917 B）；内存 ≤ 20 MB（5 个浮层时抽查）；「双击时间戳 → 浮层出现」MUST 实测 **≤ 100ms**（SC-020）；内容脚本的**启动**成本另列一项实测（React 运行时是 `import` 即打包 → 页面加载时解析）
+- [ ] T060 [P] 页面零注入核对：`build/chrome-mv3-prod/manifest.json` 的 `content_scripts[].css` MUST 为 **`[]`**（Tailwind preflight MUST NOT 投进宿主页，FR-035 / O9 / A11）
+- [ ] T061 跑 `specs/005-brand-refresh/quickstart.md` 的全量验证（§1 构建门禁 / §2 品牌层 / §3 浮层 / §4 JSON 提取 / §5 回归对照 / §6 体积与性能），把实测结果与偏差写回该文件；任何不达标项 MUST 显式记录处理方式
+- [ ] T062 发布前清单（章程工作流 §8）：确认权限画像**未增加**（`permissions = ["storage"]`、`host_permissions = ["http://*/*","https://*/*"]` 不变，FR-004）；商店条目的图标 / 描述 / slogan 与仓库**逐字一致**；包体积未超限；README 的截图与文案与产物一致
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: 无依赖 —— 可立即开始
+- **Foundational (Phase 2)**: 依赖 Setup 完成 —— **阻塞全部用户故事**
+- **User Stories (Phase 3~8)**: 全部依赖 Foundational 完成
+  - **US3 依赖 US2**（浮层的 `:host` 令牌 MUST 与 `src/style.css` 的 `--primary: 214 100% 50%` 同值 —— `plan.md` 批次② 依赖批次①）
+  - **US5 依赖 US1**（README 引用的是仓库里的**矢量源本身**，由 T005 入库）
+  - **US5 的截图依赖 US1~US6 全部完成**（截图 MUST 反映本轮改动之后）→ 拍摄动作落在 Polish 阶段
+  - US2 / US4 / US6 之间技术上可并行
+- **Polish (Phase 9)**: 依赖全部用户故事完成
+
+### User Story Dependencies
+
+- **US1 (P1)**: Foundational 完成后即可开始 —— 不依赖其他故事
+- **US2 (P1)**: Foundational 完成后即可开始 —— 不依赖其他故事
+- **US3 (P1)**: 依赖 US2 的主色令牌（值层面的依赖，实现上可与 US2 同批完成）—— 不依赖 US1/US4/US5/US6
+- **US4 (P1)**: 依赖 US3 的浮层 React 层（宿主 / 面板 / 行 / 操作按钮）—— 不依赖 US1/US2/US5/US6
+- **US5 (P2)**: 依赖 US1 的矢量源入库（T005）—— 不依赖 US2/US3/US4/US6
+- **US6 (P2)**: Foundational 完成后即可开始 —— 不依赖 US1~US5（但 US2 的主色令牌会连带生效于提取页执行按钮）
+
+### Within Each User Story
+
+- 测试 MUST 先写并确认**失败**，再实现（仅 T022 / T023 / T034 / T045 / T046 / T047 六项有新增测试任务）
+- 纯逻辑层 → 令牌层 → 组件层 → 入口装配
+- 故事完成后 MUST 独立验收（`quickstart.md` 对应章节）再进入下一条
+
+### Parallel Opportunities
+
+- Phase 1 的 T002 / T003 同文件（`package.json`）→ **串行**；T004 依赖 T002 的 `sharp` 可用
+- Phase 2 的 T006 / T007 可并行（不同文件）；T008 / T009 串行
+- Phase 3 的 T010 / T011 可并行（不同验证动作）
+- Phase 5 的 T022 / T023 / T024 / T025 / T026 可并行（不同新文件）；T027 依赖 T026；T028 依赖 T024~T027；T029~T033 在 T028 之后串行
+- Phase 6 的 T034 可与 T035 并行启动（测试先行）
+- Phase 8 的 T045 / T046 / T047 / T050 可并行（不同文件）；T048 / T049 / T051 串行（都触及 `src/popup.tsx` / 命名）
+- Phase 9 的 T054 / T058 / T059 / T060 可并行（只读验证与截图）
+- **不同用户故事可由不同人并行推进**（前提是 Foundational 已完成，且 US3 已拿到 US2 的令牌值）
+
+---
+
+## Parallel Example: User Story 3
+
+```bash
+# 测试先行（并行，不同文件）：
+Task: "创建 tests/unit/content-overlay-react.test.ts"
+Task: "创建 tests/unit/content-overlay-isolation.test.ts"
+
+# 组件与令牌并行（不同新文件）：
+Task: "创建 src/content/overlay/overlay-tokens.css"
+Task: "创建 src/content/overlay/OverlayActions.tsx"
+Task: "创建 src/content/overlay/OverlayRow.tsx"
+
+# 随后串行装配：
+Task: "创建 src/content/overlay/OverlayPanel.tsx"（依赖 OverlayRow）
+Task: "创建 src/content/overlay/OverlayRoot.tsx"（依赖上面四个）
+Task: "修改 src/content/popup-host.ts"（host.id 唯一化）
+Task: "修改 src/contents/timelens.ts"（手动 createRoot + 只留 data-text: 导入）
+Task: "删除 src/content/content.css"（手写样式表整体废弃）
+Task: "修改 src/content/popup-render.ts / popup-actions.ts / popup-drag.ts / popup-content.ts"
+```
+
+---
+
+## Parallel Example: User Story 6
+
+```bash
+# 测试与组件先行（并行，不同文件）：
+Task: "把 tests/unit/batch-page.test.ts 改名为 tests/unit/json-page.test.ts"
+Task: "创建 tests/unit/json-entry-reachable.test.ts"
+Task: "创建 src/components/ui/textarea.tsx 与 table.tsx"
+
+# 随后串行装配（共享 src/popup.tsx 与命名）：
+Task: "把 src/shared/batch-page.ts 改名为 src/shared/json-page.ts"
+Task: "修改 src/popup.tsx 加 JSON 入口"
+Task: "把 src/tabs/batch.tsx 改名为 src/tabs/json.tsx 并整页重做"
+Task: "全项目措辞与文件名清查"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1)
+
+1. 完成 Phase 1: Setup
+2. 完成 Phase 2: Foundational（CRITICAL —— 阻塞所有故事）
+3. 完成 Phase 3: User Story 1
+4. **STOP and VALIDATE**: 独立验收用户故事 1（扩展栏图标 = 新图，且只有一份来源）
+
+> 本轮**没有**停在 US1 —— `plan.md`「交付计划」已把本轮拆成**三批**（章程原则四「最小可用优先交付」）。
+> 下面的批次切点即发布切点：
+>
+> | 批次 | 内容 | 对应阶段 | 风险 |
+> |------|------|----------|------|
+> | ① 品牌层 | 图标派生管线 + 主色令牌 + 标题旁图标 + slogan + README（文字部分） | Phase 1 + 2 + 3 + 4 + 7 | **零**（不改任何行为） |
+> | ② 浮层重构 + 多浮层 | React + shadcn 浮层 + 多浮层共存 + 行内复制 | Phase 5 + 6 | **高**（浮层是主频界面） |
+> | ③ JSON 入口 + 提取页 | 弹窗头部入口 + 提取页 shadcn 重做 + 改名 | Phase 8 | 中（独立闭环） |
+> | 发布收尾 | 截图 + CHANGELOG + 版本号 + 门禁 | Phase 9 | — |
+
+### Incremental Delivery（三批上线）
+
+1. Phase 1 + Phase 2 → 管线与口径就位
+2. Phase 3 (US1) + Phase 4 (US2) + Phase 7 (US5 的文字部分) → **批次①可上线**（零行为风险）
+3. Phase 5 (US3) + Phase 6 (US4) → **批次②**（行为风险最高，单独验收与发布）
+4. Phase 8 (US6) → **批次③**
+5. Phase 9 → 补拍截图（**必须晚于 ①②③**）→ 跑全量门禁 → 发布 **v0.5.0**
+
+### Parallel Team Strategy
+
+With multiple developers:
+
+1. 团队一起完成 Phase 1 + Phase 2
+2. Foundational 完成后：
+   - 开发 A：US1 + US2（共享 `package.json` 与 `src/style.css`）
+   - 开发 B：US3 + US4（浮层是同一条线，US4 紧跟 US3）
+   - 开发 C：US5（README 独立文件；截图等 Phase 9）
+   - 开发 D：US6（`src/popup.tsx` 与 A 有交叠 → A 完成后再动头部，或由同一人负责）
+3. 各故事独立完成与集成，Phase 9 统一收尾
+
+---
+
+## Notes
+
+- **[P]** = 不同文件、无未完成任务的依赖
+- **[Story]** 标签映射到 spec.md 的用户故事，用于可追溯性
+- 每个用户故事 MUST 能独立完成与独立测试
+- 实现前 MUST 确认测试失败（仅限六项新增测试任务）
+- 每个任务或逻辑分组完成后提交（章程原则十二：改动 MUST 先经用户审阅再入 Git 历史）
+- 任何 checkpoint 都可停下验收
+- 避免：模糊任务、同文件并发冲突、破坏故事独立性的跨故事依赖
+- **章程 v1.8.0 的附加约束是本清单的硬约束** —— 实现期 MUST NOT 引入与章程冲突的行为
+  （权限画像零变化、`src/lib/jmespath-batch.ts` 零改动、界面文案英文、JMESPath 不换引擎）
+- **本轮推翻的已定约定**（原则九）已拆成 T006 / T007 / T008 三个显式同步任务 —— MUST 逐条落地，不得跳过
