@@ -93,11 +93,11 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 | 指标 | 目标 | v0.4.0 实测 | 本轮 |
 |------|------|-----------|------|
 | 弹窗呈现延迟 | ≤ 100ms | 已达标 | MUST NOT 劣化 |
-| **浮层出现延迟** | ≤ 100ms（章程） | 已达标 | **引入 React 后 MUST 实测**（SC-020） |
+| **浮层出现延迟** | ≤ 100ms（章程） | 已达标 | **引入 React 后 MUST 实测**（SC-020）—— 实测见 research.md D6-b |
 | 时区检索响应 | ≤ 100ms | ≈66 ms | 不变 |
-| 包体积（zip） | ≤ 1 MB | **591,293 B**（0.56 MB） | 实测投影 **≈650 KB** ✅ |
-| 内容脚本体积（raw） | — | **57,035 B** | **238 KB**（实测：React + Tailwind 字符串） |
-| 弹窗 bundle（raw） | MUST NOT 变大 | **1,107,917 B** | 本轮**不改**组件树 → MUST NOT 变大 |
+| 包体积（zip） | ≤ 1 MB | **591,293 B**（0.56 MB） | **实测 770,760 B（73.5%）** ✅ —— 比投影的 ≈650 KB 大，差值全在 React 运行时（见 research.md D6-b） |
+| 内容脚本体积（raw） | — | **57,035 B** | **实测 886,246 B**（其中 react-dom 占 820 KB；压缩后仅 190,827 B）—— 计划里「238 KB」的投影**低估了 React 19** |
+| 弹窗 bundle（raw） | MUST NOT 变大 | **1,107,917 B** | **实测 1,110,493 B（+2,576 B）** —— 其中 +1,756 B 是 minifier 改名噪声、+820 B 是 US1 的图标；**零新逻辑** |
 | 扩展图标（raw） | — | 1,963 B | 32,290 B（512×512 派生）→ zip **+6,206 B** |
 
 **Constraints**:
@@ -249,7 +249,7 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 |---|------|---------|------|
 | 2.1 | `assets` 无关；新建 `src/content/overlay/overlay-tokens.css`（`@tailwind` + `:host` 令牌） | 新文件 | D4 实测对照 |
 | 2.2 | `popup-host.ts`：`host.id` 唯一化；暴露 `shadow` 供 React 挂载 | `src/content/popup-host.ts` | FR-042 |
-| 2.3 | 新建 React 组件：`OverlayRoot` / `OverlayPanel` / `OverlayRow` / `OverlayActions` | `src/content/overlay/*.tsx` | FR-033 |
+| 2.3 | 新建 React 组件：`OverlayRoot` / `OverlayPanel` / `OverlayRow` / `OverlayActions`（+ `overlay-classes.ts`：shadcn `Button` 的 px 覆盖类名） | `src/content/overlay/*.tsx` | FR-033 |
 | 2.4 | 行内复制（每个时区行一个图标） | `OverlayRow.tsx` | FR-030 / FR-031 |
 | 2.5 | 右上角两个图标按钮（Pin / Close），带无障碍名称 | `OverlayActions.tsx` | FR-027 / FR-028 |
 | 2.6 | 入口 `timelens.ts`：**移除**普通 `import '../content/content.css'`，只保留 `data-text:`；改用 `createElement()` 手动 `createRoot(shadowRoot)` | `src/contents/timelens.ts` | FR-034 / FR-035 / FR-039 |
@@ -282,11 +282,11 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 
 | # | 被推翻的约定 | 同步对象 | 同步动作 |
 |---|-------------|---------|---------|
-| 1 | 内容脚本 MUST 零 UI 库依赖（MUST NOT 引入 Tailwind / shadcn / Radix） | `src/content/content.css` 头部约束注释 | 改为「浮层已引入 React + shadcn/ui（005 FR-033）；样式经 `data-text:` 注入影子根」 |
-| 1b | 同上 | `specs/004-plasmo-ui-rebuild/plan.md`（技术约束表第 8 行）、`research.md`（D3 / D14） | 加**勘误注**「该约束已被 005 推翻」，保留历史正文不改写 |
-| 2 | 内容脚本入口 MUST 是 `.ts`（决策 D14） | `src/contents/timelens.ts` 头部注释 | 改为「入口**仍为 `.ts`**：实测证明 `.tsx` 会被 Plasmo 自动包装进页面 DOM（005 Q23）；React 组件另放 `src/content/overlay/*.tsx`」 |
-| 3 | 页面内浮层的版式与配色 MUST NOT 改动（Q1 裁决） | `src/content/content.css` 头部注释 | 随 #1 一并改写 |
-| 4 | 浮层里的旧蓝 `#2563eb` MUST NOT 改（Q1 裁决） | `src/content/content.css`（`.tl-action[data-active]`） | 本轮整体重做 → 旧规则连同旧样式表一起移除，改用主色令牌 |
+| 1 | 内容脚本 MUST 零 UI 库依赖（MUST NOT 引入 Tailwind / shadcn / Radix） | ~~`src/content/content.css` 头部约束注释~~ → **`src/content/overlay/overlay-tokens.css` 头部**（旧样式表已整体删除，见第 4 行） | ✅ **已完成** —— 改为「浮层已引入 React + shadcn/ui（005 FR-033）；样式经 `data-text:` 注入影子根」 |
+| 1b | 同上 | `specs/004-plasmo-ui-rebuild/plan.md`（技术约束表第 8 行）、`specs/004-plasmo-ui-rebuild/research.md`（D3 / D14） | ✅ **已完成** —— 勘误注已加（「该约束已被 005 推翻」），历史正文保留不改写 |
+| 2 | 内容脚本入口 MUST 是 `.ts`（决策 D14） | `src/contents/timelens.ts` 头部注释 | ✅ **已完成** —— 改为「入口**仍为 `.ts`**：实测证明 `.tsx` 会被 Plasmo 自动包装进页面 DOM（005 Q23）；React 组件另放 `src/content/overlay/*.tsx`」 |
+| 3 | 页面内浮层的版式与配色 MUST NOT 改动（Q1 裁决） | ~~`src/content/content.css` 头部约束注释~~ → **同 #1** | ✅ **已完成** —— 随 #1 一并改写（该文件已删除） |
+| 4 | 浮层里的旧蓝 `#2563eb` MUST NOT 改（Q1 裁决） | ~~`src/content/content.css`（`.tl-action[data-active]`）~~ | ✅ **已完成** —— 旧样式表整体删除（`.tl-panel` / `.tl-row` / `.tl-action[data-active]` 与 `#2563eb` 全部消失），改用 `--primary` 令牌 |
 
 > 同步动作归属：**批次 ② 的任务 2.10**（代码注释）与**批次 ② 的 1b**（历史文档勘误注）。
 
@@ -353,6 +353,7 @@ src/
 │       ├── OverlayPanel.tsx  #    卡片外观
 │       ├── OverlayRow.tsx    #    时区行 + 行内复制
 │       ├── OverlayActions.tsx#    右上角图标按钮
+│       ├── overlay-classes.ts#    shadcn Button 的 px 覆盖类名（rem 档 MUST 覆盖掉）
 │       └── overlay-tokens.css#    @tailwind 指令 + :host 令牌（深色档）
 ├── tabs/
 │   ├── json.tsx              # 🆕 改名 + 整页重做（原 batch.tsx）

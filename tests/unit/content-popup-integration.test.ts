@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { selectAndDetect, setupContentScriptEnvironment } from '../helpers/content-script';
+import {
+  getPopupHost,
+  selectAndDetect,
+  setupContentScriptEnvironment,
+} from '../helpers/content-script';
 
 /**
  * 内容脚本的端到端接线回归测试（缺陷修复：弹窗显示「当前时间」而非被选中的时间戳）。
@@ -48,12 +52,12 @@ describe('内容脚本 —— 弹窗显示被选中的时间戳', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    const host = document.getElementById('timelens-root');
+    const host = getPopupHost();
     expect(host).not.toBeNull();
 
     const shadow = host?.shadowRoot;
-    const timeText = shadow?.querySelector('.tl-time')?.textContent ?? '';
-    const labelText = shadow?.querySelector('.tl-label')?.textContent ?? '';
+    const timeText = shadow?.querySelector('[data-slot="overlay-time"]')?.textContent ?? '';
+    const labelText = shadow?.querySelector('[data-slot="overlay-label"]')?.textContent ?? '';
 
     expect(timeText).toBe(`${EXPECTED_TIME} +0800`);
     // FR-052：页面内浮层使用与主页一致的**完整格式**

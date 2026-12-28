@@ -1,7 +1,7 @@
 /**
- * 弹窗宿主与 Shadow DOM 隔离。
+ * 浮层宿主与 Shadow DOM 隔离。
  *
- * 决策依据：research.md D8（Chrome 158 + CDP 实测）。
+ * 决策依据：research.md D8（Chrome 158 + CDP 实测）；契约：contracts/overlay-ui.md §1.1。
  *
  * 关键点：
  * 1. `all: initial` 阻断宿主页的样式继承（页面 `body{font:16px Arial}` 不会渗入）。
@@ -12,16 +12,18 @@
  *    `transform`/`filter` 形成 stacking context，会把 `position: fixed` 的后代困住。
  * 5. 宿主**绝不可**加 `transform` —— 那会创建 stacking context，毁掉隔离前提。
  * 6. 影子根用 `mode: 'closed'`，宿主页拿不到 `host.shadowRoot`。
+ * 7. 宿主的 `id` **唯一化**（`timelens-root-<n>`）—— 多个浮层共存时，
+ *    重复的 id 是非法 HTML，且按 id 查询只会命中第一个（FR-042 / O4）。
+ * 8. `all: initial` **不重置自定义属性** → 影子根里 `:host` 上的令牌
+ *    依然生效，两者不冲突（research.md D4 实测）。
  */
 
-/** 弹窗宿主。 */
+/** 浮层宿主。 */
 export interface PopupHost {
   /** 宿主元素（挂在 `document.documentElement` 上）。 */
   host: HTMLDivElement;
-  /** 影子根（closed 模式）。 */
+  /** 影子根（closed 模式）—— React 的挂载点在这里面。 */
   shadow: ShadowRoot;
-  /** 弹窗面板（位于影子根内，可拖动）。 */
-  panel: HTMLDivElement;
 }
 
 /** 宿主的关键样式：一律 `!important`，逐条用 `setProperty` 写入以确保优先级。 */
@@ -40,11 +42,20 @@ const HOST_STYLES: ReadonlyArray<[string, string]> = [
 ];
 
 /**
- * 创建弹窗宿主（宿主 + 影子根 + 面板）并挂载到 `document.documentElement`。
+ * 宿主 id 的递增序号 —— 保证同一个页面里的多个宿主 id 各不相同（FR-042 / O4）。
+ */
+let hostSequence = 0;
+
+/**
+ * 创建浮层宿主（宿主 + closed 影子根）并挂载到 `document.documentElement`。
+ *
+ * ⚠️ 面板由 **React** 渲染（`OverlayPanel`），MUST NOT 在这里再手写一个面板 ——
+ *   那样影子根里会有两份面板。
  */
 export function createPopupHost(): PopupHost {
   const host = document.createElement('div');
-  host.id = 'timelens-root';
+  hostSequence += 1;
+  host.id = `timelens-root-${hostSequence}`;
 
   for (const [property, value] of HOST_STYLES) {
     host.style.setProperty(property, value, 'important');
@@ -52,16 +63,12 @@ export function createPopupHost(): PopupHost {
 
   const shadow = host.attachShadow({ mode: 'closed' });
 
-  const panel = document.createElement('div');
-  panel.className = 'tl-panel';
-  shadow.appendChild(panel);
-
   document.documentElement.appendChild(host);
 
-  return { host, shadow, panel };
+  return { host, shadow };
 }
 
-/** 移除弹窗宿主（幂等）。 */
+/** 移除浮层宿主（幂等）。 */
 export function removePopupHost(host: HTMLDivElement): void {
   host.remove();
 }

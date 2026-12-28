@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { selectAndDetect, setupContentScriptEnvironment } from '../helpers/content-script';
+import {
+  getPopupHost,
+  selectAndDetect,
+  setupContentScriptEnvironment,
+} from '../helpers/content-script';
 
 /**
  * 内容脚本 —— 页面内浮层用**全局选中的那个**格式（不再按站点记）。
@@ -42,10 +46,10 @@ describe('内容脚本 —— 用**全局选中的那个**格式', () => {
     selectAndDetect(SELECTED_RAW);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    const host = document.getElementById('timelens-root');
+    const host = getPopupHost();
     expect(host).not.toBeNull();
 
-    const timeText = host?.shadowRoot?.querySelector('.tl-time')?.textContent ?? '';
+    const timeText = host?.shadowRoot?.querySelector('[data-slot="overlay-time"]')?.textContent ?? '';
 
     // 1704700800 → Asia/Shanghai = 2024-01-08 16:00:00 → 美式格式 = 01/08/2024 04:00 PM
     expect(timeText).toContain('01/08/2024 04:00 PM');

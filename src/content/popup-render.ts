@@ -1,5 +1,5 @@
 /**
- * 弹窗内容渲染与定位。
+ * 浮层的**定位**（内容渲染已交给 React，见 `src/content/overlay/`）。
  *
  * 渲染契约（v0.4.0 / FR-052）：每行 = 「完整格式标签 + 本地时间」，
  * 其中完整格式标签为 `UTC 偏移 + IANA 标识`
@@ -10,7 +10,7 @@
  * 下方空间不足时翻转到上方，最后统一夹取到视口内。
  */
 
-/** 弹窗中的一行。 */
+/** 浮层中的一行。 */
 export interface ZoneRow {
   /** IANA 时区 ID。 */
   timezoneId: string;
@@ -24,7 +24,7 @@ export interface ZoneRow {
   isPrimary?: boolean;
 }
 
-/** 弹窗与选区之间的间距（像素）。 */
+/** 浮层与选区之间的间距（像素）。 */
 const VIEWPORT_MARGIN = 8;
 
 /**
@@ -38,51 +38,11 @@ export function clampToViewport(value: number, min: number, max: number): number
 }
 
 /**
- * 渲染弹窗内容（通用多行）。
- *
- * 内容区会被完全替换 —— 同一时刻只应存在一个弹窗，新识别结果直接覆盖旧内容。
- */
-export function renderZoneRows(container: HTMLElement, rows: ZoneRow[]): void {
-  container.textContent = '';
-
-  for (const row of rows) {
-    const line = document.createElement('div');
-    line.className = 'tl-row';
-
-    // 第 1 行：完整格式标签（UTC 偏移 + IANA 标识）
-    const label = document.createElement('div');
-    label.className = 'tl-label';
-
-    const offset = document.createElement('span');
-    offset.className = 'tl-label-offset';
-    offset.textContent = `(${row.utcOffsetLabel}) `;
-
-    const zone = document.createElement('span');
-    zone.className = 'tl-label-zone';
-    zone.textContent = row.timezoneId;
-
-    label.append(offset, zone);
-
-    // 第 2 行：本地时间 + 偏移量
-    const time = document.createElement('div');
-    time.className = 'tl-time';
-    time.textContent = row.dateTimeText;
-
-    const shift = document.createElement('span');
-    shift.className = 'tl-shift';
-    shift.textContent = row.offsetText;
-
-    time.append(' ', shift);
-
-    line.append(label, time);
-    container.appendChild(line);
-  }
-}
-
-/**
- * 按选区矩形定位弹窗。
+ * 按选区矩形定位浮层面板。
  *
  * 下方空间不足时翻转到选区上方；随后统一夹取到视口内。
+ *
+ * ⚠️ 只移动影子根内的面板，绝不动宿主（宿主带 transform 会毁掉隔离前提）。
  */
 export function positionPopup(panel: HTMLElement, rect: DOMRect): void {
   const width = panel.offsetWidth;
@@ -107,6 +67,5 @@ export function positionPopup(panel: HTMLElement, rect: DOMRect): void {
     window.innerHeight - height - VIEWPORT_MARGIN,
   );
 
-  // 只移动影子根内的面板，绝不动宿主（宿主带 transform 会毁掉隔离前提）
   panel.style.transform = `translate(${left}px, ${clampedTop}px)`;
 }

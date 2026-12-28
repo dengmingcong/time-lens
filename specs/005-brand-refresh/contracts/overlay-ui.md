@@ -65,6 +65,7 @@ createRoot(mountPoint).render(createElement(OverlayRoot, props));
 | # | 规则 | 依据 |
 |---|------|------|
 | O7 | 样式 MUST 以**字符串**形式注入影子根内（`data-text:` 机制） | FR-035 |
+| O7b | 注入 MUST 走 **`adoptedStyleSheets`**（构造样式表），MUST NOT 用 `<style>` 元素 —— 后者会被**页面的 CSP** 挡掉 | 实测（见下） |
 | O8 | MUST **移除**普通 `import '../content/content.css'` | 见 §2.2 |
 | O9 | MUST NOT 经清单的 `css` 键投放（那是页面文档，不是影子根） | FR-035 |
 
@@ -74,6 +75,22 @@ createRoot(mountPoint).render(createElement(OverlayRoot, props));
 |---------|---------------------------|------|
 | `import '../content/x.css'` + `data-text:` | `["x.<hash>.css"]` | Tailwind **preflight 注入宿主页** → 宿主页的 `h1`/`p`/`button` 被重置 ❌ |
 | **只** `data-text:` | `[]` | 产物里**没有** CSS 资产 → 宿主页零污染 ✅ |
+
+### 2.2b ⚠️ 为什么 MUST 用 `adoptedStyleSheets`（实测）
+
+浮层活在**别人的页面**里 → **页面自己的 CSP 会管到浮层**。实测一个带
+`Content-Security-Policy: default-src 'self'; style-src 'self'` 的页面
+（GitHub / X / 银行等都有这种严格 CSP）：
+
+| 注入方式 | 面板背景 | 圆角 | 阴影 |
+|---------|---------|------|------|
+| `<style>` 元素 | `rgba(0,0,0,0)`（**透明**） | `0px` | `none` |
+| `adoptedStyleSheets` | `rgb(255,255,255)` | `10px` | 有 ✅ |
+
+→ `<style>` 元素**被页面 CSP 挡掉了**（样式文本确实注入了 26 KB，但浏览器不应用）
+→ 浮层在严格 CSP 的站点上**完全没有样式**。
+而 `new CSSStyleSheet()` + `replaceSync()` 构造出来的样式表**不是资源**，
+**不受页面 CSP 约束** → 同样的页面下样式照常生效（真实内容脚本 + 隔离世界实测 ✅）。
 
 ### 2.3 令牌 MUST 定义在 `:host`
 
@@ -94,7 +111,7 @@ createRoot(mountPoint).render(createElement(OverlayRoot, props));
     --border: 0 0% 89.8%;
     --muted: 0 0% 96.1%;
     --muted-foreground: 0 0% 44.1%;
-    --radius: 0.625rem;
+    --radius: 10px;   /* ⚠️ px，不是 0.625rem —— 见下方「为什么一律 px」 */
   }
 
   @media (prefers-color-scheme: dark) {
@@ -117,11 +134,22 @@ createRoot(mountPoint).render(createElement(OverlayRoot, props));
 > 实测值：**`210.1 100% 52%` = `#0A84FF`**、**`0 0% 100%` = `#FFFFFF`**
 > （浅深两档都相同）。详见 [brand-tokens.md](./brand-tokens.md) §1.1。
 
+> ⚠️ **`--radius` MUST 是 px（不是 `0.625rem`）** —— 本契约早先写的是
+> `0.625rem`（与 `src/style.css` 逐字同源），但那**会**随宿主页的根字号漂移：
+> 宿主页一句 `html { font-size: 20px }` 就把浮层圆角变成 12.5px。
+> `rem` 永远按**文档根元素**解析，而宿主的 `all: initial` **保护不了** `rem`
+> （`all` 不重置自定义属性，`rem` 与自定义属性无关）→ 影子根里**没有任何办法**
+> 把 `rem` 固定住 → 与 FR-037 / O6「一律 px」直接冲突。
+> **取更强的那条 MUST**：`0.625rem` @ 16px == `10px` → 写 `10px`（数值等价，
+> 视觉与工具栏弹窗一致）。
+
 | # | 规则 | 依据 |
 |---|------|------|
 | O10 | 令牌 MUST 定义在 `:host`（影子根里 `:root` 不生效） | FR-036 |
 | O11 | MUST NOT 依赖宿主页定义的同名自定义属性 | FR-036 |
 | O12 | 深色 MUST 用 `@media (prefers-color-scheme: dark)`，MUST NOT 引入 `.dark` 类或任何 JS | 沿用既有约定 |
+| O25 | MUST 同步 `src/style.css` 的 `* { @apply border-border }` —— 否则 Tailwind preflight 的默认边框色 `#e5e7eb` 会在深色模式下留下一条刺眼的亮线 | 实测发现 |
+| O26 | 拖拽 MUST NOT 捕获**可交互元素**上的指针 —— 指针捕获一旦生效，后续的 `click` 会被**重定向到面板**，按钮永远收不到 click | 实测发现（见 D6-b） |
 
 > **为什么 `:host` 压得住继承**：CSS 自定义属性**跨影子边界继承**；
 > `:host` 上的**显式声明**永远压过继承值（实测 `:host{--primary:…}` 生效）。
@@ -135,6 +163,7 @@ createRoot(mountPoint).render(createElement(OverlayRoot, props));
 | 元素 | 规格 |
 |------|------|
 | 卡片 | 圆角 `--radius`、边框 `--border`、`bg-card`、阴影 |
+| **头部** | 品牌图标（20px）+ 标题「**Time Lens**」（**16px / 600**，`--foreground`）在左 + 浮层级动作在右 |
 | 时区标签 | **12px** 淡色（`--muted-foreground`）：`(UTC+08:00)` + `Asia/Shanghai` |
 | 本地时间 | **14px** 常规色（`--foreground`）+ 偏移量 |
 | 数字 | `font-variant-numeric: tabular-nums` |
@@ -154,15 +183,70 @@ createRoot(mountPoint).render(createElement(OverlayRoot, props));
 | 关闭 | 右上角 X 图标 | 销毁这一个浮层 | 既有（不动） |
 | 自动消失 | 计时器到期 | 关闭**这一个**浮层 | 既有（不动） |
 | 位置失效 | 宿主被页面摘除 / 锚点移除 / 矩形塌缩 / 位移 > 2px | 关闭**这一个**浮层 | 既有（不动） |
-| **复制** | 每行末尾的 Copy 图标 | 复制**该行自己**显示的文本 | **本轮改**（FR-030/031） |
+| **复制** | 每行**日期时间同一行**末尾的 Copy 图标 | 复制**该行自己**显示的文本 | **本轮改**（FR-030/031） |
 
 ### 4.1 按钮形态（FR-027 / FR-028）
 
 | 按钮 | 位置 | 形态 | 无障碍名称 |
 |------|------|------|-----------|
-| Pin / Unpin | **浮层右上角** | **图标**（lucide `Pin` / `PinOff`） | `Pin overlay` / `Unpin overlay` |
-| Close | **浮层右上角** | **图标**（lucide `X`） | `Close overlay` |
-| Copy | **每个时区行内**（该行时间之后） | **图标**（lucide `Copy`） | `Copy this row` |
+| Pin / Unpin | **浮层顶部一行**（工具条行，右对齐） | **图标 · 圆形**（lucide `Pin` / `PinOff`） | `Pin overlay` / `Unpin overlay` |
+| Close | **浮层顶部一行**（工具条行，右对齐） | **图标 · 圆形**（lucide `X`） | `Close overlay` |
+
+> ⚠️ **头部 MUST 带标题** —— 没有标题的头部行只剩右边的图标 → 卡片顶部左侧
+> 空着一块，图标与下面的正文脱节（用户实测反馈：「右上角的图标和下面部分不协调」
+> /「加了横线也不够协调」）。业界的头部模型（PatternFly「Card actions can be
+> placed in the card header even without a `<CardTitle>`」、Carbon `CardHeader actions`、
+> SAP Fiori、ServiceNow Horizon）**都带标题**。
+>
+> ⚠️ 标题用**品牌名「Time Lens」**（与工具栏弹窗的头部同款，FR-029），而不是
+> 原始时间戳 —— 时间戳长度不可控（选中 `2024-01-08 16:00:00` 这类长文本会把
+> 卡片撑宽）。
+>
+> ⚠️ 标题 MUST 用 **16px / 600** —— 正文的本地时间是 **14px / 400 / `--foreground`**
+> （规格硬性规定，FR-052）→ 标题若也用 14px，就只差一档字重，在 14px 上几乎
+> 看不出层级（用户实测反馈：「标题和内容对比不是特别明显」）。
+> → 层级靠「**尺寸 + 字重**」两层拉开：Prisma 的 shadcn 层级表（Dialog 标题
+> 18px/600 vs 描述 14px/400）、Keystone（Title Medium 16px vs Body Medium 14px）、
+> 飞书气泡卡片（「内容复杂、需要强化标题时用 16px Medium」）。
+> → 图标 **20px** 正好合规（BlendIcons：「16px 文字配 20px 图标」）。
+
+> ⚠️ **头部下方 MUST NOT 有分割线** —— 头部有了标题与图标之后，
+> 一条线显得多余（用户实测反馈：「这条横线感觉怪怪的，应该可以去掉」）。
+>
+> ⚠️ **品牌图标 MUST 用 `react:` 管线**（Plasmo 把 SVG 转成 React 组件），
+> MUST NOT 用「取 URL」那条路径 —— 浮层活在**页面**里，页面的 CSP 会管到它：
+> `<img src="chrome-extension://…">` 需要 `web_accessible_resources`（清单改动）
+> 且仍可能被 `img-src` 挡掉，`data:` URI 同样被挡；而**内联的 SVG 标记不是
+> 资源** → 不受 CSP 约束。
+> ⚠️ `viewBox` MUST 显式补上 —— Parcel 的 SVGO 会剥掉它（research.md §16.6），
+> 而**内联**的 SVG 没有 `viewBox` 就只裁剪、不缩放。
+| Copy | **每个时区行的日期时间同一行**（紧跟偏移量） | **图标 · 圆角矩形**（lucide `Copy`） | `Copy this row` |
+
+> ⚠️ **圆形 vs 圆角矩形不是随手选的** —— 业界惯例：
+> **角落**的动作/关闭按钮一律**圆形**
+> （Radix 官方示例 `.PopoverClose { border-radius: 100% }`、
+> Growthbook 的 `variant="ghost" radius="full"`），
+> 而**行内**的图标按钮走**圆角矩形**
+> （Maersk / Zendesk / PatternFly 的 inline icon button）。
+> → 浮层的角落按钮用 `rounded-full`，行内复制按钮用 shadcn 默认的圆角矩形。
+
+> ⚠️ **为什么动作按钮「独占顶部一行」而不是「和某个时区同行」或「绝对定位在角落」** ——
+> 两种做法业界都有，本浮层选了「工具条行」：
+>
+> | 做法 | 业界依据 | 问题 |
+> |------|----------|------|
+> | **绝对定位在角落** + 第一行标签横向让位 | Radix 官方示例 `.PopoverClose { position:absolute; top:5px; right:5px }`、Growthbook `top:8/right:8`、Atom Learning「距右上角 2px」+「容器右侧留 40px」 | 按钮仍与**第一行标签同高** → 视觉上像「那一行的控件」（用户反馈：「固定和关闭按钮和时区在一行不好吧」） |
+> | **和第一行标签同行**（`justify-between`） | ServiceNow `PopoverHeader`（本轮一度采用） | 同样与某个时区同行 → 同上 |
+> | ✅ **独占顶部一行**（右对齐，与内容只差 2px） | ServiceNow「把它包进 `PopoverHeader` → 角落关闭按钮」 | —— |
+>
+> 「固定 / 关闭」作用于**整个浮层**，MUST NOT 与某个时区的数据同行。
+> ⚠️ 同时 MUST NOT 在按钮**下方**留一条竖向空白带 → 卡片顶部左侧空一块，
+> 两个小图标孤零零飘在角落，与正文脱节（用户第一轮反馈：「右上角的图标和
+> 下面部分不协调」）→ **让位是「换一行」，不是「留空隙」**。
+>
+> ⚠️ **为什么复制按钮与日期时间同行** —— 「所见即所得」：复制图标紧跟
+> **它自己的**那一行，用户一眼能看出复制的是哪一行（用户实测反馈：
+> 「复制按钮应该和日期时间在同一行」）。
 
 | # | 规则 | 依据 |
 |---|------|------|

@@ -1,9 +1,12 @@
 /**
  * 内容脚本入口 —— Plasmo 文件约定（`src/contents/timelens.ts`）。
  *
- * ⚠️ 文件名 MUST 是 **`.ts`（非 `.tsx`）** —— Plasmo 只为 `.tsx` 内容脚本打包
- * React 运行时；`.ts` 天然满足「内容脚本零 React / 零 UI 库」的分层约束
- * （决策 D14）。
+ * ⚠️ 文件名 MUST 是 **`.ts`（非 `.tsx`）** —— 实测证明 `.tsx` 内容脚本会被
+ * Plasmo **自动包装成 Content Script UI**：`createRoot(document.documentElement)`
+ * 把入口的 `default` export 渲进**页面 DOM**，且那个影子根是 `mode: 'open'`
+ * —— 与 FR-034（唯一的 shadow root 挂载点）、FR-038（隔离）直接冲突
+ * （research.md D5，005 Q23）。
+ * → React 组件另放 `src/content/overlay/*.tsx`，入口**手动** `createRoot(shadowRoot)`。
  *
  * 五条硬性约束：
  *
@@ -11,14 +14,17 @@
  *    被关闭则**静默**不激活（MUST NOT 显示任何 UI）。
  * 2. `config` 是**构建期 AST 静态解析** —— MUST NOT 依赖 `matches` 做运行时
  *    条件化；运行时判定放在脚本内部。
- * 3. **不引入 React**：内容脚本要零运行时依赖、控体积与内存。
- * 4. **同一时刻只有 1 个弹窗**：新识别结果直接替换旧弹窗。
+ * 3. **显式管理 React 运行时**：入口 MUST 显式 `import` React / ReactDOM，
+ *    并在浮层销毁时 `root.unmount()` —— MUST NOT 留下孤儿节点（FR-039 / V15）。
+ * 4. **同一时刻只有 1 个弹窗**：新识别结果直接替换旧弹窗（多浮层见 Phase 6）。
  * 5. **固定状态是运行时内存态** —— MUST NOT 写入 `chrome.storage`。
  */
 
 import type { PlasmoCSConfig } from 'plasmo';
-import '../content/content.css';
-import cssText from 'data-text:../content/content.css';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import cssText from 'data-text:../content/overlay/overlay-tokens.css';
 
 import { getAutoDismissMs, getTimezones, onStorageChanged } from '../shared/storage';
 import { getDateTimeFormats } from '../shared/format-storage';
@@ -29,15 +35,18 @@ import { startAutoDismiss } from '../content/auto-dismiss';
 import type { AutoDismissController } from '../content/auto-dismiss';
 import { startDetector } from '../content/detector';
 import type { DetectorController } from '../content/detector';
-import { enableDrag } from '../content/popup-drag';
-import type { DragController } from '../content/popup-drag';
 import { buildZoneRows, shouldRefreshOnChange } from '../content/popup-content';
 import { createPopupHost, removePopupHost } from '../content/popup-host';
 import type { PopupHost } from '../content/popup-host';
-import { positionPopup, renderZoneRows } from '../content/popup-render';
+import { positionPopup } from '../content/popup-render';
 import type { ZoneRow } from '../content/popup-render';
-import { createPopupActions } from '../content/popup-actions';
-import type { PopupActionsController } from '../content/popup-actions';
+import {
+  buildCopyText,
+  DETECTOR_SUPPRESSION_MS,
+  writeToClipboard,
+} from '../content/popup-actions';
+import { OverlayRoot } from '../content/overlay/OverlayRoot';
+import { applyOverlayStyles } from '../content/overlay/overlay-styles';
 
 /** Plasmo 的内容脚本配置 —— `matches` 与清单的 `host_permissions` 保持一致。 */
 export const config: PlasmoCSConfig = {
@@ -51,19 +60,18 @@ export const config: PlasmoCSConfig = {
 /** 当前弹窗的全部运行时状态。 */
 interface ActivePopup {
   host: PopupHost;
-  drag: DragController;
+  /** React 根 —— 销毁时 MUST `unmount()`（FR-039 / V15）。 */
+  root: Root;
   /** 自动消失控制器（承载「固定」状态）。 */
   autoDismiss: AutoDismissController;
-  /** 操作按钮行。 */
-  actions: PopupActionsController;
-  /** 生成各时区行（配置变化后用它就地刷新）。 */
+  /** 重算各时区行并重绘（配置变化后用它就地刷新）。 */
   render: () => void;
 }
 
 let active: ActivePopup | null = null;
 /** 站点被关闭后置位，用于静默停止一切工作。 */
 let disabled = false;
-/** 检测器控制器（供弹窗抑制检测器用）。 */
+/** 检测器控制器（供浮层抑制检测器用）。 */
 let detector: DetectorController | null = null;
 /** 当前页面自身的 origin（用于判定站点是否被关闭）。 */
 const pageOrigin = (() => {
@@ -131,8 +139,8 @@ function destroyPopup(): void {
   const current = active;
   active = null;
   current.autoDismiss.stop();
-  current.actions.destroy();
-  current.drag.destroy();
+  // MUST 先卸载 React 根 —— 否则影子根里会留下孤儿节点（FR-039 / V15 / O5）
+  current.root.unmount();
   removePopupHost(current.host.host);
 }
 
@@ -148,9 +156,13 @@ function showPopup(epochMs: number, anchor: Text | null, rect: DOMRect): void {
   const host = createPopupHost();
 
   // 把样式注入影子根内：Shadow DOM 内外样式互不可见
-  const style = document.createElement('style');
-  style.textContent = cssText;
-  host.shadow.appendChild(style);
+  // ⚠️ MUST 走 `adoptedStyleSheets` —— `<style>` 元素会被**页面的 CSP** 挡掉
+  //   （实测：严格 CSP 的站点上浮层完全没有样式）→ 见 overlay-styles.ts
+  applyOverlayStyles(host.shadow, cssText);
+
+  // React 的挂载点（在影子根内 —— MUST NOT 挂到页面 DOM）
+  const mount = document.createElement('div');
+  host.shadow.appendChild(mount);
 
   // 显示格式在**弹窗创建时定格**（spec.md US5 场景 4：已有弹窗不受格式变更影响）。
   // 时区列表则是活的 —— 增删时区会即时反映到已打开的弹窗上。
@@ -158,53 +170,61 @@ function showPopup(epochMs: number, anchor: Text | null, rect: DOMRect): void {
 
   /** 最近一次渲染的行数据 —— 复制内容 MUST 取自这里，MUST NOT 重新计算。 */
   let rows: ZoneRow[] = [];
-  /** 操作按钮行控制器（首次渲染时尚未创建）。 */
-  let actions: PopupActionsController | null = null;
-
-  const render = (): void => {
-    rows = buildRows(pattern, epochMs);
-    renderZoneRows(host.panel, rows);
-    // 渲染会清空面板 —— 按钮行 MUST 重新保持在各时区行之后
-    if (actions) {
-      host.panel.appendChild(actions.element);
-    }
-  };
-  render();
-
-  const drag = enableDrag(host.panel);
+  /** 固定状态（与 `autoDismiss.pinned` 同步）。 */
+  let pinned = false;
+  /** 拖拽控制器 —— 由 React 面板挂载后回传。 */
+  let drag: { readonly moved: boolean } | null = null;
 
   const autoDismiss = startAutoDismiss({
     host: host.host,
     anchor,
     initialRect: rect,
     autoDismissMs: settings.autoDismissMs,
-    hasDragged: () => drag.moved,
+    hasDragged: () => drag?.moved ?? false,
     onDismiss: destroyPopup,
   });
 
-  actions = createPopupActions({
-    container: host.panel,
-    getPrimaryRow: () => {
-      const primary = rows[0];
-      return primary
-        ? {
-            dateTimeText: primary.dateTimeText,
-            offsetText: primary.offsetText,
-            timezoneId: primary.timezoneId,
-          }
-        : null;
-    },
-    isPinned: () => autoDismiss.pinned,
-    onPinnedChange: (pinned) => autoDismiss.setPinned(pinned),
-    onClose: destroyPopup,
-    onSuppressDetection: (durationMs) => detector?.suppress(durationMs),
-  });
-  host.panel.appendChild(actions.element);
+  const root = createRoot(mount);
 
-  // 面板内容已完整（行 + 按钮行）—— 此时定位才不会算错高度
-  positionPopup(host.panel, rect);
+  /** 重绘 React 树（行或固定状态变化时）。 */
+  const paint = (): void => {
+    root.render(
+      createElement(OverlayRoot, {
+        rows,
+        pinned,
+        onPin: () => {
+          pinned = true;
+          autoDismiss.setPinned(true);
+          paint();
+        },
+        onUnpin: () => {
+          pinned = false;
+          autoDismiss.setPinned(false);
+          paint();
+        },
+        onClose: () => destroyPopup(),
+        onCopy: (row: ZoneRow) =>
+          writeToClipboard(buildCopyText(row), {
+            onFallback: () => detector?.suppress(DETECTOR_SUPPRESSION_MS),
+          }),
+        onPanelReady: (panel: HTMLElement, controller) => {
+          drag = controller;
+          // 面板内容已完整（行 + 按钮）—— 此时定位才不会算错高度
+          positionPopup(panel, rect);
+        },
+      }),
+    );
+  };
 
-  active = { host, drag, autoDismiss, actions, render };
+  /** 重算各时区行并重绘。 */
+  const refreshRows = (): void => {
+    rows = buildRows(pattern, epochMs);
+    paint();
+  };
+
+  refreshRows();
+
+  active = { host, root, autoDismiss, render: refreshRows };
 }
 
 /* ------------------------------------------------------------------ *
@@ -290,9 +310,9 @@ void (async () => {
    * ① 消息监听 MUST **最先**注册。
    *
    * ⚠️ 站点在加载时就被关闭 → 脚本会提前 return（静默不激活）。若监听器注册在
-   * 那个 return **之后**，被关闭的页面将永远收不到「站点已重新启用」的消息 ——
-   * 用户在弹窗里重新开启站点后，当前页面仍不会恢复，直到手动刷新（实测复现）。
-   * 因此监听器 MUST 在任何提前 return **之前**注册。
+   *    那个 return **之后**，被关闭的页面将永远收不到「站点已重新启用」的消息 ——
+   *    用户在弹窗里重新开启站点后，当前页面仍不会恢复，直到手动刷新（实测复现）。
+   *    因此监听器 MUST 在任何提前 return **之前**注册。
    */
   chrome.runtime.onMessage.addListener((message: unknown) => {
     if (!isTlMessage(message)) {

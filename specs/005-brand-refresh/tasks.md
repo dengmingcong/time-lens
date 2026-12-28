@@ -124,21 +124,47 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 > **NOTE: 先写测试并确认其失败，再实现**
 
-- [ ] T022 [P] [US3] 创建 `tests/unit/content-overlay-react.test.ts`：覆盖 —— 浮层渲染出卡片外观 + 每时区一行 + 右上角**两个**图标按钮（`Pin` / `X`，MUST NOT 存在文字按钮，MUST NOT 存在浮层级复制按钮）+ 每行末尾一个**复制**图标 + 四个按钮的无障碍名称（`Pin overlay` / `Unpin overlay` / `Close overlay` / `Copy this row`）+ 点某行的复制图标后复制的是**该行自己**的文本（MUST NOT 是第一行，FR-030 / FR-031 / O15 / O16）
-- [ ] T023 [P] [US3] 创建 `tests/unit/content-overlay-isolation.test.ts`：覆盖 —— 影子根为 **closed** 模式（MUST NOT 改成 open，O2）+ 宿主用 `all: initial` 阻断宿主页继承（O3 / FR-038）+ 宿主 `id` **唯一化**（`timelens-root-<n>`，MUST NOT 复用同一个 id，FR-042 / O4）+ 浮层样式 MUST **不出现 `rem` 单位**（一律 px，FR-037 / O6）+ 设计令牌定义在 **`:host`** 上而非 `:root`（FR-036 / O10）+ 浮层销毁时调用 `root.unmount()`（MUST NOT 留下孤儿节点，V15 / O5）
+- [X] T022 [P] [US3] 创建 `tests/unit/content-overlay-react.test.ts`（**按任务指定的 `.ts` 路径** → `.ts` 里不能写 JSX → 用 `createElement()`，与内容脚本入口同一手法）：覆盖 —— 浮层渲染出卡片外观 + 每时区一行 + 右上角**两个**图标按钮（`Pin` / `X`，MUST NOT 存在文字按钮，MUST NOT 存在浮层级复制按钮）+ 每行末尾一个**复制**图标 + 四个按钮的无障碍名称（`Pin overlay` / `Unpin overlay` / `Close overlay` / `Copy this row`）+ 点某行的复制图标后复制的是**该行自己**的文本（MUST NOT 是第一行，FR-030 / FR-031 / O15 / O16）
+- [X] T023 [P] [US3] 创建 `tests/unit/content-overlay-isolation.test.ts`：覆盖 —— 影子根为 **closed** 模式（MUST NOT 改成 open，O2）+ 宿主用 `all: initial` 阻断宿主页继承（O3 / FR-038）+ 宿主 `id` **唯一化**（`timelens-root-<n>`，MUST NOT 复用同一个 id，FR-042 / O4）+ 浮层样式 MUST **不出现 `rem` 单位**（一律 px，FR-037 / O6）+ 设计令牌定义在 **`:host`** 上而非 `:root`（FR-036 / O10）+ 浮层销毁时调用 `root.unmount()`（MUST NOT 留下孤儿节点，V15 / O5）
 
 ### Implementation for User Story 3
 
-- [ ] T024 [P] [US3] 创建 `src/content/overlay/overlay-tokens.css`：`@tailwind base; @tailwind components; @tailwind utilities;` + `@layer base` 内的 `:host` 令牌（浅色：`--primary: 210.1 100% 52%` 与 `src/style.css` **同值**、`--primary-foreground: 0 0% 100%`、`--background: 0 0% 100%`、`--foreground: 0 0% 3.9%`、`--card: 0 0% 100%`、`--card-foreground: 0 0% 3.9%`、`--border: 0 0% 89.8%`、`--muted: 0 0% 96.1%`、`--muted-foreground: 0 0% 44.1%`、`--radius: 0.625rem`；深色档放在 `@media (prefers-color-scheme: dark)` 的 `:host` 内，MUST NOT 引入 `.dark` 类或任何 JS）；令牌 MUST 挂在 `:host`（影子根里 `:root` **不生效**），MUST NOT 依赖宿主页定义的同名自定义属性（FR-036 / O10 / O11 / O12）；文件头部 MUST 写明「浮层已引入 React + shadcn/ui（005 FR-033）；样式经 `data-text:` 注入影子根」与「尺寸一律 px」
-- [ ] T025 [P] [US3] 创建 `src/content/overlay/OverlayActions.tsx`：浮层**右上角**的两个**图标**按钮（lucide `Pin` / `PinOff` + `X`），无障碍名称分别为 `Pin overlay` / `Unpin overlay` 与 `Close overlay`；MUST NOT 用文字按钮（FR-027 / O13 / O14）；MUST **NOT** 在此处放复制按钮（FR-030 / O15）；MUST NOT 新增「关闭全部」类批量入口（FR-050 / O17）
-- [ ] T026 [P] [US3] 创建 `src/content/overlay/OverlayRow.tsx`：每个时区一行 —— 标签 `(UTC+08:00) Asia/Shanghai` **12px** 淡色（`--muted-foreground`）+ 本地时间 **14px** 常规色（`--foreground`）+ 偏移量；数字 MUST 用 `font-variant-numeric: tabular-nums`；行末一个**复制**图标按钮（lucide `Copy`，无障碍名称 `Copy this row`），点击复制**该行自己显示的文本**（FR-030 / FR-031 / O16）
-- [ ] T027 [US3] 创建 `src/content/overlay/OverlayPanel.tsx`：卡片外观（圆角 `--radius`、边框 `--border`、`bg-card`、阴影）+ 作为拖拽挂载点（复用 `src/content/popup-drag.ts` 的 pointer events + **4px** 阈值逻辑）；MUST NOT 对面板宿主加 `transform` 之外的会破坏隔离的样式
-- [ ] T028 [US3] 创建 `src/content/overlay/OverlayRoot.tsx`：React 根组件，props 为 `rows`（各时区行）/ `pinned` / `onPin` / `onUnpin` / `onClose` / `onCopy`；组合 `OverlayPanel` + `OverlayActions` + N × `OverlayRow`；MUST NOT 在此组件里读写 `chrome.storage`
-- [ ] T029 [US3] 修改 `src/content/popup-host.ts`：`createPopupHost()` 的 `host.id` 从写死的 `'timelens-root'` 改为**唯一化**的 `timelens-root-<n>`（递增计数器；多个宿主 id 重复是非法 HTML，且按 id 查询只命中第一个，FR-042 / O4）；保留 closed shadow root（`attachShadow({ mode: 'closed' })`）与宿主的 `all: initial` + 逐条 `!important` 隔离写法（O2 / O3）
-- [ ] T030 [US3] 修改 `src/contents/timelens.ts`（入口**保持 `.ts`**，MUST NOT 改成 `.tsx` —— Plasmo 会把 `.tsx` 内容脚本自动包装进**页面 DOM**，与 FR-034 直接冲突）：**移除** `import '../content/content.css'`（普通 import 会把 Tailwind preflight 投进宿主页，MUST 只保留 `data-text:` 导入，O8 / O9）；改用 `createElement()` + `createRoot(shadowRoot)` **手动**挂载 `OverlayRoot`（入口是 `.ts` → 不能写 JSX）；MUST 显式 `import` React 运行时并管理卸载（`root.unmount()`，FR-039 / O1 / V15）；更新文件头部注释（「入口**仍为 `.ts`**：实测证明 `.tsx` 会被 Plasmo 自动包装进页面 DOM（005 Q23）；React 组件另放 `src/content/overlay/*.tsx`」）
-- [ ] T031 [US3] 删除 `src/content/content.css`（手写样式表整体废弃）：`.tl-panel` / `.tl-row` / `.tl-action[data-active]` 与旧蓝 **`#2563eb`** 全部移除，MUST NOT 保留第二份样式表；样式来源改为 `src/content/overlay/overlay-tokens.css`，`src/contents/timelens.ts` 的 `data-text:` 导入路径 MUST 同步更新
-- [ ] T032 [US3] 修改 `src/content/popup-render.ts` 与 `src/content/popup-actions.ts`：行渲染交给 React 组件；**保留** `positionPopup` 的定位 / 翻转 / 夹取逻辑与 `writeToClipboard`（`navigator.clipboard` 主路径 + `execCommand` 回退 + **200ms** 抑制窗口）；浮层级复制按钮 MUST **移除**（下沉到行内，FR-030 / O15）；复制内容来源改为**该行自己**的文本（FR-031 / O16）
-- [ ] T033 [US3] 修改 `src/content/popup-drag.ts` 与 `src/content/popup-content.ts`：拖拽逻辑（pointer events + **4px** 阈值、只移动面板的 `transform`）保留，改为由 React 面板挂载；`buildZoneRows` / `shouldRefreshOnChange` 保留（「格式在浮层创建时定格、时区清单是实时的」的刷新语义 MUST 不变，FR-045 / V22）
+- [X] T024 [P] [US3] 创建 `src/content/overlay/overlay-tokens.css`：`@tailwind base; @tailwind components; @tailwind utilities;` + `@layer base` 内的 `:host` 令牌（浅色：`--primary: 210.1 100% 52%` 与 `src/style.css` **同值**、`--primary-foreground: 0 0% 100%`、`--background: 0 0% 100%`、`--foreground: 0 0% 3.9%`、`--card: 0 0% 100%`、`--card-foreground: 0 0% 3.9%`、`--border: 0 0% 89.8%`、`--muted: 0 0% 96.1%`、`--muted-foreground: 0 0% 44.1%`、`--radius: 0.625rem`；深色档放在 `@media (prefers-color-scheme: dark)` 的 `:host` 内，MUST NOT 引入 `.dark` 类或任何 JS）；令牌 MUST 挂在 `:host`（影子根里 `:root` **不生效**），MUST NOT 依赖宿主页定义的同名自定义属性（FR-036 / O10 / O11 / O12）；文件头部 MUST 写明「浮层已引入 React + shadcn/ui（005 FR-033）；样式经 `data-text:` 注入影子根」与「尺寸一律 px」
+  > ⚠️ **两处与任务原文的偏离（均为实测裁决）**：
+  >
+  > 1. **`--radius` 写成 `10px`，不是 `0.625rem`** —— `0.625rem` 在默认 16px
+  >    根字号下正好是 10px（与 `src/style.css` 视觉一致），但它**会**随宿主页的
+  >    根字号漂移（宿主页 `html{font-size:20px}` → 浮层圆角变 12.5px）→ 与
+  >    FR-037 / O6「一律 px」直接冲突。**取更强的那条 MUST**（FR-037 是约束、
+  >    T024 的字面值是示例）→ 写 px，数值等价。
+  > 2. **额外新增 `src/content/overlay/overlay-classes.ts`**（本任务未列）——
+  >    存 shadcn `Button` 的**px 覆盖类名**。原因：shadcn `Button` 的默认尺寸档
+  >    是 **rem 档**（`h-9 w-9` / `text-sm` / `gap-2` / `[&_svg]:size-4`）→
+  >    MUST 全部覆盖成 px 任意值。集中一处避免三个组件各抄一遍。
+  >
+  > ⚠️ **实测发现的缺陷（已修）**：`src/style.css` 里的 `* { @apply border-border }`
+  >   **必须同步**到浮层 —— 否则 Tailwind preflight 的默认边框色 `#e5e7eb`
+  >   会在深色模式下留下一条刺眼的亮线（实测深色档边框 == `#e5e7eb`，
+  >   而非 `--border` 的 `#3d3d3d`）。已加进令牌文件并有回归断言（T023）。
+- [X] T025 [P] [US3] 创建 `src/content/overlay/OverlayActions.tsx`：浮层**右上角**的两个**图标**按钮（lucide `Pin` / `PinOff` + `X`），无障碍名称分别为 `Pin overlay` / `Unpin overlay` 与 `Close overlay`；MUST NOT 用文字按钮（FR-027 / O13 / O14）；MUST **NOT** 在此处放复制按钮（FR-030 / O15）；MUST NOT 新增「关闭全部」类批量入口（FR-050 / O17）
+- [X] T026 [P] [US3] 创建 `src/content/overlay/OverlayRow.tsx`：每个时区一行 —— 标签 `(UTC+08:00) Asia/Shanghai` **12px** 淡色（`--muted-foreground`）+ 本地时间 **14px** 常规色（`--foreground`）+ 偏移量；数字 MUST 用 `font-variant-numeric: tabular-nums`；行末一个**复制**图标按钮（lucide `Copy`，无障碍名称 `Copy this row`），点击复制**该行自己显示的文本**（FR-030 / FR-031 / O16）
+- [X] T027 [US3] 创建 `src/content/overlay/OverlayPanel.tsx`：卡片外观（圆角 `--radius`、边框 `--border`、`bg-card`、阴影）+ 作为拖拽挂载点（复用 `src/content/popup-drag.ts` 的 pointer events + **4px** 阈值逻辑）；MUST NOT 对面板宿主加 `transform` 之外的会破坏隔离的样式
+- [X] T028 [US3] 创建 `src/content/overlay/OverlayRoot.tsx`：React 根组件，props 为 `rows`（各时区行）/ `pinned` / `onPin` / `onUnpin` / `onClose` / `onCopy`；组合 `OverlayPanel` + `OverlayActions` + N × `OverlayRow`；MUST NOT 在此组件里读写 `chrome.storage`
+- [X] T029 [US3] 修改 `src/content/popup-host.ts`：`createPopupHost()` 的 `host.id` 从写死的 `'timelens-root'` 改为**唯一化**的 `timelens-root-<n>`（递增计数器；多个宿主 id 重复是非法 HTML，且按 id 查询只命中第一个，FR-042 / O4）；保留 closed shadow root（`attachShadow({ mode: 'closed' })`）与宿主的 `all: initial` + 逐条 `!important` 隔离写法（O2 / O3）
+- [X] T030 [US3] 修改 `src/contents/timelens.ts`（入口**保持 `.ts`**，MUST NOT 改成 `.tsx` —— Plasmo 会把 `.tsx` 内容脚本自动包装进**页面 DOM**，与 FR-034 直接冲突）：**移除** `import '../content/content.css'`（普通 import 会把 Tailwind preflight 投进宿主页，MUST 只保留 `data-text:` 导入，O8 / O9）；改用 `createElement()` + `createRoot(shadowRoot)` **手动**挂载 `OverlayRoot`（入口是 `.ts` → 不能写 JSX）；MUST 显式 `import` React 运行时并管理卸载（`root.unmount()`，FR-039 / O1 / V15）；更新文件头部注释（「入口**仍为 `.ts`**：实测证明 `.tsx` 会被 Plasmo 自动包装进页面 DOM（005 Q23）；React 组件另放 `src/content/overlay/*.tsx`」）
+- [X] T031 [US3] 删除 `src/content/content.css`（手写样式表整体废弃）：`.tl-panel` / `.tl-row` / `.tl-action[data-active]` 与旧蓝 **`#2563eb`** 全部移除，MUST NOT 保留第二份样式表；样式来源改为 `src/content/overlay/overlay-tokens.css`，`src/contents/timelens.ts` 的 `data-text:` 导入路径 MUST 同步更新
+- [X] T032 [US3] 修改 `src/content/popup-render.ts` 与 `src/content/popup-actions.ts`：行渲染交给 React 组件；**保留** `positionPopup` 的定位 / 翻转 / 夹取逻辑与 `writeToClipboard`（`navigator.clipboard` 主路径 + `execCommand` 回退 + **200ms** 抑制窗口）；浮层级复制按钮 MUST **移除**（下沉到行内，FR-030 / O15）；复制内容来源改为**该行自己**的文本（FR-031 / O16）
+- [X] T033 [US3] 修改 `src/content/popup-drag.ts` 与 `src/content/popup-content.ts`
+  > ⚠️ **实测发现的缺陷（已修，用户实测报告）**：面板的 `pointerdown` 会
+  > `setPointerCapture()` → **一旦捕获，后续的 `click` 会被重定向到面板**
+  > → 按钮永远收不到 click（点「固定」毫无反应、浮层也不会被固定）。
+  >
+  > v0.4.0 没事是因为按钮是**原生 DOM**（按钮上的 `stopPropagation()` 早于面板的
+  > 监听器）；改用 React 后事件是**委托**的（监听器挂在 React 根容器 = 面板的
+  > **祖先**）→ React 的处理器**跑得更晚** → `stopPropagation()` 追不上。
+  >
+  > → 修复方向：**在拖拽这一侧排除可交互元素**（`INTERACTIVE_SELECTOR`），
+  > 而不是指望按钮拦住事件。回归断言见 `tests/unit/content-popup.test.ts`。：拖拽逻辑（pointer events + **4px** 阈值、只移动面板的 `transform`）保留，改为由 React 面板挂载；`buildZoneRows` / `shouldRefreshOnChange` 保留（「格式在浮层创建时定格、时区清单是实时的」的刷新语义 MUST 不变，FR-045 / V22）
 
 **Checkpoint**: 用户故事 3 可独立验收 —— 浮层与弹窗肉眼同款、按钮全是图标、复制在行内、样式双向隔离
 

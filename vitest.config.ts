@@ -19,6 +19,11 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('./tests/stubs/data-text.ts', import.meta.url)),
       },
       {
+        // Plasmo 的 `react:` 协议（把 SVG 转成 React 组件）在 Vite 下不存在
+        find: /^react:.*\.svg$/,
+        replacement: fileURLToPath(new URL('./tests/stubs/react-svg.tsx', import.meta.url)),
+      },
+      {
         // 与 tsconfig 的 `@/*` 别名保持一致
         find: /^@\//,
         replacement: fileURLToPath(new URL('./src/', import.meta.url)),

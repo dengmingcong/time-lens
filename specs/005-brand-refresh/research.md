@@ -360,6 +360,308 @@ src/content/overlay/
 
 ---
 
+## D6-b. Phase 5 实测：React 浮层的六条硬数据（2026-12-28）
+
+> 方法：真实构建产物 → HTTP 服务 → CDP 注入 `chrome.*` 桩（Promise 风格）→
+> 在**真实 Chrome** 里加载内容脚本产物 → 双击时间戳 → 读 `getComputedStyle`
+> + 截图。宿主页是**故意做坏的**：根字号 `20px`、`* { font-family: Comic Sans MS !important }`、
+> `button { font: 30px/2 ... !important; color: #ff00ff; background: #00ff00 }`。
+
+| # | 实测项 | 浅色 | 深色 | 判定 |
+|---|--------|------|------|------|
+| 1 | 影子根 mode | `closed` | `closed` | ✅ O2 |
+| 2 | 宿主 id | `timelens-root-1` | `timelens-root-1` | ✅ O4（唯一化生效） |
+| 3 | 宿主页 `h1`/`p`/`button` 计算样式（浮层出现前后） | **完全未变** | **完全未变** | ✅ SC-019 / A4 —— 页面零污染 |
+| 4 | 面板底色（`bg-card`） | `rgb(255,255,255)` | `rgb(40,40,40)` | ✅ `--card` 两档各自生效 |
+| 5 | 面板圆角 / 边框 | `10px` / `1px rgb(229,229,229)` | `10px` / `1px rgb(61,61,61)` | ✅ `--radius` / `--border` |
+| 6 | 标签字号 / 颜色 | **12px** / `rgb(112,112,112)` | **12px** / `rgb(166,166,166)` | ✅ `--muted-foreground` |
+| 7 | 时间字号 / 颜色 / 数字形态 | **14px** / `rgb(10,10,10)` / `tabular-nums` | **14px** / `rgb(250,250,250)` / `tabular-nums` | ✅ `--foreground` |
+| 8 | 面板字体族 | `system-ui, sans-serif` | `system-ui, sans-serif` | ✅ 宿主页的 `Comic Sans MS !important` **进不来** |
+| 9 | 右上角按钮 | `Pin overlay` + `Close overlay`，各 24×24、**无文字**、有 svg | 同左 | ✅ O13 / O14 |
+| 10 | 每行按钮 | 每行 1 个 `Copy this row` | 同左 | ✅ FR-030 |
+| 11 | 影子根令牌 | `--primary: 210.1 100% 52%` / `--primary-foreground: 0 0% 100%` / `--radius: 10px` | 同左（`--primary` 与浅色同值） | ✅ FR-006 |
+
+### ⭐ 最关键的一条：宿主页根字号 **20px**，浮层字号仍是 12 / 14px
+
+宿主页写了 `html { font-size: 20px }` → 任何 `rem` 档的尺寸都会放大 25%。
+实测浮层的标签仍是 **12px**、时间仍是 **14px** → **FR-037 / O6 成立**。
+
+> ⚠️ 这条**不是**靠「记得用 px」实现的，而是有**两道**机制：
+> 1. 浮层的令牌表里**没有任何 `rem`**（连 `--radius` 都是 `10px`）；
+> 2. shadcn `Button` 的默认尺寸档（`h-9 w-9` / `text-sm` / `gap-2` /
+>    `[&_svg]:size-4`）**全部**被 px 任意值覆盖
+>    （`tailwind-merge` 会把被覆盖的默认档从最终类名里删掉 —— 实测确认）。
+>
+> → 「`rem` 在宿主页里不可控」这条**教训**值得写进 AGENTS：任何注入到
+> **别人页面**里的 UI，MUST 一律用 px。
+
+### ⚠️ 实测发现的缺陷（已修）：深色档的卡片边框
+
+第一版浮层**漏了** `src/style.css` 里的 `* { @apply border-border }` →
+Tailwind preflight 的默认边框色 `#e5e7eb` 成了深色模式下的边框色
+（实测：`1px rgb(229,231,235)`，而 `--border` 应该是 `#3d3d3d`）。
+→ 已在 `overlay-tokens.css` 补上，并加了回归断言（T023）。
+
+### ⚠️ 实测发现的缺陷 ①：面板的指针捕获把按钮的 click 吃掉了
+
+**症状**（用户实测报告）：点「固定」按钮**毫无反应** —— 图标不变、浮层也不会被固定。
+
+**复现**（真实构建产物 + 真实 Chrome + CDP 派发**真实鼠标序列**）：
+
+| 观察 | 结果 |
+|------|------|
+| 点之前按钮的 `aria-label` | `Pin overlay` |
+| 点之后按钮的 `aria-label` | **仍是** `Pin overlay`（状态没变） |
+| 2 秒后（自动消失时长 = 2000ms） | 浮层**已被自动消失**（没固定住） |
+
+**根因**（两层）：
+
+1. 面板的 `pointerdown` 处理器会调 `setPointerCapture()` → **一旦捕获，
+   后续的 `click` 会被重定向到捕获元素（面板）** → 按钮永远收不到 click。
+2. v0.4.0 为什么没事？因为那时按钮是**原生 DOM**，按钮上的
+   `stopPropagation()` 在**按钮**处执行 → **早于**面板的监听器。
+   改用 React 后，React 的事件是**委托**的 —— 监听器挂在 **React 根容器**上，
+   而根容器是面板的**祖先** → React 的 `onPointerDown` 处理器**跑得比面板的
+   原生监听器更晚** → 在 React 里 `stopPropagation()` **追不上**。
+
+**修复**：MUST 在**拖拽那一侧**排除可交互元素（而不是指望按钮拦住事件）——
+`popup-drag.ts` 的 `INTERACTIVE_SELECTOR`
+（`button, a, input, textarea, select, [role="button"], [role="link"], [contenteditable="true"]`）。
+
+> ⚠️ **教训**：把「原生 DOM + 冒泡拦截」换成 React 组件时，**委托事件**会改变
+> 事件处理的**先后顺序** → 凡是靠「子元素 `stopPropagation()` 阻止祖先处理器」
+> 来实现的功能，MUST 重新审视（这里就把它翻到了「祖先排除子元素」的一侧）。
+
+**修复后的复测**（同一套真实鼠标序列）：
+
+| 观察 | 结果 |
+|------|------|
+| 点之后按钮的 `aria-label` | **`Unpin overlay`**（状态变了）✅ |
+| 3 秒后（自动消失时长 = 2000ms） | 浮层**还在**（固定成功）✅ |
+
+### ⚠️ 用户实测反馈 ②：动作按钮与正文「不协调」→ 改成参与第一行排版
+
+**反馈原文**：「右上角的图标和下面部分不协调，看看业界怎么设计的」。
+
+**问题**：早先版本把动作按钮**绝对定位**在卡片右上角、并在下方留一条 **26px 的
+空白带** → 卡片**顶部左侧空着一块**，两个小图标孤零零地飘在角落，与下面的
+密集正文**脱节**。
+
+**参考（原则十一「先查现成方案」—— 联网检索 + 项目内已有实现）**：
+
+| 来源 | 做法 | 对本轮的结论 |
+|------|------|--------------|
+| **Radix UI 官方示例 CSS**（`radix-ui/website` 的 popover demo） | `.PopoverClose { position:absolute; top:5px; right:5px; border-radius:100%; 25×25 }` + `:hover` 背景 | 角落动作按钮 → **圆形**；内容为按钮**让出右侧** |
+| **Growthbook**（生产代码的 `Popover.tsx`） | `position:absolute; top:8; right:8` + `variant="ghost"` + `radius="full"` | 同上（圆形 + ghost） |
+| **ServiceNow UI 设计系统** | 「把它包进 `PopoverHeader` → 就是个角落关闭按钮」 | **标题行 + 右侧图标** = 本轮采纳的版式 |
+| **Atom Learning 设计系统** | 容器「**右侧留 40px padding 给关闭按钮**」 | 内容让位是**横向**，MUST NOT 往下留一条带子 |
+| **CSS3Shapes** | 「对弹窗这类布局，把按钮**锚在容器右上角**」 | 角落 = 业界共识 |
+| **项目内**：`src/popup.tsx` 的 `data-popup-header` | 「**内容在左 + 一个 ghost 图标按钮在右**」的 `justify-between` 头部 | 本项目的设计语言，也是 FR-029「与工具栏弹窗**同款**」的落点 |
+
+> ⚠️ **业界让位是「横向」不是「竖向」** —— 早先版本在按钮**下方**留了 26px 的
+> 空白带 → 卡片顶部左侧空着一块，两个小图标孤零零飘在角落，与下面的密集正文
+> **脱节**（这正是用户看到的「不协调」）。
+> → 改成「**内容为按钮让出右侧**」（ServiceNow 的 `PopoverHeader` 模式：
+>   第一行 = 标签在左 + 动作在右），**零空白带**。
+
+**改法**：动作按钮**独占卡片顶部一行**（右对齐，与内容只差 2px），
+**既不和时区同行，也没有死白带**：
+
+```text
+┌──────────────────────────────────┐
+│ Time Lens                  [📌][✕] │  ← 头部行：标题 + 浮层级动作
+│ ──────────────────────────────── │  ← 1px 内缩细线（分界「浮层级」与「行级」）
+│ (UTC+08:00) Asia/Shanghai           │
+│ 2024-01-08 16:00:00 +0800      [⧉] │  ← 复制与日期时间同行
+│ (UTC-05:00) America/New_York        │
+│ 2024-01-08 03:00:00 -0500      [⧉] │
+└──────────────────────────────────┘
+```
+
+> ⚠️ **「给头部一个标题」的业界依据**（用户实测反馈：「加了横线也不够协调」
+> → 诊断出根因是**顶部左侧空着一块**，只有右上有东西）：
+> - **PatternFly Card**：「**Card actions can be placed in the card header even
+>   without a `<CardTitle>`**」+ 官方示例「There are only actions in the card head」
+> - **IBM Carbon `CardHeader`**：`actions?: ReactNode` —— 头部支持纯动作组
+> - **SAP Fiori Card Header**：「header 的图标按钮用于宿主环境提供的动作：
+>   **Refresh / Favorite / Bookmark**」→ 我们的「固定」正是 Favorite 类动作
+> - **ServiceNow Horizon `CardHeader`**：「Actions (optional): ... displayed as
+>   **iconic buttons**」
+> - **Shopify Polaris**：「Actions in the header should represent the content of
+>   **the whole card**」→ 「固定 / 关闭」作用于整个浮层 → 放**头部** ✓
+>
+> → 标题用**品牌名「Time Lens」**：与工具栏弹窗的头部**同款**（FR-029），
+> 宽度固定（原始时间戳长度不可控），且每次双击都强化一次品牌识别（US1）。
+
+> ⚠️ **分割线的业界依据**（用户提出「按钮下加一个横线怎么样，有人这么做吗」）：
+> - **飞书开放平台设计规范**（气泡卡片）：「需要对操作区进行明确的分隔时，
+>   建议使用**通栏分割线**」
+> - **Nord Design System**：`nord-card-header` —— "heading + optional actions row;
+>   **draws the header divider**"
+> - **desyne Card**：`CardHeader separator` → **inset hairline**；`border-b` → 通栏
+> - **silver-ui Toolbar**：`dividers={['bottom']}` → "hairline divider border"
+> - **Supernova Popover**：header "**separated from the body by a divider**"
+> - **Apple HIG**：「**优先用细线**（1 pt = 1px），以最大化内容空间」
+>
+> → 本轮采用**内缩**细线（与内容框对齐）：卡片里其它元素（文字、复制图标）
+> 都对齐到内容框，线也对齐才协调；通栏线会让小卡片看起来被切成两个盒子。
+> 代价：**卡片高 +5px**（137 → 143px）。
+
+> ⭐ **检索还印证了本轮的两处版式决策**（Shopify Polaris「Card layout」）：
+> - 「**Actions in the header should represent the content of the whole card.**」
+>   「**Don't** place action in the header **unless it represents the entire card**.」
+>   → 「固定 / 关闭」作用于**整个浮层** → 放**头部**（工具条行）✓
+> - 「Place actions that affect **specific list items on the item itself**.」
+>   → 「复制」作用于**某一行** → 放在**那一行上**（行内复制）✓
+>
+> → 本轮的三处版式（工具条行 / 细线 / 行内复制）**全部有业界依据**。
+
+> ⚠️ **选型过程（三个方案都用真实产物渲染过对比）**：
+>
+> | 方案 | 做法 | 采纳？ |
+> |------|------|--------|
+> | **V1** | 绝对定位在右上角 + 第一行标签横向让位（Radix / Growthbook / Atom） | ❌ 按钮仍与第一行标签**同高** → 用户的第二条意见没解决 |
+> | **V2** | 独占顶部一行、右对齐（ServiceNow `PopoverHeader`） | ✅ **采纳** |
+> | **V3** | 右下角（AntD Card 底部 actions） | ❌ 违反 FR-028（用户在 Q8 定的「右上角」） |
+>
+> ⚠️ V1 其实是**业界最主流**的做法 —— 但它的前提是「弹窗第一行是**标题**」
+> （Radix 示例的 popover 第一行是 `<h4>`）。本浮层的第一行是**时区数据**，
+> 不是标题 → 按钮贴着它就会读成「这一行的控件」。
+
+### ⚠️ 用户实测反馈 ②（补）：角落动作按钮 MUST 是**圆形**
+
+Radix 官方示例的 `.PopoverClose { border-radius: 100% }` 与 Growthbook 的
+`radius="full"` 都把角落动作按钮做成**圆形**；而**行内**的图标按钮
+（复制）走圆角矩形（Maersk / Zendesk / PatternFly 的 inline icon button）。
+→ 浮层照此办理：角落的「固定 / 关闭」**圆**，行内的「复制」**圆角矩形**。
+
+### ⚠️ 用户实测反馈 ③：复制按钮应与日期时间同行
+
+**反馈原文**：「复制按钮应该和日期时间在同一行」。
+
+**改法**：复制图标从「行的最右端」挪到**该行日期时间的紧后面**（同一行）。
+→ 「所见即所得」：用户一眼能看出复制的是**哪一行**。
+
+> ✅ **业界佐证**：复制按钮「**紧跟在被复制的文本右边**」是主流做法 ——
+> Twilio Labs（"putting the Copy button **to the right of the text** is more
+> common"）、PatternFly（"placed **directly inline** with other text"）、
+> Maersk DS（"when it sits **beside a value** people expect to copy"）、
+> Zendesk Garden（"to the side of the item as an Icon button"）。
+> UX StackExchange 的补充也解释了原理：**格式塔邻近原则** —— 离得近的东西
+> 会被看成一组；反过来，固定在行尾一列虽然好找，但与内容的关联更弱。
+
+> ⚠️ 顺带修了一个**文本保真**问题：改成 flex 行后，JSX 里的换行会被裁掉 →
+> `textContent` 变成 `2024-01-08 16:00:00+0800`（少一个空格）→
+> 与复制出来的文本不一致。已用 `{`${row.dateTimeText} `}` 显式保留尾随空格
+> （flex 会裁掉尾随空白的**视觉**部分，但 `textContent` 保留）。
+
+### ⚠️ 实测发现的缺陷 ②（阻断级）：页面的 CSP 会把浮层的样式整个挡掉
+
+**症状**：在带 `Content-Security-Policy: default-src 'self'; style-src 'self'`
+的页面（**GitHub / X / 银行等都有这种严格 CSP**）上，浮层**完全没有样式**。
+
+**实测**（真实构建产物 + 真实内容脚本 + 隔离世界）：
+
+| 注入方式 | 面板背景 | 圆角 | 阴影 |
+|---------|---------|------|------|
+| `<style>` 元素 | `rgba(0,0,0,0)`（**透明**） | `0px` | `none` |
+| `adoptedStyleSheets` | `rgb(255,255,255)` | `10px` | 有 ✅ |
+
+→ `<style>` 元素**被页面 CSP 挡掉了**（样式文本确实注入了 26,473 字节，但浏览器
+**不应用**）→ 浮层在严格 CSP 的站点上是「一堆没样式的文字」。
+→ 而 `new CSSStyleSheet()` + `replaceSync()` 构造出来的样式表**不是资源**，
+**不受页面 CSP 约束** → 同样的页面下样式照常生效 ✅
+
+**修复**：新增 `src/content/overlay/overlay-styles.ts` 的 `applyOverlayStyles()` ——
+改用 `adoptedStyleSheets`（这也是 `contracts/overlay-ui.md` §5.2 已经写明的
+那条要求，这里提前落地）。
+
+> ⚠️ **教训**：内容脚本注入到**页面**里的任何东西都受**页面**的 CSP 管 ——
+> 样式、图标、外部资源统统算。`content_scripts[].css` 是清单级投放（豁免），
+> 而**运行时注入**的一律不免。
+
+### ⚠️ 品牌图标 MUST 内联（页面的 CSP 挡掉一切「资源」）
+
+浮层的图标有三条路，只有一条走得通：
+
+| 方案 | 结果 |
+|------|------|
+| `<img src="chrome-extension://…">` | 要给清单加 `web_accessible_resources`（**清单改动**），且仍可能被页面的 `img-src` 挡掉 |
+| `<img src="data:…">` | 被页面的 `img-src 'self'` 挡掉 |
+| ✅ **内联的 SVG 标记** | **不是资源** → 不受 CSP 约束 |
+
+→ 用 Plasmo 的 **`react:` 管线**（`react:../../../assets/icon.svg`）把 SVG 转成
+React 组件 —— `plasmo.d.ts` 里**早就声明了**这个模块类型
+（`declare module 'react:*.svg'`），是项目既有的约定。
+
+> ⚠️ **附带修掉一个坑**：Parcel 的 SVGO 会**剥掉 `viewBox`**
+> （§16.6 记录过）→ **内联**的 SVG 没有 `viewBox` 就**不缩放、只裁剪**
+> （`<img>` 不受影响 —— 它是整张位图缩放）→ 组件 MUST 显式补
+> `viewBox="0 0 1024 1024"`（画布尺寸取自组件自身的 `width`/`height`）。
+> 单测里用**透传**的替身（`tests/stubs/react-svg.tsx`，刻意不补 `viewBox`）
+> 来保证这条断言真的有效。
+
+### ⚠️ 标题字级：14px 看不出层级 → 16px / 600（用户实测反馈）
+
+**反馈原文**：「标题和内容对比不是特别明显，你再查一下」。
+
+**根因**：正文的本地时间是 **14px / 400 / `--foreground`**（FR-052 硬性规定），
+标题最初也是 **14px / 600 / `--foreground`** → **只差一档字重** → 在 14px 上
+几乎看不出层级（shadcn 自己的层级表里，这种只差字重的组合只出现在
+`Alert`（14px/500 vs 14px/400）与 `Toast`（14px/600 vs 14px + 透明度）上）。
+
+**依据**：
+- **Prisma Design System 的 shadcn 层级表**：`Card` 标题 24px/600 vs 描述
+  14px/400、`Dialog` 标题 18px/600 vs 描述 14px/400 → 靠**尺寸 + 字重 + 颜色**
+  三者叠加；只有 `Alert`/`Toast` 这种「同尺寸」的才只靠字重/透明度。
+- **Keystone**：Title Medium = **16px**，Body Medium = 14px
+- **飞书开放平台（气泡卡片）**：「正文统一 14px Regular；标题建议 14px Medium，
+  **当气泡卡片内容复杂，需要强化标题时使用 16px Medium**」
+- **Supernova Popover**：标题用 Body 档的 **Heavy (800)**，正文用 Detail 档 500
+- **BlendIcons**：「**16px 文字配 20px 图标**」→ 标题定 16px 后，20px 的品牌图标
+  正好合规（不必再加到 22px）
+
+→ **采纳 16px / 600**：尺寸 + 字重两层拉开；图标维持 20px。
+（主色标题被否 —— 弹窗里的品牌名是中性色 `text-foreground`，用主色会破坏
+FR-029 的「同款」，且主色在本项目里是「主操作」的语义。）
+
+### ⚠️ 分割线：加了又被去掉（用户实测反馈）
+
+「加了横线也不够协调」→ 根因不是线，而是**顶部左侧空着一块**（头部只有右上有东西）。
+→ 补上标题（`Time Lens`）与品牌图标后，**那条线显得多余** → 去掉。
+
+> 业界本来有「头部下方一条发丝线」的成熟做法（Nord Card「draws the header
+> divider」、desyne `CardHeader separator`、silver-ui `dividers={['bottom']}`、
+> 飞书「通栏分割线」、Apple HIG「优先用细线」）—— 但那些都建立在
+> **头部有标题**的前提上。补了标题之后，用户认为线是多余的 → 本轮去掉。
+
+### 产物侧的硬证据
+
+| # | 实测项 | 结果 | 依据 |
+|---|--------|------|------|
+| 1 | 清单 `content_scripts[].css` | **`[]`（空数组）** | ✅ 页面零注入 —— 普通 `import` 已被移除 |
+| 2 | 产物里的 Plasmo CSUI 标记（`plasmo-overlay-` / `InlineCSUIContainer` / `plasmo-csui`） | **0 处** | ✅ 入口保持 `.ts` → 没有被自动包装进页面 DOM（FR-034 / D5） |
+| 3 | 内容脚本产物（raw） | **886,246 B** | ⚠️ 计划投影 238 KB → **实测偏大**（见下） |
+| 4 | 内容脚本产物（zip 内） | 190,827 B | ✅ |
+| 5 | zip 总体积 | **770,760 B（1 MB 预算的 73.5%）** | ✅ SC-007（上限 1 MB） |
+| 6 | 弹窗 bundle（raw） | 1,110,493 B（Phase 4 基线 1,108,737 B，**+1,756 B**） | ⚠️ **纯 minifier 改名噪声**：逐块对比显示差异**只有** React 内部的标识符改名（`I`→`C`、`dq`→`dN` …），**没有一行新逻辑**；`tabs/tokens` 同样 **+1,756 B**（同一个共享 chunk） |
+| 7 | 权限画像 | `storage` + `http/https` —— **零变化** | ✅ FR-004 |
+| 8 | 共享 Tailwind CSS（`tabs/batch.*.css`） | 26,641 → 26,873 B（+232 B） | ⚠️ 浮层的新任意值类名被**同一份** Tailwind 配置扫进去了（见下） |
+
+> ⚠️ **内容脚本 886 KB 与计划投影的 238 KB 差得远** —— 实测拆解：
+> `react-dom-client.production.js` 本体就是 **625,168 B**（未压缩），
+> Parcel 打进产物后 **820,595 B**（含 react-dom 内部）→ **React 运行时占了
+> 886 KB 里的 820 KB**，浮层自己的代码 + 内联的 Tailwind CSS 只占 ~26 KB。
+> 计划里那个「238 KB」的投影**低估了 React 19 的体积**。
+> 压缩后（zip 内）只占 **190 KB** → zip 总体积 73.5%，**预算内**。
+>
+> ⚠️ **共享 Tailwind 配置的代价**（`plan.md` 的「显式非目标」里推迟的那条）：
+> 浮层的新类名会被**弹窗**的那份 CSS 一起扫进去（+232 B），
+> 弹窗也会扫到浮层的类名。两边都只是几百字节 —— 收益（省一份 Tailwind 配置）
+> 不足以抵消脆弱性，**维持推迟**。
+
+---
+
 ## D7. 多浮层：固定集合 + 至多一个临时浮层
 
 ### 数据模型（Q12–Q15）
@@ -547,9 +849,10 @@ MUST NOT 引入 Puppeteer / Playwright（spec「非目标」）。
 
 | 项 | 基线 | 本轮实测 | 判定 |
 |----|------|---------|------|
-| zip（`build/chrome-mv3-prod.zip`） | 591,293 B | **598,980 B（+7,687 B）** | ✅ 远低于 +100 KB 上限（SC-007）；占 1 MB 预算 **57.1%**（其中 +6,204 B 来自派生的图标，+1,471 B 来自弹窗引用的矢量源，+12 B 来自主色令牌字符串变长） |
-| 产物 `popup.js`（raw） | 1,107,917 B | **1,108,737 B（+820 B）** | ⚠️ 增加了 820 B —— 标题旁的图标由 lucide `Clock` 组件换成 `<img>` + 资源引用（US1）。**MUST NOT 再让它变大**（R4） |
-| 内容脚本 `timelens.*.js`（raw） | 57,035 B | **57,035 B** | ✅ Phase 5 引入 React 后**预计**升至 ≈238 KB |
+| zip（`build/chrome-mv3-prod.zip`） | 591,293 B | **770,760 B（+179,467 B）** | ✅ 占 1 MB 预算 **73.5%**（SC-007 上限 1 MB）；其中 **+171,780 B** 是内容脚本引入 React 运行时（压缩后），其余来自图标派生与矢量源引用 |
+| 产物 `popup.js`（raw） | 1,107,917 B | **1,110,493 B（+2,576 B）** | ⚠️ 其中 +1,756 B 是 **minifier 标识符改名噪声**（逐块对比：只有 React 内部的 `I`→`C` / `dq`→`dN` 之类改名，**零新逻辑**；`tabs/tokens` 同样 +1,756 B = 同一个共享 chunk）；+820 B 来自 US1 的标题图标 |
+| 内容脚本 `timelens.*.js`（raw） | 57,035 B | **886,246 B（+829,211 B）** | ⚠️ Phase 5 引入 React 运行时 —— 计划投影 ≈238 KB **低估了 React 19 的体积**（`react-dom-client.production.js` 本体 625,168 B）。**压缩后只占 190,827 B** → zip 73.5%，仍在预算内（详见 D6-b） |
+| 清单 `content_scripts[].css` | `["timelens.bd1d8662.css"]` | **`[]`（空数组）** | ✅ 页面零注入 —— 普通 `import` 已移除，只保留 `data-text:`（O8 / O9） |
 | 弹窗引用的矢量源 `icon.*.svg` | — | **3,118 B** | ✅ Parcel 的 SVGO 优化产物（颜色无损：`#0077FF`→`#07F`；`viewBox` 被 `removeViewBox` 去掉 → **实测 Chrome 会按显示尺寸重新光栅化，20px 与 120px 均与源文件渲染一致**，见 §16.6） |
 | 派生的 `assets/icon.png`（512×512 PNG） | — | **32,290 B**（RGBA 带 alpha） | ✅ 与 D1 的实测基线**完全一致** |
 | Plasmo 产出的图标 5 档 | — | 16=588 / 32=1,423 / 48=2,541 / 64=3,448 / 128=**8,284** B | ✅ 全部为新图形（旧默认约 1.4 KB） |

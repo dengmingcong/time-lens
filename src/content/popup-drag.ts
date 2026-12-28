@@ -1,7 +1,11 @@
 /**
- * 弹窗拖拽（Pointer Events）。
+ * 浮层拖拽（Pointer Events）。
  *
  * 决策依据：research.md D12。
+ *
+ * ⚠️ **调用方已变**（005 US3）：面板由 React 渲染 → `OverlayPanel` 在挂载时
+ *   调用 `enableDrag(panel)`，并把控制器回传给入口（定位 + 「用户拖过」判定）。
+ *   本模块的**逻辑零改动**（FR-032：行为不变）。
  *
  * 要点：
  * 1. 用 Pointer Events 而非 Mouse Events —— 统一鼠标/触控/笔；
@@ -17,6 +21,22 @@ import { clampToViewport } from './popup-render';
 
 /** 判定为拖拽的最小位移（像素）。 */
 const DRAG_THRESHOLD = 4;
+
+/**
+ * 面板内**可交互元素**的选择器。
+ *
+ * ⚠️ 它们的 `pointerdown` MUST NOT 启动拖拽 —— 拖拽处理器会
+ *   `setPointerCapture()`，而**一旦捕获，后续的 `click` 会被重定向到捕获元素**
+ *   （面板）→ 按钮永远收不到 click。
+ *
+ * ⚠️ **为什么 MUST 在「拖拽这一侧」排除，而不是让按钮 `stopPropagation()`**：
+ *   React 的事件是**委托**的 —— 监听器挂在 **React 根容器**上，而根容器是面板的
+ *   **祖先** → React 的 `onPointerDown` 处理器**跑得比面板的原生监听器更晚**
+ *   → 在 React 里 `stopPropagation()` **追不上**（实测：点「固定」按钮毫无反应，
+ *   click 被面板吃掉，浮层也不会被固定）。
+ */
+const INTERACTIVE_SELECTOR =
+  'button, a, input, textarea, select, [role="button"], [role="link"], [contenteditable="true"]';
 
 /** 拖拽控制器。 */
 export interface DragController {
@@ -40,6 +60,13 @@ export function enableDrag(panel: HTMLElement): DragController {
     if (event.button !== 0) {
       return;
     }
+
+    // 可交互元素上的按下**不启动拖拽** —— 否则 pointer capture 会把它的 click 吃掉
+    const target = event.target;
+    if (target instanceof Element && target.closest(INTERACTIVE_SELECTOR)) {
+      return;
+    }
+
     // 阻止页面开始选区/文本拖拽
     event.preventDefault();
 

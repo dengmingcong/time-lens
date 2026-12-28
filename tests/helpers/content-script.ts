@@ -27,16 +27,32 @@ export interface ContentScriptEnvironment {
   syncStore: Map<string, unknown>;
 }
 
+/** 测试环境的选项。 */
+export interface ContentScriptEnvironmentOptions {
+  /**
+   * 是否把影子根强制改成 `open`（仅为了让测试能读到影子根的内容）。
+   *
+   * 默认 `true`；**隔离性**相关的用例 MUST 传 `false` —— 那样才能断言
+   * 生产代码用的是 `mode: 'closed'`（契约 O2）。
+   */
+  openShadow?: boolean;
+}
+
 /**
  * 装好内容脚本需要的环境（DOM + `chrome.storage` + 可读的影子根）。
  *
  * @param seed 预置的存储内容；不传则用「一个时区 + 内置 ISO 格式」。
+ * @param options 环境选项（见 {@link ContentScriptEnvironmentOptions}）。
  */
 export function setupContentScriptEnvironment(
   seed: ContentScriptStorageSeed = {},
+  options: ContentScriptEnvironmentOptions = {},
 ): ContentScriptEnvironment {
   document.body.innerHTML = '';
-  document.getElementById('timelens-root')?.remove();
+  // 宿主 id 已唯一化（`timelens-root-<n>`）→ 按前缀清掉全部
+  for (const host of document.querySelectorAll('[id^="timelens-root"]')) {
+    host.remove();
+  }
 
   const timezones = seed.timezones ?? [
     { id: 'Asia/Shanghai', displayName: 'China Standard Time', order: 0 },
@@ -94,13 +110,15 @@ export function setupContentScriptEnvironment(
   });
 
   // 让影子根可读（仅为测试）
-  const original = Element.prototype.attachShadow;
-  vi.spyOn(Element.prototype, 'attachShadow').mockImplementation(function (
-    this: Element,
-    init: ShadowRootInit,
-  ): ShadowRoot {
-    return original.call(this, { ...init, mode: 'open' });
-  });
+  if (options.openShadow !== false) {
+    const original = Element.prototype.attachShadow;
+    vi.spyOn(Element.prototype, 'attachShadow').mockImplementation(function (
+      this: Element,
+      init: ShadowRootInit,
+    ): ShadowRoot {
+      return original.call(this, { ...init, mode: 'open' });
+    });
+  }
 
   // jsdom 没有布局引擎 → Range.getBoundingClientRect 不存在，补一个固定矩形
   if (typeof Range.prototype.getBoundingClientRect !== 'function') {
@@ -111,6 +129,24 @@ export function setupContentScriptEnvironment(
   }
 
   return { localStore, syncStore };
+}
+
+/**
+ * 取当前页面上的浮层宿主。
+ *
+ * ⚠️ 宿主 id 已唯一化（`timelens-root-<n>`，FR-042）→ MUST NOT 再按固定 id 查。
+ *
+ * @returns 宿主元素；页面上没有浮层时返回 `null`。
+ */
+export function getPopupHost(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[id^="timelens-root-"]');
+}
+
+/** 移除页面上的**全部**浮层宿主。 */
+export function removePopupHosts(): void {
+  for (const host of document.querySelectorAll('[id^="timelens-root-"]')) {
+    host.remove();
+  }
 }
 
 /** 选中页面上的文本并触发 `mouseup`（内容脚本的识别入口）。 */

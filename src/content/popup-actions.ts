@@ -1,23 +1,20 @@
 /**
- * 弹窗操作按钮行：「复制」/「固定」/「关闭」。
+ * 浮层的**剪贴板**（复制按钮的 UI 已下沉到 React 组件，见 `src/content/overlay/`）。
  *
- * 契约：contracts/popup-actions.md §1–§4；决策依据：research.md D8–D10。
+ * 契约：contracts/popup-actions.md §2.2；决策依据：research.md D8–D10。
  *
- * 六条硬性约束：
+ * 五条硬性约束：
  *
  * 1. **MUST NOT 声明 `clipboardWrite` 权限** —— FR-027：权限画像必须与 v0.1.0
  *    完全一致。剪贴板走 `navigator.clipboard` + `execCommand` 双路径。
  * 2. **MUST 在用户手势的同步调用栈内首次调用 `writeText`** —— Clipboard API
  *    需要瞬时用户激活，`await` 之后再调用会丢激活状态。因此点击处理器 MUST
  *    **同步**地一路调到 `navigator.clipboard.writeText(...)`。
- * 3. **回退路径 MUST 开启 ≤ 200ms 的检测器抑制窗口** —— 临时 `<textarea>` 的
+ * 3. 回退路径 MUST 开启 ≤ 200ms 的检测器抑制窗口 —— 临时 `<textarea>` 的
  *    `select()` 会创建选区 → 触发宿主页的 `selectionchange` → 误触发识别。
- * 4. **按钮的 `pointerdown` MUST `stopPropagation()`** —— 否则会冒泡到面板的
- *    拖拽处理器，被 `setPointerCapture` 吞掉 click（Pointer Events 规范原文：
- *    取消 pointerdown 不影响 click 的派发，但捕获会重定向事件）。
- * 5. **反馈 MUST 在按钮内就地变更文案**，MUST NOT 新增 DOM 节点 —— 新增节点会
- *    造成布局跳动，也会让 DOM 变更观察误判（见契约 §2.4）。
- * 6. **MUST NOT 用 `alert()`** —— 阻塞页面 + 污染宿主页。
+ * 4. MUST NOT 用 `alert()` —— 阻塞页面 + 污染宿主页。
+ * 5. 复制内容 MUST 取自**被点的这一行**（FR-031 / O16）—— 传进来的是哪一行，
+ *    就复制哪一行。
  */
 
 /** 一行已渲染的显示数据（复制内容的来源）。 */
@@ -30,11 +27,6 @@ export interface CopyableRow {
   timezoneId: string;
 }
 
-/** 复制成功后按钮文案的复原时长（毫秒）。 */
-const COPY_FEEDBACK_MS = 1500;
-/** 复制失败后按钮文案的复原时长（毫秒）。 */
-const COPY_FAILURE_FEEDBACK_MS = 2000;
-
 /**
  * 检测器抑制窗口的长度（毫秒）。
  *
@@ -46,8 +38,11 @@ export const DETECTOR_SUPPRESSION_MS = 200;
 /**
  * 组合复制内容。
  *
- * MUST 与弹窗中**第一个（主）时区**的显示文本完全一致（FR-016）：
+ * MUST 与**该行**在浮层里显示的文本完全一致（FR-031 / O16）：
  * 「日期时间 + 空格 + UTC 偏移量 + 空格 + 时区 ID」。
+ *
+ * ⚠️ v0.4.0 时复制的是**第一个（主）时区**的行；v0.5.0 起复制按钮在**每一行**，
+ *   复制的是**被点的那一行**。
  */
 export function buildCopyText(row: CopyableRow): string {
   return `${row.dateTimeText} ${row.offsetText} ${row.timezoneId}`;
@@ -104,143 +99,4 @@ export async function writeToClipboard(
     // MUST 立即移除 —— MUST NOT 残留在第三方页面上
     textarea?.remove();
   }
-}
-
-/** 操作按钮行的配置。 */
-export interface PopupActionsOptions {
-  /** 按钮行的挂载容器（影子根内的 `.tl-panel`）。 */
-  container: HTMLElement;
-  /** 当前**已渲染**的首行（复制内容的来源）—— MUST NOT 重新计算。 */
-  getPrimaryRow: () => CopyableRow | null;
-  /** 当前固定状态（用于「固定」按钮的文案与高亮）。 */
-  isPinned: () => boolean;
-  /** 固定状态变化时的回调。 */
-  onPinnedChange: (pinned: boolean) => void;
-  /** 「关闭」按钮的回调。 */
-  onClose: () => void;
-  /** 开启检测器抑制窗口（回退路径专用）。 */
-  onSuppressDetection?: (durationMs: number) => void;
-}
-
-/** 操作按钮行的控制器。 */
-export interface PopupActionsController {
-  /** 按钮行元素（`.tl-actions`）—— 重新渲染时 MUST 保持在各时区行之后。 */
-  readonly element: HTMLElement;
-  /** 执行一次复制（供测试与复用）。 */
-  copy(): Promise<boolean>;
-  /** 解绑全部监听。 */
-  destroy(): void;
-}
-
-/** 创建一个操作按钮。 */
-function createActionButton(action: string, label: string): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'tl-action';
-  button.setAttribute('data-action', action);
-  button.textContent = label;
-  button.dataset.defaultLabel = label;
-  return button;
-}
-
-/**
- * 渲染操作按钮行并接管交互。
- */
-export function createPopupActions(options: PopupActionsOptions): PopupActionsController {
-  const element = document.createElement('div');
-  element.className = 'tl-actions';
-
-  const copyButton = createActionButton('copy', 'Copy');
-  // 失败反馈 MUST 用 `aria-live` 播报 —— 复用现有节点，MUST NOT 新增 DOM 节点
-  copyButton.setAttribute('aria-live', 'polite');
-  const pinButton = createActionButton('pin', 'Pin');
-  const closeButton = createActionButton('close', 'Close');
-
-  element.append(copyButton, pinButton, closeButton);
-  options.container.appendChild(element);
-
-  /** 「固定」按钮的文案与高亮跟随实际固定状态。 */
-  const syncPinButton = (): void => {
-    const pinned = options.isPinned();
-    pinButton.textContent = pinned ? 'Unpin' : 'Pin';
-    pinButton.dataset.defaultLabel = pinButton.textContent;
-    pinButton.setAttribute('data-active', pinned ? 'true' : 'false');
-  };
-  syncPinButton();
-
-  // 拖拽冲突：按钮的 pointerdown MUST 阻止冒泡到面板的拖拽处理器
-  for (const button of element.querySelectorAll('button')) {
-    button.addEventListener('pointerdown', (event) => {
-      event.stopPropagation();
-    });
-  }
-
-  let feedbackTimer = 0;
-
-  /** 在按钮内就地变更文案（不新增 DOM 节点），到期复原。 */
-  const setFeedback = (button: HTMLButtonElement, text: string, durationMs: number): void => {
-    const original = button.dataset.defaultLabel ?? button.textContent ?? '';
-    button.textContent = text;
-    window.clearTimeout(feedbackTimer);
-    feedbackTimer = window.setTimeout(() => {
-      button.textContent = original;
-    }, durationMs);
-  };
-
-  /** 复制当前弹窗的首行内容。 */
-  const copy = async (): Promise<boolean> => {
-    const row = options.getPrimaryRow();
-    if (!row) {
-      setFeedback(copyButton, 'Copy failed', COPY_FAILURE_FEEDBACK_MS);
-      return false;
-    }
-
-    const ok = await writeToClipboard(buildCopyText(row), {
-      onFallback: () => options.onSuppressDetection?.(DETECTOR_SUPPRESSION_MS),
-    });
-
-    setFeedback(
-      copyButton,
-      ok ? 'Copied' : 'Copy failed',
-      ok ? COPY_FEEDBACK_MS : COPY_FAILURE_FEEDBACK_MS,
-    );
-    return ok;
-  };
-
-  /** 事件委托：按 `data-action` 分发。 */
-  const onClick = (event: Event): void => {
-    const target = event.target;
-    if (!(target instanceof Element)) {
-      return;
-    }
-
-    const action = target.closest('[data-action]')?.getAttribute('data-action');
-    switch (action) {
-      case 'copy':
-        void copy();
-        break;
-      case 'pin': {
-        const next = !options.isPinned();
-        options.onPinnedChange(next);
-        syncPinButton();
-        break;
-      }
-      case 'close':
-        options.onClose();
-        break;
-      default:
-        break;
-    }
-  };
-
-  element.addEventListener('click', onClick);
-
-  return {
-    element,
-    copy,
-    destroy(): void {
-      window.clearTimeout(feedbackTimer);
-      element.removeEventListener('click', onClick);
-    },
-  };
 }

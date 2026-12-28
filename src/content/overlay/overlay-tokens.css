@@ -1,0 +1,126 @@
+/*
+ * 页面内浮层（overlay）的设计令牌 —— 与工具栏弹窗**同款**（005 FR-029）。
+ *
+ * ── 这个文件是什么 ──────────────────────────────────────────────────────
+ * 浮层已引入 **React + shadcn/ui**（005 FR-033）；样式经 `data-text:` 注入影子根
+ * （由 `import cssText from 'data-text:../content/overlay/overlay-tokens.css'`
+ * 在构建期内联为字符串）。
+ *
+ * ⚠️ **只**用 `data-text:` —— MUST NOT 再普通 `import` 这个文件。
+ *   普通 `import` 会让清单的 `content_scripts[].css` 拿到一份资产 →
+ *   Tailwind **preflight 注入宿主页** → 宿主页的 `h1`/`p`/`button` 被重置
+ *   （契约 §2.2 / O8 / O9）。
+ *
+ * ── 为什么尺寸一律 px ────────────────────────────────────────────────────
+ * 浮层活在**别人的页面**里。`rem` 永远按**文档根元素**的字号解析
+ * （不是按宿主的字号）→ 宿主页一句 `html { font-size: 20px }` 就能把浮层整体放大。
+ * 宿主的 `all: initial` **保护不了** `rem`（`all` 不重置自定义属性，
+ * 而 `rem` 与自定义属性无关）→ 影子根里**没有**任何办法把 `rem` 固定住。
+ * → 浮层内的一切长度 MUST 是 px（FR-037 / O6）。
+ *
+ * ⚠️ 因此 `--radius` 写成 **10px**（不是 `0.625rem`）：
+ *   `0.625rem` 在默认 16px 根字号下正好是 10px（与 `src/style.css` 视觉一致），
+ *   但它**会**随宿主页的根字号漂移 —— 与 FR-037 直接冲突。
+ *
+ * ── 为什么令牌挂在 :host ────────────────────────────────────────────────
+ * 影子根里 `:root` **不生效**（`:root` 匹配的是文档根元素，不在影子树内）。
+ * CSS 自定义属性**跨影子边界继承** → 宿主页若恰好定义了同名 `--primary`
+ * 会被继承进来；`:host` 上的**显式声明**永远压过继承值（已实测）。
+ * → 令牌 MUST 定义在 `:host`（FR-036 / O10 / O11）。
+ *
+ * ⚠️ 深色 MUST 用 `@media (prefers-color-scheme: dark)`，MUST NOT 引入
+ *   `.dark` 类或任何 JS（O12）。
+ *
+ * ⚠️ `--primary` MUST 与 `src/style.css` **逐字同值**（批次② 依赖批次①）：
+ *   `210.1 100% 52%` = `#0A84FF`，`--primary-foreground: 0 0% 100%` = `#FFFFFF`。
+ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :host {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 3.9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 3.9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 3.9%;
+
+    /*
+     * 主色 —— 与 `src/style.css` **逐字同值**（FR-006 / 批次② 依赖批次①）。
+     * 浅色与深色共用这一个基准值；前景是**白字**（业界通用做法）。
+     */
+    --primary: 210.1 100% 52%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 0 0% 96.1%;
+    --secondary-foreground: 0 0% 9%;
+
+    --muted: 0 0% 96.1%;
+    --muted-foreground: 0 0% 44.1%;
+
+    --accent: 0 0% 96.1%;
+    --accent-foreground: 0 0% 9%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 0 0% 89.8%;
+    --input: 0 0% 89.8%;
+    --ring: 0 0% 44.1%;
+
+    /* 圆角 —— px（见文件头「为什么尺寸一律 px」） */
+    --radius: 10px;
+    --radius-xl: calc(var(--radius) + 4px);
+    --radius-2xl: calc(var(--radius) + 8px);
+  }
+
+  /*
+   * 边框颜色 —— MUST 与 `src/style.css` 同款。
+   *
+   * ⚠️ MUST NOT 省这一条：Tailwind 的 preflight 把 `border-color` 设成**默认**
+   *   `#e5e7eb`（gray-200）→ 深色模式下那是一条刺眼的亮线（实测：深色档的
+   *   卡片边框实测值是 `#e5e7eb`，而不是 `--border` 的 `#3d3d3d`）。
+   *   `src/style.css` 里有 `* { @apply border-border }`，浮层 MUST 同步。
+   */
+  * {
+    @apply border-border;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :host {
+      --background: 0 0% 3.9%;
+      --foreground: 0 0% 98%;
+
+      --card: 0 0% 15.5%;
+      --card-foreground: 0 0% 98%;
+
+      --popover: 0 0% 15.5%;
+      --popover-foreground: 0 0% 98%;
+
+      /* 与浅色档**同一个值** —— MUST NOT 出现第二个蓝（FR-006）。 */
+      --primary: 210.1 100% 52%;
+      --primary-foreground: 0 0% 100%;
+
+      --secondary: 0 0% 15.5%;
+      --secondary-foreground: 0 0% 98%;
+
+      --muted: 0 0% 11%;
+      --muted-foreground: 0 0% 65%;
+
+      --accent: 0 0% 22%;
+      --accent-foreground: 0 0% 98%;
+
+      --destructive: 0 62.8% 30.6%;
+      --destructive-foreground: 0 0% 98%;
+
+      --border: 0 0% 24%;
+      --input: 0 0% 24%;
+      --ring: 0 0% 83.1%;
+    }
+  }
+}

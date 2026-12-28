@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getPopupHost, removePopupHosts } from '../helpers/content-script';
 import { TL_MESSAGES } from '../../src/shared/messages';
 
 /**
@@ -68,7 +69,7 @@ function createArea(store: Map<string, unknown>) {
 
 beforeEach(() => {
   document.body.innerHTML = '';
-  document.getElementById('timelens-root')?.remove();
+  removePopupHosts();
   localStore.clear();
   syncStore.clear();
 
@@ -117,7 +118,7 @@ afterEach(async () => {
     listener({ type: TL_MESSAGES.SITE_DISABLED, payload: {} });
   }
   await new Promise((resolve) => setTimeout(resolve, 10));
-  document.getElementById('timelens-root')?.remove();
+  removePopupHosts();
   currentListeners = [];
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -161,7 +162,7 @@ describe('内容脚本 —— 站点被关闭后仍能被消息唤醒', () => {
 
     await detectTimestamp();
 
-    expect(document.getElementById('timelens-root')).toBeNull();
+    expect(getPopupHost()).toBeNull();
   });
 
   it('站点被重新启用后：无需刷新页面，浮层恢复工作', async () => {
@@ -180,7 +181,7 @@ describe('内容脚本 —— 站点被关闭后仍能被消息唤醒', () => {
 
     await detectTimestamp();
 
-    expect(document.getElementById('timelens-root')).not.toBeNull();
+    expect(getPopupHost()).not.toBeNull();
   });
 
   it('站点被关闭的通知会立即移除浮层', async () => {
@@ -189,13 +190,13 @@ describe('内容脚本 —— 站点被关闭后仍能被消息唤醒', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
 
     await detectTimestamp();
-    expect(document.getElementById('timelens-root')).not.toBeNull();
+    expect(getPopupHost()).not.toBeNull();
 
     for (const listener of currentListeners) {
       listener({ type: TL_MESSAGES.SITE_DISABLED, payload: {} });
     }
     await new Promise((resolve) => setTimeout(resolve, 30));
 
-    expect(document.getElementById('timelens-root')).toBeNull();
+    expect(getPopupHost()).toBeNull();
   });
 });

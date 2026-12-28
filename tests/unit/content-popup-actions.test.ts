@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startAutoDismiss } from '../../src/content/auto-dismiss';
-import {
-  buildCopyText,
-  createPopupActions,
-  writeToClipboard,
-} from '../../src/content/popup-actions';
+import { buildCopyText, writeToClipboard } from '../../src/content/popup-actions';
 import type { CopyableRow } from '../../src/content/popup-actions';
 
 /**
- * 页面内弹窗的「复制 / 固定」单测（tasks.md T021）。
+ * 页面内浮层的「固定 / 复制」单测（tasks.md T021）。
  *
  * 覆盖 contracts/popup-actions.md §6 的**全部 7 条**（用例 1–7）。
  *
  * ⚠️ MUST NOT 依赖宿主环境的时区 —— 所有断言基于绝对毫秒值与字面文本。
+ *
+ * ⚠️ v0.5.0 起浮层改用 React（005 US3）：「复制」按钮的**接线**
+ *   （点哪一行复制哪一行）由 `tests/unit/content-overlay-react.test.ts` 覆盖；
+ *   本文件覆盖的是**与 React 无关**的固定状态机与剪贴板写入。
  */
 
 /** jsdom 不实现 Clipboard API 与 execCommand —— 用替身注入。 */
@@ -193,29 +193,14 @@ describe('6. 复制内容', () => {
     expect(buildCopyText(PRIMARY_ROW)).toBe('2024-01-08 12:00:00 +0800 Asia/Shanghai');
   });
 
-  it('点击「复制」按钮写入的内容与首行完全一致', async () => {
+  it('写入剪贴板的内容与该行完全一致', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     stubClipboard(writeText);
 
-    const container = document.createElement('div');
-    document.body.appendChild(container);
+    await writeToClipboard(buildCopyText(PRIMARY_ROW));
 
-    const controller = createPopupActions({
-      container,
-      getPrimaryRow: () => PRIMARY_ROW,
-      isPinned: () => false,
-      onPinnedChange: () => {},
-      onClose: () => {},
-    });
-
-    const copyButton = container.querySelector<HTMLButtonElement>('[data-action="copy"]');
-    expect(copyButton).not.toBeNull();
-    copyButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-    await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText).toHaveBeenCalledTimes(1);
     expect(writeText).toHaveBeenCalledWith('2024-01-08 12:00:00 +0800 Asia/Shanghai');
-
-    controller.destroy();
   });
 });
 

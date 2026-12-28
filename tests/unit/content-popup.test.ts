@@ -2,29 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startAutoDismiss } from '../../src/content/auto-dismiss';
 import { enableDrag } from '../../src/content/popup-drag';
 import { createPopupHost } from '../../src/content/popup-host';
-import { clampToViewport, positionPopup, renderZoneRows } from '../../src/content/popup-render';
-import type { ZoneRow } from '../../src/content/popup-render';
-import { createPopupActions } from '../../src/content/popup-actions';
+import { clampToViewport, positionPopup } from '../../src/content/popup-render';
 
 /**
- * 页面内弹窗的渲染与定位单测（对应 tasks.md T044 中可在 jsdom 内验证的部分）。
+ * 页面内浮层的**定位**与**宿主**单测。
+ *
+ * ⚠️ v0.5.0 起浮层改用 **React + shadcn/ui**（005 US3）：
+ *   - 行渲染 → `src/content/overlay/OverlayRow.tsx`
+ *     （用例见 `tests/unit/content-overlay-react.test.ts`）
+ *   - 按钮行 → `src/content/overlay/OverlayActions.tsx`
+ *     （用例见 `tests/unit/content-overlay-react.test.ts`）
+ *   - 隔离性 → `tests/unit/content-overlay-isolation.test.ts`
+ *
+ * 本文件保留的是**与 React 无关**的部分：视口夹取、定位翻转、宿主隔离、
+ * 拖拽阈值与自动消失计时。
  */
-
-const ROWS: ZoneRow[] = [
-  {
-    timezoneId: 'Asia/Shanghai',
-    dateTimeText: '2024-01-08 12:00:00',
-    offsetText: '+0800',
-    utcOffsetLabel: 'UTC+08:00',
-    isPrimary: true,
-  },
-  {
-    timezoneId: 'America/New_York',
-    dateTimeText: '2024-01-07 23:00:00',
-    offsetText: '-0500',
-    utcOffsetLabel: 'UTC-05:00',
-  },
-];
 
 /** jsdom 没有布局引擎，offsetWidth/offsetHeight 恒为 0 —— 用 defineProperty 模拟尺寸。 */
 function stubSize(element: HTMLElement, width: number, height: number): void {
@@ -34,52 +26,14 @@ function stubSize(element: HTMLElement, width: number, height: number): void {
 
 beforeEach(() => {
   document.body.innerHTML = '';
+  // 宿主挂在 documentElement 上 → 逐个清掉上一轮留下的
+  for (const host of document.querySelectorAll('[id^="timelens-root"]')) {
+    host.remove();
+  }
 });
 
 afterEach(() => {
   vi.useRealTimers();
-});
-
-describe('renderZoneRows', () => {
-  it('每行 = 完整格式标签 + 日期时间 + 偏移量（FR-052）', () => {
-    const container = document.createElement('div');
-    renderZoneRows(container, ROWS);
-
-    const lines = container.querySelectorAll('.tl-row');
-    expect(lines).toHaveLength(2);
-
-    const time = lines[0]?.querySelector('.tl-time');
-    const label = lines[0]?.querySelector('.tl-label');
-    expect(time?.textContent).toBe('2024-01-08 12:00:00 +0800');
-    expect(label?.textContent).toBe('(UTC+08:00) Asia/Shanghai');
-  });
-
-  it('标签拆成「UTC 偏移 / IANA 标识 / 可读地名」三段，便于分级字号', () => {
-    const container = document.createElement('div');
-    renderZoneRows(container, ROWS);
-
-    const line = container.querySelector('.tl-row');
-    expect(line?.querySelector('.tl-label-offset')?.textContent).toBe('(UTC+08:00) ');
-    expect(line?.querySelector('.tl-label-zone')?.textContent).toBe('Asia/Shanghai');
-    // MUST NOT 再显示「可读地名」—— IANA 标识里已经带了城市
-    expect(line?.querySelector('.tl-label-place')).toBeNull();
-  });
-
-  it('新识别结果替换旧内容（同一时刻只有一个弹窗）', () => {
-    const container = document.createElement('div');
-    renderZoneRows(container, ROWS);
-    renderZoneRows(container, [ROWS[0]!]);
-
-    expect(container.querySelectorAll('.tl-row')).toHaveLength(1);
-  });
-
-  it('空行列表时清空内容', () => {
-    const container = document.createElement('div');
-    renderZoneRows(container, ROWS);
-    renderZoneRows(container, []);
-
-    expect(container.querySelectorAll('.tl-row')).toHaveLength(0);
-  });
 });
 
 describe('clampToViewport', () => {
@@ -137,7 +91,7 @@ describe('popup-host', () => {
     const { host } = createPopupHost();
 
     expect(host.parentElement).toBe(document.documentElement);
-    expect(host.id).toBe('timelens-root');
+    expect(host.id).toMatch(/^timelens-root-\d+$/);
     expect(host.style.getPropertyValue('z-index')).toBe('2147483647');
     expect(host.style.getPropertyPriority('z-index')).toBe('important');
     expect(host.style.getPropertyPriority('position')).toBe('important');
@@ -148,13 +102,15 @@ describe('popup-host', () => {
     host.remove();
   });
 
-  it('面板位于影子根内', () => {
-    const { shadow, panel } = createPopupHost();
+  it('宿主只提供 closed 影子根 —— 面板由 React 渲染（FR-033）', () => {
+    const { shadow } = createPopupHost();
 
-    expect(shadow.contains(panel)).toBe(true);
-    expect(panel.className).toBe('tl-panel');
+    expect(shadow).toBeInstanceOf(ShadowRoot);
+    // MUST NOT 再手写一个面板 —— 否则影子根里会有两份面板
+    expect(shadow.querySelector('.tl-panel')).toBeNull();
+    expect(shadow.childElementCount).toBe(0);
 
-    document.getElementById('timelens-root')?.remove();
+    document.querySelector('[id^="timelens-root-"]')?.remove();
   });
 });
 
@@ -176,6 +132,41 @@ describe('enableDrag', () => {
     panel.dispatchEvent(move);
 
     expect(controller.moved).toBe(false);
+
+    controller.destroy();
+  });
+
+  it('可交互元素上的 pointerdown MUST NOT 捕获指针（否则它的 click 会被面板吃掉）', () => {
+    // 实测踩到的坑：面板的 pointerdown 会 `setPointerCapture()` → 捕获期间
+    // 后续的 click 会被**重定向到面板** → 按钮永远收不到 click
+    // （点「固定」毫无反应、浮层也不会被固定）。
+    // → 拖拽这一侧 MUST 排除可交互元素。
+    const panel = document.createElement('div');
+    stubSize(panel, 200, 100);
+    document.body.appendChild(panel);
+
+    const button = document.createElement('button');
+    panel.appendChild(button);
+
+    const capture = vi.fn();
+    // jsdom 不实现 `setPointerCapture` → 自己塞一个探针
+    (
+      panel as unknown as { setPointerCapture: (pointerId: number) => void }
+    ).setPointerCapture = capture;
+    const controller = enableDrag(panel);
+
+    const down = new Event('pointerdown', { bubbles: true }) as PointerEvent;
+    Object.assign(down, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    button.dispatchEvent(down);
+
+    expect(capture).not.toHaveBeenCalled();
+
+    // 对照组：面板空白处的按下**照旧**捕获（拖拽行为零变化）
+    const blankDown = new Event('pointerdown', { bubbles: true }) as PointerEvent;
+    Object.assign(blankDown, { button: 0, clientX: 10, clientY: 10, pointerId: 2 });
+    panel.dispatchEvent(blankDown);
+
+    expect(capture).toHaveBeenCalledTimes(1);
 
     controller.destroy();
   });
@@ -231,86 +222,5 @@ describe('startAutoDismiss', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
     controller.stop();
-  });
-});
-
-/* ------------------------------------------------------------------ *
- * 操作按钮行（contracts/popup-actions.md §6 用例 8–9）
- * ------------------------------------------------------------------ */
-
-describe('操作按钮行', () => {
-  /** 创建一个只含按钮行（无时区行）的面板。 */
-  function createPanelWithActions(): {
-    panel: HTMLElement;
-    controller: ReturnType<typeof createPopupActions>;
-  } {
-    const panel = document.createElement('div');
-    panel.className = 'tl-panel';
-    document.body.appendChild(panel);
-
-    const controller = createPopupActions({
-      container: panel,
-      getPrimaryRow: () => null,
-      isPinned: () => false,
-      onPinnedChange: () => {},
-      onClose: () => {},
-    });
-
-    return { panel, controller };
-  }
-
-  it('渲染后存在 .tl-actions，含 copy / pin / close 三个 data-action 按钮', () => {
-    const { panel, controller } = createPanelWithActions();
-
-    const actions = panel.querySelector('.tl-actions');
-    expect(actions).not.toBeNull();
-
-    const copy = actions?.querySelector('button[data-action="copy"]');
-    const pin = actions?.querySelector('button[data-action="pin"]');
-    const close = actions?.querySelector('button[data-action="close"]');
-
-    expect(copy).not.toBeNull();
-    expect(pin).not.toBeNull();
-    expect(close).not.toBeNull();
-    // MUST NOT 触发表单提交
-    expect(copy?.getAttribute('type')).toBe('button');
-
-    controller.destroy();
-  });
-
-  it('按钮的 pointerdown 阻止冒泡到面板（避免被拖拽逻辑吞掉 click）', () => {
-    const { panel, controller } = createPanelWithActions();
-
-    const onPanelPointerDown = vi.fn();
-    panel.addEventListener('pointerdown', onPanelPointerDown);
-
-    const button = panel.querySelector<HTMLButtonElement>('button[data-action="copy"]');
-    const event = new Event('pointerdown', { bubbles: true, cancelable: true });
-    button?.dispatchEvent(event);
-
-    expect(onPanelPointerDown).not.toHaveBeenCalled();
-
-    controller.destroy();
-  });
-
-  it('重新渲染各时区行后，按钮行仍在最后（契约 §1：.tl-actions MUST 位于 .tl-row 之后）', () => {
-    const { panel, controller } = createPanelWithActions();
-
-    // 模拟 index.ts 中 render() 的做法：先渲染各时区行，再把按钮行放回最后
-    const render = (): void => {
-      renderZoneRows(panel, ROWS);
-      panel.appendChild(controller.element);
-    };
-
-    render();
-    render();
-
-    const lastChild = panel.lastElementChild;
-    expect(lastChild?.className).toBe('tl-actions');
-    expect(lastChild?.querySelector('button[data-action="copy"]')).not.toBeNull();
-    // 各时区行仍在按钮行之前
-    expect(panel.querySelectorAll('.tl-row')).toHaveLength(ROWS.length);
-
-    controller.destroy();
   });
 });

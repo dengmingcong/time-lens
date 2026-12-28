@@ -66,7 +66,7 @@ Tooltip 也豁免不掉（FR-009）。
 | 6 | Tooltip 气泡底色 | `src/components/ui/tooltip.tsx` | `bg-primary` → **改回** `bg-foreground` | **豁免** |
 | 7 | `Badge` 默认变体 | `src/components/ui/badge.tsx` | `bg-primary` → **改回** `bg-secondary` | **不改** |
 | 8 | 焦点环 | `src/style.css` 的 `--ring` | 独立令牌，**不动** | **不改** |
-| 9 | 浮层里的激活态（旧 `#2563eb`） | `src/content/content.css` | 随浮层重做 → 改用主色令牌 | **改主色** |
+| 9 | 浮层里的激活态（旧 `#2563eb`） | ~~`src/content/content.css`~~ → `src/content/overlay/OverlayActions.tsx` | ✅ **已完成** —— 旧样式表整体删除，改用 `--primary` 令牌 | **改主色** |
 | 10 | 弹窗标题旁的品牌图标 | `src/popup.tsx` | 改为**矢量源本身**（20px） | 改图形 |
 
 ---
