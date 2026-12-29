@@ -150,9 +150,8 @@ describe('enableDrag', () => {
 
     const capture = vi.fn();
     // jsdom 不实现 `setPointerCapture` → 自己塞一个探针
-    (
-      panel as unknown as { setPointerCapture: (pointerId: number) => void }
-    ).setPointerCapture = capture;
+    (panel as unknown as { setPointerCapture: (pointerId: number) => void }).setPointerCapture =
+      capture;
     const controller = enableDrag(panel);
 
     const down = new Event('pointerdown', { bubbles: true }) as PointerEvent;
@@ -180,7 +179,8 @@ describe('startAutoDismiss', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const controller = startAutoDismiss({
+    const controller = startAutoDismiss();
+    const handle = controller.add({
       host,
       anchor: null,
       initialRect: new DOMRect(0, 0, 0, 0),
@@ -195,6 +195,7 @@ describe('startAutoDismiss', () => {
     vi.advanceTimersByTime(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
+    handle.dispose();
     controller.stop();
   });
 
@@ -205,7 +206,8 @@ describe('startAutoDismiss', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const controller = startAutoDismiss({
+    const controller = startAutoDismiss();
+    const handle = controller.add({
       host,
       anchor: null,
       initialRect: new DOMRect(0, 0, 0, 0),
@@ -221,6 +223,7 @@ describe('startAutoDismiss', () => {
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
+    handle.dispose();
     controller.stop();
   });
 });

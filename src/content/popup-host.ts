@@ -72,3 +72,18 @@ export function createPopupHost(): PopupHost {
 export function removePopupHost(host: HTMLDivElement): void {
   host.remove();
 }
+
+/**
+ * 移除页面上的**全部**浮层宿主（幂等）。
+ *
+ * ⚠️ 这是「销毁全部浮层」的**兜底**（FR-044 / O22）：站点被关停 / 扩展被禁用
+ *   时，页面上 MUST NOT 留下任何浮层宿主。正常路径由 `overlay-manager.ts`
+ *   逐个销毁（每个浮层 `unmount()` 自己的 React 根后再摘掉宿主）；
+ *   这里再扫一遍页面，是为了覆盖「记账与现实不一致」的极端情况
+ *   （例如上下文失效后某个卸载没跑完）。
+ */
+export function removePopupHosts(): void {
+  for (const host of document.querySelectorAll<HTMLDivElement>('[id^="timelens-root-"]')) {
+    host.remove();
+  }
+}

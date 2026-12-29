@@ -3,6 +3,7 @@ import { GripVertical } from 'lucide-react';
 
 import type { ZoneRow } from '../popup-render';
 import type { DragController } from '../popup-drag';
+import type { OverlayNotice } from '../overlay-manager';
 import { OverlayActions } from './OverlayActions';
 import { OverlayPanel } from './OverlayPanel';
 import { OverlayRow } from './OverlayRow';
@@ -25,12 +26,24 @@ import { OverlayRow } from './OverlayRow';
  *    「Actions in the header should represent the content of **the whole card**」）。
  */
 
+/** 可见提示自动消失的时长（毫秒）。 */
+const NOTICE_VISIBLE_MS = 6000;
+
 /** 浮层根组件的属性。 */
 export interface OverlayRootProps {
   /** 各时区行。 */
   rows: ZoneRow[];
   /** 当前是否已固定。 */
   pinned: boolean;
+  /**
+   * 可见提示（如「固定数量已达上限，最早固定的那个已被移除」）。
+   *
+   * MUST 是**英文**（界面语言）；`null` / `undefined` → 不显示。
+   *
+   * ⚠️ 是**对象**而不是裸字符串 —— 它的 `seq` 让「同一条文案再次出现」
+   *   也能重新触发显示（详见 `OverlayNotice.seq`）。
+   */
+  notice?: OverlayNotice | null;
   /** 固定这个浮层。 */
   onPin: () => void;
   /** 取消固定。 */
@@ -47,12 +60,28 @@ export interface OverlayRootProps {
 export function OverlayRoot({
   rows,
   pinned,
+  notice,
   onPin,
   onUnpin,
   onClose,
   onCopy,
   onPanelReady,
 }: OverlayRootProps) {
+  /*
+   * 提示的**自动隐藏**放在组件里做（而不是入口）—— 组件自己知道提示什么时候
+   * 出现、什么时候该收起来；入口只管「把提示交给它」。
+   */
+  const [visibleNotice, setVisibleNotice] = React.useState<string | null>(notice?.text ?? null);
+
+  React.useEffect(() => {
+    if (!notice) {
+      return;
+    }
+    setVisibleNotice(notice.text);
+    const timer = window.setTimeout(() => setVisibleNotice(null), NOTICE_VISIBLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   return (
     <OverlayPanel onPanelReady={onPanelReady}>
       {/*
@@ -103,6 +132,21 @@ export function OverlayRoot({
         </span>
         <OverlayActions pinned={pinned} onPin={onPin} onUnpin={onUnpin} onClose={onClose} />
       </div>
+      {visibleNotice && (
+        /*
+         * **可见提示** —— 固定数量达上限时告诉用户「最早固定的那个被移除了」
+         * （FR-047 / O20：MUST NOT 静默移除）。
+         *
+         * ⚠️ `role="status"` → 读屏软件会念出来（无障碍）。
+         */
+        <div
+          data-slot="overlay-notice"
+          role="status"
+          className="flex items-start gap-[6px] border-b bg-[hsl(var(--overlay-tint-soft))] px-[14px] py-[7px] text-[11px] leading-[1.4] text-foreground border-[hsl(var(--overlay-tint-hairline))]"
+        >
+          {visibleNotice}
+        </div>
+      )}
       <div data-slot="overlay-rows" className="flex flex-col">
         {rows.map((row) => (
           <OverlayRow key={row.timezoneId} row={row} onCopy={onCopy} />

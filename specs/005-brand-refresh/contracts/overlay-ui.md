@@ -343,10 +343,26 @@ createRoot(mountPoint).render(createElement(OverlayRoot, props));
 
 ### 5.1 集合
 
+**实现形态（2026-12-29 落地）** —— 一份列表 + 每实例的 `pinned` 标志：
+
 ```ts
-const pinned: OverlayInstance[] = [];   // 上限 5，队首 = 最早固定
-let temp: OverlayInstance | null = null; // 至多 1 个
+// src/content/overlay-manager.ts
+const instances: OverlayInstance[] = [];   // 当前页面上全部的浮层
+// 每个实例带 state: { pinned, pinnedAt, notice }
 ```
+
+「已固定 / 未固定」是**派生视图**，不是两份独立的数组：
+
+| 视图 | 定义 | 上限 |
+|------|------|------|
+| **已固定** | `state.pinned === true`，按 `state.pinnedAt` 升序 | **5** |
+| **未固定** | `state.pinned === false` | 常态 **1** |
+
+> **为什么不用「`pinned[]` + `temp`」两个容器**（`data-model.md` §3.2 的原画法）：
+> 「取消固定」时浮层 MUST 变回「未固定」，但此刻页面上**可能**还有一个临时浮层 ——
+> 塞进同一个 `temp` 槽位就等于**顶掉了另一个浮层**，违反 **FR-043**
+> （「一个浮层的取消固定 MUST NOT 影响其它浮层」）。
+> → 一份列表 + 派生视图，两个约束就都满足了。
 
 | # | 规则 | 依据 |
 |---|------|------|
@@ -358,19 +374,46 @@ let temp: OverlayInstance | null = null; // 至多 1 个
 | O23 | 时区列表变化时 MUST 刷新**全部**浮层；显示格式仍按「创建时定格」 | FR-045 |
 | O24 | MUST NOT 为「避免重叠」自动挪位或错开 | FR-049 |
 
+**事件 → 行为**
+
+| 事件 | 行为 |
+|------|------|
+| 双击新时间戳 | 销毁**全部未固定**的浮层 → 新建一个未固定的浮层（**已固定的一个都不动**） |
+| 点「固定」 | 标记为已固定（记 `pinnedAt`）；若已固定数 > 5 → 移除 `pinnedAt` 最早的，并给**可见提示** |
+| 点「取消固定」 | **只改它自己**（不动其它浮层）；**重新计满**一个完整的自动消失时长（不恢复剩余时间） |
+| 点「关闭」 | **只销毁它自己** |
+| 站点被关停 / 扩展被禁用 | 销毁**全部**浮层（并兜底扫掉页面上残留的宿主） |
+| 时区列表变化 | 刷新**全部**浮层（显示格式仍按**创建时定格**） |
+
+**可见提示的落点** —— 渲染在**刚被固定的那个浮层**里：
+
+```html
+<div data-slot="overlay-notice" role="status">
+  Pinned limit reached — the oldest pinned overlay was removed.
+</div>
+```
+
+- MUST 是**英文**（界面语言）；
+- MUST NOT 静默移除用户特意固定下来的浮层（FR-047）；
+- 6 秒后自动收起（`OverlayRoot` 内部状态）。
+
 ### 5.2 共享资源（FR-046 / SC-024）
 
 现状是**每个浮层各起一份** → 5 个浮层就是 5 份。必须共享：
 
-| 资源 | 现状 | MUST |
-|------|------|------|
-| `MutationObserver` | 每浮层 2 个（body + documentElement） | **1 份全局** |
-| rAF 循环 | 每浮层 1 个 | **1 个全局** |
-| 样式 | 每影子根一份完整副本 | **1 份**（`adoptedStyleSheets` 共享 `CSSStyleSheet`，或同一字符串引用） |
+| 资源 | 现状 | MUST | 落点 |
+|------|------|------|------|
+| `MutationObserver` | 每浮层 2 个（body + documentElement） | **1 份全局** | `src/content/auto-dismiss.ts`（`startAutoDismiss()` 共享控制器） |
+| rAF 循环 | 每浮层 1 个 | **1 个全局** | 同上（回调只置 dirty 标志，循环里逐个浮层判定） |
+| 样式 | 每影子根一份完整副本 | **1 份**（`adoptedStyleSheets` 共享 `CSSStyleSheet`） | `src/content/overlay/overlay-styles.ts`（模块级缓存） |
+| 自动消失计时器 | 每浮层 1 个 | **保持每浮层 1 个** | FR-043：计时器 MUST **独立** |
 
 > **样式共享的实测依据**：影子根之间**不共享**样式表 →
 > MUST 用 `adoptedStyleSheets` 挂同一个 `CSSStyleSheet` 对象，
 > 而不是每个影子根各建一份 `<style>`。
+>
+> **观察器 / rAF 的实测依据**：v0.4.0 的实现是「每浮层各起一份」，
+> 6 个浮层 = 12 个观察器 + 6 条 rAF 循环 → 随浮层数**线性膨胀**。
 
 ### 5.3 检测器的事件排除（SC-025）
 
@@ -378,12 +421,13 @@ let temp: OverlayInstance | null = null; // 至多 1 个
 多浮层下 MUST 排除**全部**：
 
 ```ts
-getPopupHosts: () => OverlayInstance[]   // 全部宿主
+getPopupHosts: () => HTMLElement[]   // 全部宿主
 // 判定：event.composedPath().includes(host) 对任一宿主命中即排除
 ```
 
 > MUST 用 `composedPath()` —— `mode: 'closed'` 的影子根会把 `event.target`
 > 重定向到宿主元素（既有约束，延续）。
+> ⚠️ `composedPath()` MUST 只取**一次**再逐个宿主比对（逐个调用会重复构造整条路径）。
 
 ---
 

@@ -43,6 +43,11 @@ export function clampToViewport(value: number, min: number, max: number): number
  * 下方空间不足时翻转到选区上方；随后统一夹取到视口内。
  *
  * ⚠️ 只移动影子根内的面板，绝不动宿主（宿主带 transform 会毁掉隔离前提）。
+ *
+ * ⚠️ **每个浮层 MUST 用**它自己**的选区矩形定位**（FR-049 / O24）——
+ *   浮层紧贴它对应的文本是一份**空间线索**（「这个浮层在说哪一行」）。
+ *   → MUST NOT 为「避免互相遮挡」把已固定的浮层挪到别处，MUST NOT 自动错开；
+ *   多个浮层重叠时由用户自己拖开（拖拽也是**每个浮层独立**的，FR-043）。
  */
 export function positionPopup(panel: HTMLElement, rect: DOMRect): void {
   const width = panel.offsetWidth;

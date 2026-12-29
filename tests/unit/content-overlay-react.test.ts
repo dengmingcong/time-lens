@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -251,6 +251,56 @@ describe('页面内浮层 —— React 渲染形态（US3）', () => {
     renderOverlay({ pinned: true });
     const tag = document.querySelector('[data-slot="overlay-pin-tag"]');
     expect(tag?.textContent).toBe('Pinned');
+  });
+
+  it('有 notice 时显示**可见提示**（role=status），6 秒后自动收起', () => {
+    vi.useFakeTimers();
+    try {
+      renderOverlay({ notice: { text: 'Pinned limit reached.', seq: 1 } });
+
+      const notice = document.querySelector('[data-slot="overlay-notice"]');
+      expect(notice).not.toBeNull();
+      expect(notice?.textContent).toBe('Pinned limit reached.');
+      // 无障碍：读屏软件会念出来
+      expect(notice?.getAttribute('role')).toBe('status');
+
+      // 6 秒后自动收起
+      act(() => {
+        vi.advanceTimersByTime(6000);
+      });
+      expect(document.querySelector('[data-slot="overlay-notice"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('notice 文案相同时也要**重新**显示（靠 seq 区分，FR-047）', () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = renderOverlay({ notice: { text: 'Pinned limit reached.', seq: 1 } });
+      expect(document.querySelector('[data-slot="overlay-notice"]')).not.toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(6000);
+      });
+      expect(document.querySelector('[data-slot="overlay-notice"]')).toBeNull();
+
+      // 同样的文案，但 seq 变了 → MUST 重新显示
+      rerender(
+        createElement(OverlayRoot, {
+          rows: ROWS,
+          pinned: false,
+          notice: { text: 'Pinned limit reached.', seq: 2 },
+          onPin: vi.fn(),
+          onUnpin: vi.fn(),
+          onClose: vi.fn(),
+          onCopy: vi.fn(async () => true),
+        }),
+      );
+      expect(document.querySelector('[data-slot="overlay-notice"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('点某一行末尾的复制图标 → 复制的是**该行自己**的文本（MUST NOT 是第一行）', async () => {

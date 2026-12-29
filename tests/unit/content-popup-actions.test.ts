@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startAutoDismiss } from '../../src/content/auto-dismiss';
+import type { AutoDismissTarget } from '../../src/content/auto-dismiss';
 import { buildCopyText, writeToClipboard } from '../../src/content/popup-actions';
 import type { CopyableRow } from '../../src/content/popup-actions';
 
@@ -13,6 +14,9 @@ import type { CopyableRow } from '../../src/content/popup-actions';
  * ⚠️ v0.5.0 起浮层改用 React（005 US3）：「复制」按钮的**接线**
  *   （点哪一行复制哪一行）由 `tests/unit/content-overlay-react.test.ts` 覆盖；
  *   本文件覆盖的是**与 React 无关**的固定状态机与剪贴板写入。
+ *
+ * ⚠️ 005 US4 起自动消失改成**共享**控制器（1 份 observer / 1 个 rAF），
+ *   每个浮层通过 `add()` 拿到自己的句柄 —— 见 `src/content/auto-dismiss.ts`。
  */
 
 /** jsdom 不实现 Clipboard API 与 execCommand —— 用替身注入。 */
@@ -29,8 +33,8 @@ const PRIMARY_ROW: CopyableRow = {
   timezoneId: 'Asia/Shanghai',
 };
 
-/** 构造一个最小可用的 auto-dismiss 参数集。 */
-function makeAutoDismissOptions(overrides: Partial<Parameters<typeof startAutoDismiss>[0]> = {}) {
+/** 构造一个最小可用的 auto-dismiss 目标集。 */
+function makeAutoDismissTarget(overrides: Partial<AutoDismissTarget> = {}): AutoDismissTarget {
   // 宿主 MUST 挂在文档上 —— 否则 `host.isConnected` 恒为 false，会直接走
   // 「宿主被摘除」的关闭路径，掩盖住待验证的判定分支。
   const host = document.createElement('div');
@@ -63,19 +67,21 @@ afterEach(() => {
  * ------------------------------------------------------------------ */
 
 describe('1. 控制器接口', () => {
-  it('暴露 setPinned / pinned / stop', () => {
-    const controller = startAutoDismiss(makeAutoDismissOptions());
+  it('注册后拿到句柄，句柄暴露 setPinned / pinned / dispose', () => {
+    const controller = startAutoDismiss();
+    const handle = controller.add(makeAutoDismissTarget());
 
-    expect(typeof controller.setPinned).toBe('function');
-    expect(typeof controller.stop).toBe('function');
-    expect(controller.pinned).toBe(false);
+    expect(typeof handle.setPinned).toBe('function');
+    expect(typeof handle.dispose).toBe('function');
+    expect(handle.pinned).toBe(false);
 
-    controller.setPinned(true);
-    expect(controller.pinned).toBe(true);
+    handle.setPinned(true);
+    expect(handle.pinned).toBe(true);
 
-    controller.setPinned(false);
-    expect(controller.pinned).toBe(false);
+    handle.setPinned(false);
+    expect(handle.pinned).toBe(false);
 
+    handle.dispose();
     controller.stop();
   });
 });
@@ -83,24 +89,28 @@ describe('1. 控制器接口', () => {
 describe('2. 固定后计时器到期不关闭', () => {
   it('setPinned(true) 后计时器到期不触发 onDismiss', () => {
     const onDismiss = vi.fn();
-    const controller = startAutoDismiss(makeAutoDismissOptions({ onDismiss }));
+    const controller = startAutoDismiss();
+    const handle = controller.add(makeAutoDismissTarget({ onDismiss }));
 
-    controller.setPinned(true);
+    handle.setPinned(true);
     vi.advanceTimersByTime(10000);
 
     expect(onDismiss).not.toHaveBeenCalled();
 
+    handle.dispose();
     controller.stop();
   });
 
   it('对照组：未固定时计时器到期照常关闭', () => {
     const onDismiss = vi.fn();
-    const controller = startAutoDismiss(makeAutoDismissOptions({ onDismiss }));
+    const controller = startAutoDismiss();
+    const handle = controller.add(makeAutoDismissTarget({ onDismiss }));
 
     vi.advanceTimersByTime(5000);
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
+    handle.dispose();
     controller.stop();
   });
 });
@@ -111,9 +121,10 @@ describe('3. 固定后锚点失效不关闭', () => {
     const anchor = document.createTextNode('1704700800');
     document.body.appendChild(anchor);
 
-    const controller = startAutoDismiss(makeAutoDismissOptions({ anchor, onDismiss }));
+    const controller = startAutoDismiss();
+    const handle = controller.add(makeAutoDismissTarget({ anchor, onDismiss }));
 
-    controller.setPinned(true);
+    handle.setPinned(true);
     anchor.remove();
 
     // 等待 MutationObserver 的微任务交付 + rAF 跑一轮
@@ -122,6 +133,7 @@ describe('3. 固定后锚点失效不关闭', () => {
 
     expect(onDismiss).not.toHaveBeenCalled();
 
+    handle.dispose();
     controller.stop();
   });
 
@@ -130,7 +142,8 @@ describe('3. 固定后锚点失效不关闭', () => {
     const anchor = document.createTextNode('1704700800');
     document.body.appendChild(anchor);
 
-    const controller = startAutoDismiss(makeAutoDismissOptions({ anchor, onDismiss }));
+    const controller = startAutoDismiss();
+    const handle = controller.add(makeAutoDismissTarget({ anchor, onDismiss }));
 
     anchor.remove();
     await Promise.resolve();
@@ -138,6 +151,7 @@ describe('3. 固定后锚点失效不关闭', () => {
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
+    handle.dispose();
     controller.stop();
   });
 });
@@ -148,9 +162,10 @@ describe('4. 固定后宿主被摘除仍关闭', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
-    const controller = startAutoDismiss(makeAutoDismissOptions({ host, onDismiss }));
+    const controller = startAutoDismiss();
+    const handle = controller.add(makeAutoDismissTarget({ host, onDismiss }));
 
-    controller.setPinned(true);
+    handle.setPinned(true);
     host.remove();
 
     await Promise.resolve();
@@ -158,6 +173,7 @@ describe('4. 固定后宿主被摘除仍关闭', () => {
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
 
+    handle.dispose();
     controller.stop();
   });
 });
@@ -165,20 +181,64 @@ describe('4. 固定后宿主被摘除仍关闭', () => {
 describe('5. 取消固定后重新启动完整计时器', () => {
   it('setPinned(false) 后重新计时完整 autoDismissMs', () => {
     const onDismiss = vi.fn();
-    const controller = startAutoDismiss(makeAutoDismissOptions({ onDismiss, autoDismissMs: 5000 }));
+    const controller = startAutoDismiss();
+    const handle = controller.add(makeAutoDismissTarget({ onDismiss, autoDismissMs: 5000 }));
 
     vi.advanceTimersByTime(3000);
-    controller.setPinned(true);
+    handle.setPinned(true);
     vi.advanceTimersByTime(10000);
     expect(onDismiss).not.toHaveBeenCalled();
 
     // 取消固定 → 从此刻起重新计满 5 秒（不恢复剩余时间）
-    controller.setPinned(false);
+    handle.setPinned(false);
     vi.advanceTimersByTime(4999);
     expect(onDismiss).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
+
+    handle.dispose();
+    controller.stop();
+  });
+});
+
+describe('5b. 多浮层共享同一个控制器', () => {
+  it('每个浮层有**自己的**计时器，互不影响（FR-043）', () => {
+    const onDismissA = vi.fn();
+    const onDismissB = vi.fn();
+    const controller = startAutoDismiss();
+
+    const handleA = controller.add(makeAutoDismissTarget({ onDismiss: onDismissA }));
+    const handleB = controller.add(
+      makeAutoDismissTarget({ onDismiss: onDismissB, autoDismissMs: 10000 }),
+    );
+
+    expect(controller.size).toBe(2);
+
+    // 固定 A → A 的计时器停摆；B 不受影响
+    handleA.setPinned(true);
+    vi.advanceTimersByTime(5000);
+
+    expect(onDismissA).not.toHaveBeenCalled();
+    expect(onDismissB).not.toHaveBeenCalled();
+
+    // B 到期 → 只有 B 关闭
+    vi.advanceTimersByTime(5000);
+    expect(onDismissA).not.toHaveBeenCalled();
+    expect(onDismissB).toHaveBeenCalledTimes(1);
+
+    handleA.dispose();
+    handleB.dispose();
+    controller.stop();
+  });
+
+  it('注销最后一个浮层后控制器归零（观察器 / rAF 随之释放）', () => {
+    const controller = startAutoDismiss();
+    const handle = controller.add(makeAutoDismissTarget());
+
+    expect(controller.size).toBe(1);
+    handle.dispose();
+    expect(controller.size).toBe(0);
 
     controller.stop();
   });

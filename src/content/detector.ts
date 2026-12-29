@@ -17,10 +17,11 @@
  *
  * 两条 v0.2.0 新增的排除规则：
  *
- * 1. **排除来自弹窗宿主的事件** —— 点击弹窗内的「复制」按钮会在宿主页上产生
- *    `mouseup` → 触发一次新的识别 → 旧弹窗被销毁 → 复制行为丢失。
+ * 1. **排除来自浮层宿主的事件** —— 点击浮层内的「复制」按钮会在宿主页上产生
+ *    `mouseup` → 触发一次新的识别 → 旧浮层被销毁 → 复制行为丢失。
  *    MUST 用 `event.composedPath()` 判断（MUST NOT 用 `event.target` ——
  *    `mode: 'closed'` 的 Shadow DOM 会把 target 重定向到宿主元素）。
+ *    ⚠️ 005 US4：多浮层下 MUST 排除**全部**宿主（SC-025）。
  * 2. **抑制窗口** —— 剪贴板回退路径会创建临时选区，MUST 在该窗口内忽略事件。
  */
 
@@ -47,11 +48,14 @@ const DUPLICATE_WINDOW_MS = 500;
 /** 检测器的配置。 */
 export interface DetectorOptions {
   /**
-   * 当前弹窗宿主的引用（无弹窗时 MUST 返回 `null`）。
+   * 当前**全部**浮层宿主的引用（无浮层时 MUST 返回**空数组**）。
    *
-   * MUST 持有引用而非每次按 ID 查询 —— 检测器需要据此排除来自弹窗的事件。
+   * MUST 持有引用而非每次按 ID 查询 —— 检测器需要据此排除来自浮层的事件。
+   *
+   * ⚠️ 005 US4：多浮层下 MUST 返回**全部**宿主（SC-025）—— 点第 2 个浮层
+   *   MUST NOT 被误判为「一次新选择」而冒出第 6 个浮层。
    */
-  getPopupHost: () => HTMLElement | null;
+  getPopupHosts: () => HTMLElement[];
 }
 
 /** 检测器的控制器。 */
@@ -75,7 +79,7 @@ export interface DetectorController {
  */
 export function startDetector(
   onDetect: (result: DetectionResult) => void,
-  options: DetectorOptions = { getPopupHost: () => null },
+  options: DetectorOptions = { getPopupHosts: () => [] },
 ): DetectorController {
   let lastText: string | null = null;
   let lastAnchor: Text | null = null;
@@ -86,14 +90,16 @@ export function startDetector(
 
   const isSuppressed = (): boolean => Date.now() < suppressedUntil;
 
-  /** 事件是否来自弹窗宿主（MUST 用 `composedPath()`）。 */
+  /** 事件是否来自浮层宿主（MUST 用 `composedPath()`）。 */
   const isFromPopup = (event: Event): boolean => {
-    const host = options.getPopupHost();
-    if (!host) {
-      // 无弹窗 → 视为「非来自弹窗」
+    const hosts = options.getPopupHosts();
+    if (hosts.length === 0) {
+      // 无浮层 → 视为「非来自浮层」
       return false;
     }
-    return event.composedPath().includes(host);
+    // ⚠️ `composedPath()` 只取一次 —— 逐个宿主调用会重复构造整条路径
+    const path = event.composedPath();
+    return hosts.some((host) => path.includes(host));
   };
 
   const tryDetect = (event: Event): void => {

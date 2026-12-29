@@ -16,14 +16,14 @@
  *    条件化；运行时判定放在脚本内部。
  * 3. **显式管理 React 运行时**：入口 MUST 显式 `import` React / ReactDOM，
  *    并在浮层销毁时 `root.unmount()` —— MUST NOT 留下孤儿节点（FR-039 / V15）。
- * 4. **同一时刻只有 1 个弹窗**：新识别结果直接替换旧弹窗（多浮层见 Phase 6）。
+ * 4. **多浮层**（005 US4）：页面上可以同时存在**多个已固定**的浮层
+ *    （≤ 5）+ 至多一个临时浮层 —— 详见 `src/content/overlay-manager.ts`。
  * 5. **固定状态是运行时内存态** —— MUST NOT 写入 `chrome.storage`。
  */
 
 import type { PlasmoCSConfig } from 'plasmo';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Root } from 'react-dom/client';
 import cssText from 'data-text:../content/overlay/overlay-tokens.css';
 
 import { getAutoDismissMs, getTimezones, onStorageChanged } from '../shared/storage';
@@ -32,21 +32,18 @@ import { getSelectedFormatId } from '../shared/selected-format-storage';
 import { isSiteEnabled } from '../shared/site-storage';
 import { isTlMessage, TL_MESSAGES } from '../shared/messages';
 import { startAutoDismiss } from '../content/auto-dismiss';
-import type { AutoDismissController } from '../content/auto-dismiss';
 import { startDetector } from '../content/detector';
 import type { DetectorController } from '../content/detector';
 import { buildZoneRows, shouldRefreshOnChange } from '../content/popup-content';
-import { createPopupHost, removePopupHost } from '../content/popup-host';
-import type { PopupHost } from '../content/popup-host';
+import { createPopupHost, removePopupHost, removePopupHosts } from '../content/popup-host';
 import { positionPopup } from '../content/popup-render';
 import type { ZoneRow } from '../content/popup-render';
-import {
-  buildCopyText,
-  DETECTOR_SUPPRESSION_MS,
-  writeToClipboard,
-} from '../content/popup-actions';
+import type { DragController } from '../content/popup-drag';
+import { buildCopyText, DETECTOR_SUPPRESSION_MS, writeToClipboard } from '../content/popup-actions';
 import { OverlayRoot } from '../content/overlay/OverlayRoot';
 import { applyOverlayStyles } from '../content/overlay/overlay-styles';
+import { createOverlayManager } from '../content/overlay-manager';
+import type { OverlayCreateInput, OverlayView } from '../content/overlay-manager';
 
 /** Plasmo 的内容脚本配置 —— `matches` 与清单的 `host_permissions` 保持一致。 */
 export const config: PlasmoCSConfig = {
@@ -57,22 +54,40 @@ export const config: PlasmoCSConfig = {
   run_at: 'document_idle',
 };
 
-/** 当前弹窗的全部运行时状态。 */
-interface ActivePopup {
-  host: PopupHost;
-  /** React 根 —— 销毁时 MUST `unmount()`（FR-039 / V15）。 */
-  root: Root;
-  /** 自动消失控制器（承载「固定」状态）。 */
-  autoDismiss: AutoDismissController;
-  /** 重算各时区行并重绘（配置变化后用它就地刷新）。 */
-  render: () => void;
-}
-
-let active: ActivePopup | null = null;
 /** 站点被关闭后置位，用于静默停止一切工作。 */
 let disabled = false;
 /** 检测器控制器（供浮层抑制检测器用）。 */
 let detector: DetectorController | null = null;
+
+/**
+ * 扩展上下文是否仍然有效。
+ *
+ * ⚠️ Chrome 在扩展被**禁用 / 重载**时会让内容脚本的上下文失效
+ * （`chrome.runtime.id` 变成 `undefined`），但**不会**清理它造出来的 DOM
+ * → 那些浮层会变成留在别人页面上的孤儿（FR-044）。
+ *
+ * ⚠️ 启动时就记下 `id`：**本来就没有 id** 的上下文（例如测试替身）
+ *   MUST NOT 被判定为「失效」→ 用 `undefined` 作为「从未有效过」的哨兵。
+ */
+const extensionIdAtStartup: string | undefined = chrome.runtime?.id;
+
+function isExtensionContextAlive(): boolean {
+  if (extensionIdAtStartup === undefined) {
+    // 从来没有过 id（测试替身 / 非扩展上下文）→ 不做任何判定
+    return true;
+  }
+  return chrome.runtime?.id !== undefined;
+}
+
+/**
+ * 自动消失控制器 —— **全局共享**（FR-046 / SC-024）。
+ *
+ * 1 份 `MutationObserver` + 1 个 rAF 循环，服务全部浮层。
+ */
+const autoDismiss = startAutoDismiss({
+  isContextAlive: () => isExtensionContextAlive(),
+});
+
 /** 当前页面自身的 origin（用于判定站点是否被关闭）。 */
 const pageOrigin = (() => {
   try {
@@ -89,7 +104,7 @@ const pageOrigin = (() => {
 /** 当前生效的配置。 */
 interface Settings {
   timezones: { id: string }[];
-  /** 显示格式串（在**弹窗创建时**定格）。 */
+  /** 显示格式串（在**浮层创建时**定格）。 */
   pattern: string;
   autoDismissMs: number;
 }
@@ -121,88 +136,53 @@ async function loadSettings(): Promise<void> {
 }
 
 /**
- * 生成弹窗各行。
+ * 生成浮层各行。
  *
- * @param pattern 显示格式 —— 由调用方在**弹窗创建时**定格传入
- *   （spec.md US5 场景 4：已有弹窗不受格式变更影响）。
+ * @param pattern 显示格式 —— 由调用方在**浮层创建时**定格传入
+ *   （spec.md US5 场景 4：已有浮层不受格式变更影响）。
  * @param epochMs 被识别出的时间戳时刻（Unix 毫秒）。
  */
 function buildRows(pattern: string, epochMs: number): ZoneRow[] {
   return buildZoneRows(settings.timezones, pattern, epochMs);
 }
 
-/** 关闭并销毁当前弹窗（所有关闭路径都走这里）。 */
-function destroyPopup(): void {
-  if (!active) {
-    return;
-  }
-  const current = active;
-  active = null;
-  current.autoDismiss.stop();
-  // MUST 先卸载 React 根 —— 否则影子根里会留下孤儿节点（FR-039 / V15 / O5）
-  current.root.unmount();
-  removePopupHost(current.host.host);
-}
-
 /**
- * 显示弹窗。
+ * 创建一个浮层的**视图** —— 宿主 + 影子根 + React 根。
  *
- * @param epochMs 被识别出的时间戳时刻（Unix 毫秒）—— 弹窗 MUST 显示**它**的
- *   本地时间，MUST NOT 显示「当前时间」。
+ * 每个浮层**独立**拥有：自己的宿主（唯一 id）、自己的影子根、自己的 React 根、
+ * 自己的自动消失计时器、自己的拖拽控制器（FR-043 / O21）。
  */
-function showPopup(epochMs: number, anchor: Text | null, rect: DOMRect): void {
-  destroyPopup();
-
+function createOverlayView(input: OverlayCreateInput): OverlayView {
   const host = createPopupHost();
 
   // 把样式注入影子根内：Shadow DOM 内外样式互不可见
   // ⚠️ MUST 走 `adoptedStyleSheets` —— `<style>` 元素会被**页面的 CSP** 挡掉
   //   （实测：严格 CSP 的站点上浮层完全没有样式）→ 见 overlay-styles.ts
+  // ⚠️ 样式表是**共享**的（FR-046）—— 多个影子根采用同一个 CSSStyleSheet。
   applyOverlayStyles(host.shadow, cssText);
 
   // React 的挂载点（在影子根内 —— MUST NOT 挂到页面 DOM）
   const mount = document.createElement('div');
   host.shadow.appendChild(mount);
 
-  // 显示格式在**弹窗创建时定格**（spec.md US5 场景 4：已有弹窗不受格式变更影响）。
-  // 时区列表则是活的 —— 增删时区会即时反映到已打开的弹窗上。
-  const pattern = settings.pattern;
+  const root = createRoot(mount);
 
   /** 最近一次渲染的行数据 —— 复制内容 MUST 取自这里，MUST NOT 重新计算。 */
   let rows: ZoneRow[] = [];
-  /** 固定状态（与 `autoDismiss.pinned` 同步）。 */
-  let pinned = false;
   /** 拖拽控制器 —— 由 React 面板挂载后回传。 */
-  let drag: { readonly moved: boolean } | null = null;
-
-  const autoDismiss = startAutoDismiss({
-    host: host.host,
-    anchor,
-    initialRect: rect,
-    autoDismissMs: settings.autoDismissMs,
-    hasDragged: () => drag?.moved ?? false,
-    onDismiss: destroyPopup,
-  });
-
-  const root = createRoot(mount);
+  let drag: DragController | null = null;
 
   /** 重绘 React 树（行或固定状态变化时）。 */
   const paint = (): void => {
+    const state = input.getState();
     root.render(
       createElement(OverlayRoot, {
         rows,
-        pinned,
-        onPin: () => {
-          pinned = true;
-          autoDismiss.setPinned(true);
-          paint();
-        },
-        onUnpin: () => {
-          pinned = false;
-          autoDismiss.setPinned(false);
-          paint();
-        },
-        onClose: () => destroyPopup(),
+        pinned: state.pinned,
+        notice: state.notice,
+        onPin: input.onPin,
+        onUnpin: input.onUnpin,
+        onClose: input.onClose,
         onCopy: (row: ZoneRow) =>
           writeToClipboard(buildCopyText(row), {
             onFallback: () => detector?.suppress(DETECTOR_SUPPRESSION_MS),
@@ -210,21 +190,68 @@ function showPopup(epochMs: number, anchor: Text | null, rect: DOMRect): void {
         onPanelReady: (panel: HTMLElement, controller) => {
           drag = controller;
           // 面板内容已完整（行 + 按钮）—— 此时定位才不会算错高度
-          positionPopup(panel, rect);
+          // ⚠️ 用**这个浮层自己的**选区矩形定位（FR-049：MUST NOT 挪位）
+          positionPopup(panel, input.rect);
         },
       }),
     );
   };
 
   /** 重算各时区行并重绘。 */
-  const refreshRows = (): void => {
-    rows = buildRows(pattern, epochMs);
+  const refresh = (): void => {
+    rows = buildRows(input.pattern, input.epochMs);
     paint();
   };
 
-  refreshRows();
+  // 自动消失：**这个浮层自己的**计时器（共享的观察器 / rAF 在控制器里）
+  const dismiss = autoDismiss.add({
+    host: host.host,
+    anchor: input.anchor,
+    initialRect: input.rect,
+    autoDismissMs: settings.autoDismissMs,
+    hasDragged: () => drag?.moved ?? false,
+    onDismiss: input.onClose,
+  });
 
-  active = { host, root, autoDismiss, render: refreshRows };
+  refresh();
+
+  return {
+    host: host.host,
+    repaint: paint,
+    refresh,
+    setPinned: (pinned: boolean) => {
+      dismiss.setPinned(pinned);
+    },
+    dispose: () => {
+      dismiss.dispose();
+      // MUST 先卸载 React 根 —— 否则影子根里会留下孤儿节点（FR-039 / V15 / O5）
+      root.unmount();
+      removePopupHost(host.host);
+    },
+  };
+}
+
+/**
+ * 当前页面上**全部**浮层的管理器（005 US4）。
+ *
+ * 规则见 `src/content/overlay-manager.ts`（FR-040 ~ FR-050）。
+ */
+const overlays = createOverlayManager({ create: createOverlayView });
+
+/**
+ * 显示浮层（双击新时间戳时调用）。
+ *
+ * @param epochMs 被识别出的时间戳时刻（Unix 毫秒）—— 浮层 MUST 显示**它**的
+ *   本地时间，MUST NOT 显示「当前时间」。
+ */
+function showPopup(epochMs: number, anchor: Text | null, rect: DOMRect): void {
+  // 只顶掉**未固定**的浮层 —— 已固定的一个都不动（FR-040 / O18）
+  overlays.showTemporary({
+    epochMs,
+    pattern: settings.pattern,
+    anchor,
+    rect,
+  });
 }
 
 /* ------------------------------------------------------------------ *
@@ -242,13 +269,14 @@ function startDetection(): void {
       if (disabled) {
         return;
       }
-      // MUST 把**识别出的时间戳时刻**传给弹窗 —— 弹窗显示的是被选中的那个
+      // MUST 把**识别出的时间戳时刻**传给浮层 —— 浮层显示的是被选中的那个
       // 时间戳的本地时间，不是「当前时间」。
       showPopup(result.parsed.epochMs, result.anchor, result.rect);
     },
     {
-      // 检测器 MUST 持有当前弹窗宿主的引用 —— 用于排除来自弹窗的事件
-      getPopupHost: () => active?.host.host ?? null,
+      // 检测器 MUST 持有**全部**浮层宿主的引用 —— 用于排除来自浮层的事件
+      // （多浮层下点第 2 个浮层 MUST NOT 冒出第 6 个浮层，SC-025）
+      getPopupHosts: () => overlays.hosts,
     },
   );
 }
@@ -266,7 +294,8 @@ let storageSubscribed = false;
  * 订阅配置变化（幂等）。
  *
  * 只有**时区列表**变化才刷新已打开的浮层：
- * - 时区列表：增删时区应即时反映到已打开的浮层上（US2）。
+ * - 时区列表：增删时区应即时反映到已打开的浮层上（US2）→ **全部**浮层刷新
+ *   （FR-045 / O23）；
  * - 显示格式：在浮层创建时已定格，已打开的浮层**不受**格式变更影响
  *   （spec.md US5 场景 4）；新浮层一律使用最新值。
  * - 自动消失时长：计时器在浮层创建时启动，已打开的浮层**不受**影响。
@@ -280,13 +309,11 @@ function subscribeStorageChanges(): void {
   onStorageChanged((changes) => {
     void (async () => {
       await loadSettings();
-      if (!active) {
-        return;
-      }
       if (!shouldRefreshOnChange(changes)) {
         return;
       }
-      active.render();
+      // 刷新**全部**已打开的浮层（FR-045 / O23）
+      overlays.refreshAll();
     })();
   });
 }
@@ -319,11 +346,14 @@ void (async () => {
       return;
     }
 
-    // 站点被关闭 → 立即停止探测器与浮层，进入静默状态
+    // 站点被关闭 → 立即停止探测器并销毁**全部**浮层，进入静默状态
+    // （FR-044 / O22 —— MUST NOT 只销毁当前那一个）
     if (message.type === TL_MESSAGES.SITE_DISABLED) {
       disabled = true;
       stopDetection();
-      destroyPopup();
+      overlays.destroyAll();
+      // 兜底：页面上 MUST NOT 留下任何浮层宿主
+      removePopupHosts();
       return;
     }
 

@@ -247,16 +247,39 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T034 [P] [US4] 创建 `tests/unit/content-overlay-multi.test.ts`：覆盖 —— 双击新时间戳**不动**任何已固定浮层（位置 / 内容 / 固定状态都不变，V18 / O18）+ 未固定的临时浮层被新浮层顶掉（V19 / O19）+ 固定到第 6 个时**最早固定**的那个被移除（V20 / O20）+ 取消固定只影响它自己（V21 / O21）+ 站点被关停 / 扩展被禁用时销毁**全部**浮层（V21 / O22）+ 时区列表变化时刷新**全部**浮层而格式仍按「创建时定格」（V22 / O23）+ 每个浮层独立的宿主 id / 计时器 / 拖动（FR-043 / O21）
+- [X] T034 [P] [US4] 创建 `tests/unit/content-overlay-multi.test.ts`：覆盖 —— 双击新时间戳**不动**任何已固定浮层（位置 / 内容 / 固定状态都不变，V18 / O18）+ 未固定的临时浮层被新浮层顶掉（V19 / O19）+ 固定到第 6 个时**最早固定**的那个被移除（V20 / O20）+ 取消固定只影响它自己（V21 / O21）+ 站点被关停 / 扩展被禁用时销毁**全部**浮层（V21 / O22）+ 时区列表变化时刷新**全部**浮层而格式仍按「创建时定格」（V22 / O23）+ 每个浮层独立的宿主 id / 计时器 / 拖动（FR-043 / O21）
+  - **实际落点**：分成 **A · 模型层**（直接测 `createOverlayManager()`，纯逻辑）与
+    **B · 接线层**（装上真实内容脚本，断言页面上真的并存着多个浮层）。
+    额外覆盖：观察器 / 样式**共享**（FR-046 / SC-024）、点第 2 个浮层不误触发
+    （SC-025）、拖动一个只动它自己、上下文失效（扩展被禁用）→ 全部消失。
 
 ### Implementation for User Story 4
 
-- [ ] T035 [US4] 修改 `src/contents/timelens.ts`：把单例 `active: ActivePopup | null` 改为**固定集合 + 至多一个临时浮层** —— `pinned: OverlayInstance[]`（**上限 5**，队首 = 最早固定）+ `temp: OverlayInstance | null`（至多 1 个）；双击新时间戳 MUST 只顶掉 `temp`，**一个已固定的都不动**（FR-040 / FR-041 / V18 / V19 / O18 / O19）
-- [ ] T036 [US4] 修改 `src/content/auto-dismiss.ts`：把「每浮层各起一份」改为**共享** —— **1** 份全局 `MutationObserver(document.body)`（回调只置 dirty 标志）+ **1** 个全局 rAF 循环（遍历所有浮层逐个判定）；样式 MUST 用**同一个** `CSSStyleSheet`（`adoptedStyleSheets`）或同一份共享字符串引用，MUST NOT 每个影子根各存一份完整副本（FR-046 / V24 / O-共享表 / SC-024）
-- [ ] T037 [US4] 修改 `src/content/detector.ts`：把「排除来自弹窗的事件」从「当前那一个宿主」改为排除**全部**宿主 —— `getPopupHosts: () => OverlayInstance[]`，判定 MUST 用 `event.composedPath().includes(host)` 对**任一**宿主命中即排除（closed 影子根会把 `event.target` 重定向到宿主元素）；点第 2 个浮层 MUST NOT 被误判为「一次新选择」而冒出第 6 个浮层（SC-025 / O §5.3）
-- [ ] T038 [US4] 修改 `src/content/popup-host.ts` 与 `src/contents/timelens.ts`：站点被关停 / 扩展被禁用时 MUST 销毁**全部**浮层（`pinned` + `temp`，MUST NOT 只销毁当前那个，FR-044 / V21 / O22）；时区列表变化时 MUST 刷新**全部**已打开的浮层（显示格式仍按「创建时定格」处理，FR-045 / V22 / O23）
-- [ ] T039 [US4] 修改 `src/content/overlay/OverlayActions.tsx` 与 `src/contents/timelens.ts`：固定 / 取消固定 / 关闭三个动作 MUST **只作用于目标浮层**（一个浮层的「取消固定」MUST NOT 影响其它浮层，FR-043 / O21）；取消固定后该浮层**重新计满**一个完整的自动消失时长（不恢复剩余时间）；固定到第 **6** 个时 MUST 移除**最早固定**的那个并给用户一句**可见提示**（英文，如 `Pinned limit reached — the oldest pinned overlay was removed.`），MUST NOT 静默移除一个用户特意固定下来的浮层（FR-047 / V20 / O20 / SC-022）
-- [ ] T040 [US4] 修改 `src/content/overlay/OverlayPanel.tsx` 与 `src/content/popup-render.ts`：每个浮层 MUST 出现在**它自己**被双击的位置附近（沿用现有的定位与翻转逻辑）；MUST NOT 为「避免互相遮挡」把固定浮层挪到别处，MUST NOT 自动错开（FR-049 / V14 / O24）；在其中一个浮层上拖动时 MUST 只有它移动（FR-043）
+- [X] T035 [US4] 修改 `src/contents/timelens.ts`：把单例 `active: ActivePopup | null` 改为**固定集合 + 至多一个临时浮层** —— `pinned: OverlayInstance[]`（**上限 5**，队首 = 最早固定）+ `temp: OverlayInstance | null`（至多 1 个）；双击新时间戳 MUST 只顶掉 `temp`，**一个已固定的都不动**（FR-040 / FR-041 / V18 / V19 / O18 / O19）
+  - **实际落点**：集合模型抽到新文件 **`src/content/overlay-manager.ts`**（纯逻辑、
+    可独立测试）；`timelens.ts` 只做接线（造视图 + 转发动作）。
+    实现用**一份 `OverlayInstance[]`** + 每实例的 `state.pinned` 标志，
+    「已固定 / 未固定」是派生视图（详见 `contracts/overlay-ui.md` §5.1）。
+- [X] T036 [US4] 修改 `src/content/auto-dismiss.ts`：把「每浮层各起一份」改为**共享** —— **1** 份全局 `MutationObserver(document.body)`（回调只置 dirty 标志）+ **1** 个全局 rAF 循环（遍历所有浮层逐个判定）；样式 MUST 用**同一个** `CSSStyleSheet`（`adoptedStyleSheets`）或同一份共享字符串引用，MUST NOT 每个影子根各存一份完整副本（FR-046 / V24 / O-共享表 / SC-024）
+  - **实际落点**：`startAutoDismiss()` 改成**共享控制器**（`add()` 拿句柄）；
+    样式共享在 `src/content/overlay/overlay-styles.ts`（模块级缓存
+    `CSSStyleSheet`，所有影子根采用**同一个对象**）。
+- [X] T037 [US4] 修改 `src/content/detector.ts`：把「排除来自弹窗的事件」从「当前那一个宿主」改为排除**全部**宿主 —— `getPopupHosts: () => OverlayInstance[]`，判定 MUST 用 `event.composedPath().includes(host)` 对**任一**宿主命中即排除（closed 影子根会把 `event.target` 重定向到宿主元素）；点第 2 个浮层 MUST NOT 被误判为「一次新选择」而冒出第 6 个浮层（SC-025 / O §5.3）
+  - **实际落点**：`DetectorOptions.getPopupHosts: () => HTMLElement[]`；
+    `composedPath()` 只取一次再逐个比对。
+- [X] T038 [US4] 修改 `src/content/popup-host.ts` 与 `src/contents/timelens.ts`：站点被关停 / 扩展被禁用时 MUST 销毁**全部**浮层（`pinned` + `temp`，MUST NOT 只销毁当前那个，FR-044 / V21 / O22）；时区列表变化时 MUST 刷新**全部**已打开的浮层（显示格式仍按「创建时定格」处理，FR-045 / V22 / O23）
+  - **实际落点**：`popup-host.ts` 加了 `removePopupHosts()`（兜底扫掉页面上
+    **全部**宿主）；「扩展被禁用 / 重载」走**上下文失效**探测
+    （`chrome.runtime.id` 变 `undefined` → 共享 rAF 循环销毁全部浮层）——
+    Chrome 不会替我们清理内容脚本造出来的 DOM。
+- [X] T039 [US4] 修改 `src/content/overlay/OverlayActions.tsx` 与 `src/contents/timelens.ts`：固定 / 取消固定 / 关闭三个动作 MUST **只作用于目标浮层**（一个浮层的「取消固定」MUST NOT 影响其它浮层，FR-043 / O21）；取消固定后该浮层**重新计满**一个完整的自动消失时长（不恢复剩余时间）；固定到第 **6** 个时 MUST 移除**最早固定**的那个并给用户一句**可见提示**（英文，如 `Pinned limit reached — the oldest pinned overlay was removed.`），MUST NOT 静默移除一个用户特意固定下来的浮层（FR-047 / V20 / O20 / SC-022）
+  - **实际落点**：三个动作是**实例绑定**的回调（按浮层 id 注入）→ 组件本身
+    不知道还有别的浮层。提示渲染在**被固定的那个浮层**里
+    （`[data-slot="overlay-notice"]`，`role="status"`，6 秒后自动收起）。
+- [X] T040 [US4] 修改 `src/content/overlay/OverlayPanel.tsx` 与 `src/content/popup-render.ts`：每个浮层 MUST 出现在**它自己**被双击的位置附近（沿用现有的定位与翻转逻辑）；MUST NOT 为「避免互相遮挡」把固定浮层挪到别处，MUST NOT 自动错开（FR-049 / V14 / O24）；在其中一个浮层上拖动时 MUST 只有它移动（FR-043）
+  - **实际落点**：`positionPopup(panel, rect)` 收的是**这个浮层自己的**选区矩形
+    （入口按实例传入）→ 天然满足「不挪位」；拖拽控制器是**每个面板自己**的
+    （`OverlayPanel` 挂载时创建）→ 拖一个只动它自己（有单测）。
 
 **Checkpoint**: 用户故事 4 可独立验收 —— 三个浮层能并存、第 6 个有可见提示、关站时一起消失
 

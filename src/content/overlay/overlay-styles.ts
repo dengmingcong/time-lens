@@ -22,16 +22,38 @@
  */
 
 /**
+ * **共享**的样式表 —— 所有浮层的影子根都采用**同一个**对象（FR-046 / SC-024）。
+ *
+ * ⚠️ 影子根之间不共享样式表 → 每个浮层各建一份就是 N 份完整副本。
+ */
+let sharedSheet: CSSStyleSheet | null = null;
+
+/** 共享样式表对应的 CSS 文本（变了就重建 —— 例如热更新换了样式）。 */
+let sharedCssText: string | null = null;
+
+/**
  * 把样式注入影子根。
+ *
+ * ## ⚠️ 为什么样式表是**共享**的（005 US4 / FR-046 / SC-024）
+ *
+ * 影子根之间**不共享**样式表 → 每个浮层各建一份 `<style>` / `CSSStyleSheet`
+ * 就等于 5 个浮层 = 5 份完整副本（≈26 KB × 5）。
+ *
+ * → 现在：**同一个 `CSSStyleSheet` 对象**被**所有**影子根 `adopted`。
+ *   构造式样式表可以被多个影子根同时采用 → 内存里只有一份。
  *
  * @param shadow 浮层的影子根（closed 模式 —— 调用方持有引用）。
  * @param cssText 编译后的 CSS（经 `data-text:` 内联的字符串）。
  */
 export function applyOverlayStyles(shadow: ShadowRoot, cssText: string): void {
   try {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(cssText);
-    shadow.adoptedStyleSheets = [sheet];
+    if (!sharedSheet || sharedCssText !== cssText) {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(cssText);
+      sharedSheet = sheet;
+      sharedCssText = cssText;
+    }
+    shadow.adoptedStyleSheets = [sharedSheet];
     return;
   } catch {
     // 老浏览器 / 构造失败 → 退回 `<style>` 元素
@@ -41,4 +63,13 @@ export function applyOverlayStyles(shadow: ShadowRoot, cssText: string): void {
   const style = document.createElement('style');
   style.textContent = cssText;
   shadow.appendChild(style);
+}
+
+/**
+ * 取当前共享的样式表（抽查用 —— FR-046：多个影子根 MUST 共享同一份）。
+ *
+ * @returns 共享的 `CSSStyleSheet`；尚未成功构造时返回 `null`。
+ */
+export function getSharedOverlaySheet(): CSSStyleSheet | null {
+  return sharedSheet;
 }

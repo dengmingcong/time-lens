@@ -741,23 +741,37 @@ success-soft`、`--overlay-shadow`（浅深两档）。
 
 ## D7. 多浮层：固定集合 + 至多一个临时浮层
 
+> ⚠️ **2026-12-29 实测落地后的修正**：数据模型从「`pinned[]` + `temp` 两个容器」
+> 改成「**一份 `OverlayInstance[]`** + 每实例的 `state.pinned` 标志」
+> （理由见下方「⚠️ 为什么改用一份列表」）。本节其余部分不变。
+
 ### 数据模型（Q12–Q15）
 
 ```ts
-/** 已固定的浮层 —— 有序数组，队首 = 最早固定的。 */
-const pinned: OverlayInstance[] = [];   // 上限 5
-/** 未固定的临时浮层 —— 至多一个。 */
-let temp: OverlayInstance | null = null;
+/** 当前页面上**全部**的浮层 —— 「已固定 / 未固定」是派生视图。 */
+const instances: OverlayInstance[] = [];
+// 每个实例：state: { pinned: boolean; pinnedAt: number | null; notice: string | null }
 ```
 
 | 事件 | 行为 |
 |------|------|
-| 双击新时间戳 | 若 `temp` 存在 → 顶掉它；**新建 `temp`**；`pinned` **一个都不动** |
-| 点「固定」 | `temp` → `pinned`（追加到队尾）；若 `pinned.length > 5` → 移除**队首**（最早固定的）并给可见提示 |
-| 点「取消固定」 | 从 `pinned` 移除 → 变回 `temp`（重新计满一个完整的自动消失时长） |
+| 双击新时间戳 | 销毁**全部未固定**的浮层 → 新建一个未固定的；**已固定的一个都不动** |
+| 点「固定」 | 标记已固定（记 `pinnedAt`）；若已固定数 > 5 → 移除 `pinnedAt` 最早的并给可见提示 |
+| 点「取消固定」 | **只改它自己**；重新计满一个完整的自动消失时长（不恢复剩余时间） |
 | 点「关闭」 | 移除对应的那一个 |
-| 站点被关停 / 扩展被禁用 | 销毁**全部**（`pinned` + `temp`） |
+| 站点被关停 / 扩展被禁用 | 销毁**全部** |
 | 时区列表变化 | 刷新**全部**已打开浮层（格式仍按「创建时定格」） |
+
+#### ⚠️ 为什么改用「一份列表」而不是「`pinned[]` + `temp`」
+
+原画法里「取消固定 → 变回 `temp`」。但页面上**可能**同时存在另一个临时浮层 ——
+把它塞进同一个 `temp` 槽位，就等于**顶掉了另一个浮层**，违反 **FR-043**
+（「一个浮层的取消固定 MUST NOT 影响其它浮层」）。
+
+→ 改为一份列表 + `pinned` 标志：「已固定」与「未固定」都是**派生视图**，
+  两个约束就都满足了。代价：页面上**可能**同时有两个未固定的浮层
+  （一个临时 + 一个刚被取消固定的）—— 这是 FR-043 的必然结果；
+  它们本来就只活 `autoDismissMs` 秒，且下一次双击会一起顶掉。
 
 ### 共享资源（FR-046 / SC-024）
 
@@ -769,12 +783,37 @@ let temp: OverlayInstance | null = null;
 | rAF 循环 | 每浮层 1 个 | **1 个全局**循环，遍历所有浮层做判定 |
 | 样式字符串 | 每浮层一份（同一字符串，但每个影子根各存一份） | 用**同一个 `CSSStyleSheet`**（`adoptedStyleSheets`）或共享字符串引用 |
 | 宿主 `id` | 写死 `timelens-root` | **唯一化**：`timelens-root-<n>`（FR-042） |
+| 自动消失计时器 | 每浮层 1 个 | **保持每浮层 1 个** —— FR-043 要求计时器**独立** |
+
+#### 落点（2026-12-29 实测）
+
+| 资源 | 落点 |
+|------|------|
+| 集合模型 | **新文件** `src/content/overlay-manager.ts`（纯逻辑，可独立测试） |
+| observer / rAF | `src/content/auto-dismiss.ts` —— `startAutoDismiss()` 变成**共享控制器**，`add()` 拿句柄（`setPinned` / `dispose`） |
+| 样式 | `src/content/overlay/overlay-styles.ts` —— 模块级缓存 `CSSStyleSheet`，所有影子根采用**同一个对象** |
+| 事件排除 | `src/content/detector.ts` —— `getPopupHosts: () => HTMLElement[]` |
+
+#### 「扩展被禁用」怎么发现（FR-044 的另一半）
+
+Chrome 在扩展被**禁用 / 重载**时会让内容脚本的上下文**失效**
+（`chrome.runtime.id` 变成 `undefined`），但**不会**清理它造出来的 DOM
+→ 那些浮层会变成留在别人页面上的孤儿。
+
+- ❌ **否决**：`chrome.runtime.connect()` 长连接 —— 每个开着扩展的标签页都会
+  拉住 service worker 不让它休眠（电池 / 内存代价太大）。
+- ✅ **采用**：**懒探测** —— 共享的 rAF 循环**只在有浮层存活时运行**，
+  正好是探测的时机（页面空闲时不做任何检查）。
+  判定：`启动时记下的 id` 存在、而**现在**变成 `undefined` → 上下文失效 →
+  销毁**全部**浮层。
+  ⚠️ 启动时**本来就没有 id** 的上下文（测试替身）MUST NOT 被判定为失效。
 
 ### 溢出提示（FR-047）
 
 第 6 个固定时移除最早的那个，并 MUST 给**可见提示**（MUST NOT 静默移除）。
-落点：被移除浮层的位置上闪一条短提示，或在 newest 浮层上方显示一行
-「Pinned limit reached — the oldest pinned overlay was removed.」。
+**落点（已实现）**：渲染在**刚被固定的那个浮层**里 ——
+`<div data-slot="overlay-notice" role="status">`，文案
+`Pinned limit reached — the oldest pinned overlay was removed.`，6 秒后自动收起。
 
 ### 备选与否决理由
 
@@ -784,6 +823,8 @@ let temp: OverlayInstance | null = null;
 | 为避免重叠自动错开位置 | Q14：浮层紧贴它对应的文本是**空间线索**；挪位等于扔掉线索 |
 | 加「关闭全部」批量入口 | Q15 已否决：每个浮层上只显示「关我自己的」语义最简单 |
 | 上限不设 | Q13：用户误操作能把页面糊死；5 与「最多 4 个时区」量级一致 |
+| `pinned[]` + `temp` 两个容器 | 与 FR-043 冲突（取消固定会顶掉另一个浮层）→ 改为一份列表 |
+| 长连接探活（`runtime.connect`） | 拉住 service worker 不让它休眠 → 电池 / 内存代价太大 |
 
 ---
 

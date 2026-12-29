@@ -28,6 +28,14 @@ import { OVERLAY_HEADER_BUTTON_CLASS, OVERLAY_SOFT_BG_CLASS } from './overlay-cl
  * ⚠️ **形状从「圆形」改成「圆角矩形」**（改版稿）：图标按钮在 shadcn /
  *   Radix Themes / Carbon 里都是圆角矩形；圆形是头像与状态点的形状。
  *   固定 / 关闭与行内复制因此统一成同一套语言。
+ *
+ * ## 多浮层（005 US4）
+ *
+ * 三个动作 MUST **只作用于这个浮层**（FR-043 / O21）——
+ * 一个浮层的「取消固定」MUST NOT 影响其它浮层。
+ *
+ * 实现上它们是**实例绑定**的回调（`onPin` / `onUnpin` / `onClose` 由入口按
+ * 浮层 id 注入）→ 组件本身**不知道**页面上还有别的浮层，也就无从影响它们。
  */
 
 /** 浮层右上角动作按钮的属性。 */

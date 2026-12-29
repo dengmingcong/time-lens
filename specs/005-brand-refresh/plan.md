@@ -253,8 +253,8 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 | 2.4 | 行内复制（每个时区行一个图标） | `OverlayRow.tsx` | FR-030 / FR-031 |
 | 2.5 | 右上角两个图标按钮（Pin / Close），带无障碍名称 | `OverlayActions.tsx` | FR-027 / FR-028 |
 | 2.6 | 入口 `timelens.ts`：**移除**普通 `import '../content/content.css'`，只保留 `data-text:`；改用 `createElement()` 手动 `createRoot(shadowRoot)` | `src/contents/timelens.ts` | FR-034 / FR-035 / FR-039 |
-| 2.7 | 多浮层模型：固定集合（≤5）+ 至多 1 个临时 | `src/contents/timelens.ts` | FR-040 / FR-041 / FR-047 |
-| 2.8 | 共享 observer / rAF / 样式表 | `src/content/auto-dismiss.ts` | FR-046 / SC-024 |
+| 2.7 | 多浮层模型：固定集合（≤5）+ 至多 1 个临时 | `src/content/overlay-manager.ts`（**新增**：集合模型抽成纯逻辑模块）+ `src/contents/timelens.ts`（接线） | FR-040 / FR-041 / FR-047 |
+| 2.8 | 共享 observer / rAF / 样式表 | `src/content/auto-dismiss.ts`（共享控制器）+ `src/content/overlay/overlay-styles.ts`（共享 `CSSStyleSheet`） | FR-046 / SC-024 |
 | 2.9 | 检测器排除**全部**宿主的点击 | `src/content/detector.ts` | SC-025 |
 | 2.10 | 同步被推翻的约定注释（`content.css` / `timelens.ts` 头部） | 两处 | 见下方同步清单 |
 
@@ -340,13 +340,14 @@ src/
 │   └── timelens.ts           # ⬅ 改动：保持 .ts；手动 createRoot(shadowRoot)；
 │                              #   多浮层模型（固定集合 + 临时单例）；只留 data-text: 导入
 ├── content/
-│   ├── popup-host.ts         # ⬅ 改动：host.id 唯一化；暴露 shadow
+│   ├── popup-host.ts         # ⬅ 改动：host.id 唯一化；暴露 shadow；removePopupHosts()
 │   ├── popup-actions.ts      # ⬅ 改动：行内复制 + 图标按钮（React 组件化后此文件的职责收窄）
 │   ├── popup-render.ts       # ⬅ 改动：行渲染交给 React；保留定位/翻转/夹取
 │   ├── popup-content.ts      # ⬅ 不变（纯逻辑：行生成 + 刷新条件）
 │   ├── popup-drag.ts         # ⬅ 不变（pointer events 拖拽）
 │   ├── detector.ts           # ⬅ 改动：排除「全部」宿主的点击
-│   ├── auto-dismiss.ts       # ⬅ 改动：共享 observer / rAF / 样式表
+│   ├── auto-dismiss.ts       # ⬅ 改动：**共享** observer / rAF / 样式表
+│   ├── overlay-manager.ts    # 🆕 多浮层模型（固定集合 + 至多一个临时；纯逻辑）
 │   ├── content.css           # 🗑️ 手写样式表整体废弃 → 改为 Tailwind + :host 令牌
 │   └── overlay/              # 🆕 浮层的 React 层
 │       ├── OverlayRoot.tsx   #    React 根组件
