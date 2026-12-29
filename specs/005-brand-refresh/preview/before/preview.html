@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>current</title>
+<link rel="stylesheet" href="./out.css">
+</head>
+<body>
+
+    <div data-slot="overlay-panel" class="w-fit min-w-[200px] max-w-[min(420px,calc(100vw_-_16px))] cursor-move select-none whitespace-nowrap rounded-lg border bg-card p-[10px] text-card-foreground shadow">
+      <div data-slot="overlay-header" class="flex items-center justify-between gap-[8px] pb-[4px]">
+        <span data-slot="overlay-title" class="flex items-center gap-[6px] text-[16px] font-semibold leading-[1.4] text-foreground"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" fill="none" class="h-4 w-4 shrink-0"><defs><linearGradient id="lensGrad" x1="278" y1="278" x2="770" y2="770" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#0077FF"/><stop offset="45%" stop-color="#009EFF"/><stop offset="100%" stop-color="#00D4FF"/></linearGradient><linearGradient id="rimGrad" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#F2F7FF"/><stop offset="100%" stop-color="#D2E4FF"/></linearGradient><linearGradient id="faceGrad" x1="512" y1="138" x2="512" y2="886" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#F5F9FF"/><stop offset="100%" stop-color="#DCEBFF"/></linearGradient></defs><rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#rimGrad)"/><rect x="138" y="138" width="748" height="748" rx="150" ry="150" fill="url(#faceGrad)"/><line x1="664" y1="664" x2="752" y2="752" stroke="url(#lensGrad)" stroke-width="46" stroke-linecap="round"/><circle cx="512" cy="512" r="212" stroke="url(#lensGrad)" stroke-width="45" fill="none"/><g stroke="#1E293B" stroke-linecap="round"><line x1="512" y1="512" x2="424" y2="458" stroke-width="24"/><line x1="512" y1="512" x2="622" y2="408" stroke-width="19"/></g><circle cx="512" cy="512" r="26" fill="#009EFF"/></svg> App Name</span>
+        <div data-slot="overlay-actions" class="flex shrink-0 items-center gap-[2px]">
+          <button type="button" aria-label="Pin overlay" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 h-[24px] w-[24px] gap-[2px] text-[12px] [&_svg]:size-[14px] rounded-full hover:bg-accent hover:text-accent-foreground"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-[14px]"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
+          <button type="button" aria-label="Close overlay" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 h-[24px] w-[24px] gap-[2px] text-[12px] [&_svg]:size-[14px] rounded-full hover:bg-accent hover:text-accent-foreground"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-[14px]"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+      </div>
+      <div data-slot="overlay-rows" class="flex flex-col gap-[6px]">
+      <div data-slot="overlay-row" class="flex flex-col">
+        <div class="flex items-center justify-between gap-[8px]">
+          <div data-slot="overlay-label" class="text-[12px] leading-[1.4] text-muted-foreground">Series A</div>
+        </div>
+        <div data-slot="overlay-time" class="flex items-center gap-[4px] text-[14px] leading-[1.4] text-foreground tabular-nums">
+          <span>12,480.50 </span><span>+3.2%</span>
+          <button type="button" aria-label="Copy this row" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 h-[24px] w-[24px] gap-[2px] text-[12px] [&_svg]:size-[14px] hover:bg-accent hover:text-accent-foreground"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-[14px]"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
+        </div>
+      </div>
+      <div data-slot="overlay-row" class="flex flex-col">
+        <div class="flex items-center justify-between gap-[8px]">
+          <div data-slot="overlay-label" class="text-[12px] leading-[1.4] text-muted-foreground">Series B</div>
+        </div>
+        <div data-slot="overlay-time" class="flex items-center gap-[4px] text-[14px] leading-[1.4] text-foreground tabular-nums">
+          <span>8,915.25 </span><span>-1.7%</span>
+          <button type="button" aria-label="Copy this row" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 h-[24px] w-[24px] gap-[2px] text-[12px] [&_svg]:size-[14px] hover:bg-accent hover:text-accent-foreground"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-[14px]"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
+        </div>
+      </div>
+      <div data-slot="overlay-row" class="flex flex-col">
+        <div class="flex items-center justify-between gap-[8px]">
+          <div data-slot="overlay-label" class="text-[12px] leading-[1.4] text-muted-foreground">Series C</div>
+        </div>
+        <div data-slot="overlay-time" class="flex items-center gap-[4px] text-[14px] leading-[1.4] text-foreground tabular-nums">
+          <span>3,204.00 </span><span>+0.4%</span>
+          <button type="button" aria-label="Copy this row" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 h-[24px] w-[24px] gap-[2px] text-[12px] [&_svg]:size-[14px] hover:bg-accent hover:text-accent-foreground"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-[14px]"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
+        </div>
+      </div></div>
+    </div>
+</body></html>

@@ -77,6 +77,44 @@
     --radius: 10px;
     --radius-xl: calc(var(--radius) + 4px);
     --radius-2xl: calc(var(--radius) + 8px);
+
+    /*
+     * ── 品牌淡色家族（浮层专用） ───────────────────────────────────────
+     * 改版稿新增的一组「品牌色相的淡色」—— 用来做**淡蓝头部底**、
+     * **悬停底色**、**蓝色调的边框与发丝线**，让浮层读起来是「被设计过的」，
+     * 而不是一张白卡片 + 灰色边框。
+     *
+     * ⚠️ 为什么是**独立的令牌**而不是直接用 `--accent`：
+     *   `--accent` 是**中性灰**（`0 0% 96.1%`）—— 头部若是灰的，
+     *   整张卡会「沉」下去；品牌色的淡蓝才能把头部与正文区分开。
+     *
+     * ⚠️ 为什么**不写死** `#EAF4FF` 这类十六进制：
+     *   深浅两档 MUST 能分开（O12）→ 每档一个令牌，由深色媒体查询覆盖。
+     *
+     * 数值对照（浅色档）：
+     *   `--overlay-tint-header`  → #F5F9FF  头部底
+     *   `--overlay-tint-soft`    → #EAF4FF  悬停 / 强调底（固定按钮激活态同用）
+     *   `--overlay-tint-border`  → #DCEBFF  卡片边框
+     *   `--overlay-tint-hairline`→ #E2EEFC  行间发丝线 / 头部下边框
+     *   `--overlay-success`      → #10B981  复制成功
+     *   `--overlay-success-soft` → #ECFDF5  复制成功底
+     */
+    --overlay-tint-header: 216 100% 98%;
+    --overlay-tint-soft: 211 100% 96%;
+    --overlay-tint-border: 214 100% 93%;
+    --overlay-tint-hairline: 212 81% 94%;
+    --overlay-success: 160 84% 39%;
+    --overlay-success-soft: 152 81% 96%;
+
+    /*
+     * 浮层的**投影** —— 浮在别人的页面上，需要比弹窗更"浮起来"一点。
+     *
+     * 两层：一层中性的大范围柔影（把卡片从页面里托出来），
+     * 一层主色的近距辉光（品牌呼应）。
+     * ⚠️ 主色那层 MUST 走 `hsl(var(--primary) / …)` —— MUST NOT 写死 `#0A84FF`
+     *   （否则深色档无法分档）。
+     */
+    --overlay-shadow: 0 10px 28px -8px rgb(30 41 59 / 0.14), 0 2px 6px hsl(var(--primary) / 0.08);
   }
 
   /*
@@ -121,6 +159,17 @@
       --border: 0 0% 24%;
       --input: 0 0% 24%;
       --ring: 0 0% 83.1%;
+
+      /* 深色档的品牌淡色家族（见上方浅色档的说明） */
+      --overlay-tint-header: 216 32% 13%;
+      --overlay-tint-soft: 216 42% 19%;
+      --overlay-tint-border: 214 26% 27%;
+      --overlay-tint-hairline: 214 20% 22%;
+      --overlay-success: 160 66% 48%;
+      --overlay-success-soft: 160 45% 16%;
+
+      /* 深色下柔影要更实一点，否则卡片会糊在深色背景里 */
+      --overlay-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.55), 0 2px 8px hsl(var(--primary) / 0.14);
     }
   }
 }

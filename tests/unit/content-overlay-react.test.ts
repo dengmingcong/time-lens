@@ -8,18 +8,20 @@ import { buildCopyText, writeToClipboard } from '../../src/content/popup-actions
 import type { ZoneRow } from '../../src/content/popup-render';
 
 /**
- * 页面内浮层的 **React 渲染形态**（005 US3 / FR-027~FR-031）。
+ * 页面内浮层的 **React 渲染形态**（005 US3 / FR-027~FR-031 · 改版稿）。
  *
  * 覆盖：
  *
- * 1. 浮层渲染出**卡片外观**（`bg-card` + 圆角 + 边框 + 阴影）；
- * 2. **每个时区一行**；
- * 3. 右上角**两个图标按钮**（`Pin` / `X`）—— MUST NOT 是文字按钮，
- *    MUST NOT 存在**浮层级**的复制按钮（复制已下沉到行内，FR-030 / O15）；
- * 4. 每行末尾一个**复制**图标（FR-030）；
- * 5. 四个按钮的**无障碍名称**（`Pin overlay` / `Unpin overlay` /
- *    `Close overlay` / `Copy this row`，FR-027 / O14）；
- * 6. 点**某一行**的复制图标 → 复制的是**该行自己**的文本，
+ * 1. 浮层渲染出**卡片外观**（`bg-card` + 12px 圆角 + 边框 + 阴影 + 圆角裁切）；
+ * 2. **每个时区一行**，行间有**发丝线**；
+ * 3. 头部 = **抓手 + 品牌徽章 + 标题** + 右上角**两个图标按钮**（`Pin` / `X`）——
+ *    MUST NOT 是文字按钮，MUST NOT 存在**浮层级**的复制按钮（复制已下沉到行内，
+ *    FR-030 / O15）；
+ * 4. 每行末尾一个**复制**图标，**靠右成一条固定轨道**（所有行同一尺寸档）；
+ * 5. 五个按钮的**无障碍名称**（`Pin overlay` / `Unpin overlay` / `Close overlay` /
+ *    `Copy this row`，FR-027 / O14）；
+ * 6. 已固定时头部出现 **「Pinned」标签**；
+ * 7. 点**某一行**的复制图标 → 复制的是**该行自己**的文本，
  *    MUST NOT 是第一行（FR-031 / O16）。
  *
  * ⚠️ 本文件是 **`.ts`**（不是 `.tsx`）—— 与 `tasks.md` 指定的路径一致；
@@ -74,7 +76,7 @@ afterEach(() => {
 });
 
 describe('页面内浮层 —— React 渲染形态（US3）', () => {
-  it('渲染出卡片外观：bg-card + 圆角 + 边框 + 阴影', () => {
+  it('渲染出卡片外观：bg-card + 12px 圆角 + 边框 + 阴影（且圆角裁切）', () => {
     renderOverlay();
 
     const panel = document.querySelector('[data-slot="overlay-panel"]');
@@ -82,9 +84,13 @@ describe('页面内浮层 —— React 渲染形态（US3）', () => {
 
     const className = panel?.className ?? '';
     expect(className).toContain('bg-card');
-    expect(className).toContain('rounded-lg');
+    expect(className).toContain('rounded-[12px]');
     expect(className).toContain('border');
-    expect(className).toContain('shadow');
+    expect(className).toContain('shadow-[var(--overlay-shadow)]');
+    // 头部淡蓝底 MUST 被卡片圆角裁住，否则会「贴了个方块」
+    expect(className).toContain('overflow-hidden');
+    // 宽度 MUST NOT 写死（时间格式用户可配）→ 给下限、留上限
+    expect(className).toContain('min-w-[292px]');
   });
 
   it('每个时区渲染一行，且行内含标签 + 本地时间 + 偏移量', () => {
@@ -101,28 +107,53 @@ describe('页面内浮层 —— React 渲染形态（US3）', () => {
     const time = first?.querySelector('[data-slot="overlay-time"]')?.textContent ?? '';
     expect(time).toContain('2024-01-08 16:00:00');
     expect(time).toContain('+0800');
+
+    // 数值 13.5px，但 **MUST NOT 加粗**（用户拍板）—— 层级靠字号 + 颜色
+    const value = first?.querySelector('[data-slot="overlay-time"]');
+    expect(value?.className).toContain('text-[13.5px]');
+    expect(value?.className).not.toContain('font-semibold');
+    expect(value?.className).not.toContain('font-bold');
+
+    // 标签 11px / 500 淡色
+    const labelEl = first?.querySelector('[data-slot="overlay-label"]');
+    expect(labelEl?.className).toContain('text-[11px]');
+    expect(labelEl?.className).toContain('text-muted-foreground');
   });
 
-  it('有头部行：标题「Time Lens」+ 浮层级动作（MUST NOT 和某个时区同行）', () => {
+  it('行之间有发丝线，末行没有（改版稿的「1px 细分割线」）', () => {
+    renderOverlay();
+
+    const rows = [...document.querySelectorAll('[data-slot="overlay-row"]')];
+    for (const row of rows) {
+      expect(row.className).toContain('border-b');
+      expect(row.className).toContain('border-[hsl(var(--overlay-tint-hairline))]');
+    }
+    // 末行 MUST NOT 有下边框（否则卡片底部多一条线）
+    expect(rows.at(-1)?.className).toContain('last:border-b-0');
+  });
+
+  it('有头部行：抓手 + 标题「Time Lens」+ 浮层级动作（MUST NOT 有品牌图标）', () => {
     renderOverlay();
 
     const header = document.querySelector('[data-slot="overlay-header"]');
     expect(header).not.toBeNull();
 
-    // 头部 MUST 有标题 —— 否则顶部左侧空一块，图标与正文脱节
+    // 头部 MUST 有标题
     const title = header?.querySelector('[data-slot="overlay-title"]');
     expect(title?.textContent).toBe('Time Lens');
 
-    // 标题 MUST 比正文（14px）大 —— 否则只差一档字重，看不出层级
-    expect(title?.className).toContain('text-[16px]');
+    // 标题是 12px/600 —— 头部整体降级，把视觉重心让给「数值」
+    expect(title?.className).toContain('text-[12px]');
+    expect(title?.className).toContain('font-semibold');
 
-    // 标题里 MUST 有品牌图标（与工具栏弹窗头部同款）
-    const icon = title?.querySelector('svg');
-    expect(icon).not.toBeNull();
-    // ⚠️ Parcel 的 SVGO 会剥掉 viewBox → 内联的 SVG 必须显式补上，否则只裁剪不缩放
-    expect(icon?.getAttribute('viewBox')).toBe('0 0 1024 1024');
-    // 图标 MUST NOT 有文字替代（它是纯图形）
-    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    // 头部 MUST NOT 有品牌图标（用户拍板）—— 完整品牌 SVG 在小尺寸下会糊，
+    // 18px 的简化徽章也仍是多余的视觉重量
+    expect(header?.querySelector('[data-slot="overlay-badge"]')).toBeNull();
+    // 标题里 MUST NOT 嵌 SVG
+    expect(title?.querySelector('svg')).toBeNull();
+
+    // 头部 MUST 有拖拽抓手（纯装饰）
+    expect(header?.querySelector('svg')).not.toBeNull();
 
     // 动作按钮在头部行里（右对齐），不在任何时区行里
     const actions = header?.querySelector('[data-slot="overlay-actions"]');
@@ -134,7 +165,9 @@ describe('页面内浮层 —— React 渲染形态（US3）', () => {
       expect(
         within(row as HTMLElement).queryByRole('button', { name: /Pin overlay|Unpin overlay/ }),
       ).toBeNull();
-      expect(within(row as HTMLElement).queryByRole('button', { name: 'Close overlay' })).toBeNull();
+      expect(
+        within(row as HTMLElement).queryByRole('button', { name: 'Close overlay' }),
+      ).toBeNull();
     }
   });
 
@@ -151,6 +184,8 @@ describe('页面内浮层 —— React 渲染形态（US3）', () => {
       // 图标按钮 → 没有可见文字
       expect(button.textContent).toBe('');
       expect(button.querySelector('svg')).not.toBeNull();
+      // 圆角矩形（改版稿：图标按钮统一圆角矩形，不是圆形）
+      expect(button.className).toContain('rounded-[6px]');
     }
   });
 
@@ -170,7 +205,27 @@ describe('页面内浮层 —— React 渲染形态（US3）', () => {
     expect(screen.getAllByRole('button', { name: 'Copy this row' })).toHaveLength(ROWS.length);
   });
 
-  it('四个按钮都有可读的无障碍名称（FR-027 / O14）', () => {
+  it('复制按钮靠右成一条固定轨道：所有行同尺寸档（28×28）', () => {
+    renderOverlay();
+
+    const buttons = screen.getAllByRole('button', { name: 'Copy this row' });
+    for (const button of buttons) {
+      expect(button.className).toContain('h-[28px]');
+      expect(button.className).toContain('w-[28px]');
+      expect(button.className).toContain('shrink-0');
+    }
+
+    // 每行的复制按钮 MUST 是该行的**最后一个**元素（靠右成列）
+    for (const row of document.querySelectorAll('[data-slot="overlay-row"]')) {
+      const children = [...(row as HTMLElement).children];
+      const copy = within(row as HTMLElement).getByRole('button', { name: 'Copy this row' });
+      expect(children.at(-1)).toBe(copy);
+      // 行用 space-between 把复制按钮推到右边
+      expect((row as HTMLElement).className).toContain('justify-between');
+    }
+  });
+
+  it('五个按钮都有可读的无障碍名称（FR-027 / O14）', () => {
     const { unmount } = renderOverlay();
 
     expect(screen.getByRole('button', { name: 'Pin overlay' })).toBeInTheDocument();
@@ -184,6 +239,18 @@ describe('页面内浮层 —— React 渲染形态（US3）', () => {
     renderOverlay({ pinned: true });
     expect(screen.getByRole('button', { name: 'Unpin overlay' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pin overlay' })).toBeNull();
+  });
+
+  it('已固定时头部出现「Pinned」标签；未固定时不出现', () => {
+    const { unmount } = renderOverlay();
+
+    expect(document.querySelector('[data-slot="overlay-pin-tag"]')).toBeNull();
+
+    unmount();
+
+    renderOverlay({ pinned: true });
+    const tag = document.querySelector('[data-slot="overlay-pin-tag"]');
+    expect(tag?.textContent).toBe('Pinned');
   });
 
   it('点某一行末尾的复制图标 → 复制的是**该行自己**的文本（MUST NOT 是第一行）', async () => {

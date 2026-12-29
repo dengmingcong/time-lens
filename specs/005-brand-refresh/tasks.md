@@ -170,6 +170,75 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 ---
 
+## Phase 5.5: 浮层版式重做（2026-12-29 · 用户提供改版稿）
+
+**Goal**: 按用户提供的改版稿「TimeLens 悬浮卡片改版对比预览 (Before vs After).html」
+重做浮层的**视觉与版式**。**行为零变化**（FR-032）—— 触发 / 拖拽 / 固定 /
+自动消失 / 复制内容 / 多浮层共存全部不动。
+
+**Independent Test**: 在任意页面双击一个时间戳 → 浮层呈现改版稿的版式
+（淡蓝头部 + 18px 徽章 + 抓手 + 发丝线 + 右侧固定复制轨道）；
+拖拽仍可从**卡片任意位置**发起；复制仍复制该行自己的文本。
+
+> ⚠️ **本阶段推翻的已定裁决**（均记在 `contracts/overlay-ui.md` §3.3 与
+> `research.md` D6-c）：
+> 1. **头部动作按钮从「圆形」改成「圆角矩形」**（6px / 7px）——
+>    上一轮的依据讲的是「弹层角落的关闭件」，而**图标按钮**的行业档位
+>    是圆角矩形（shadcn / Radix Themes / Carbon）。
+> 2. **标题从 16px/600 降到 12px/600、数值从 14px/400 升到 13.5px/600** ——
+>    上一轮「标题 MUST 比正文大」的前提是「标题是应用名」；
+>    改版稿的版本层级是**头部让位给数值**。
+> 3. **复制按钮从「紧跟文本」改成「右侧固定轨道」**（28×28）——
+>    仍与该行数值同一水平带（所见即所得的语义没丢），但横向固定在右缘，
+>    消除逐行错位。
+> 4. **头部 MUST NOT 有任何品牌图标** —— 完整品牌 SVG 在 20px 以下会糊（§16.6）；
+>    改版稿原本的 18px 简化徽章也被**用户审阅后拍板去掉**（品牌已由扩展栏
+>    图标与标题文字承担，头部再放图形是重复的视觉重量）。
+
+### Implementation for Phase 5.5
+
+- [X] T033a 修改 `src/content/overlay/overlay-tokens.css`：新增**品牌淡色家族**
+  令牌（`--overlay-tint-header/soft/border/hairline`、`--overlay-success/success-soft`）
+  与 `--overlay-shadow`（中性柔影 + `hsl(var(--primary) / …)` 主色辉光），
+  **浅深两档**（深色档在 `@media (prefers-color-scheme: dark)` 的 `:host` 内）；
+  MUST NOT 写死 `#0A84FF`；MUST NOT 进 `tailwind.config.js`（那份是弹窗与浮层共用的）
+- [X] T033b 修改 `src/content/overlay/overlay-classes.ts`：新增
+  `OVERLAY_HEADER_BUTTON_CLASS`（24×24 / 圆角 6px）、
+  `OVERLAY_COPY_BUTTON_CLASS`（28×28 / 圆角 7px）、
+  `OVERLAY_SOFT_BG_CLASS` / `OVERLAY_HAIRLINE_CLASS` / `OVERLAY_BORDER_CLASS` /
+  `OVERLAY_HEADER_BG_CLASS`；⚠️ 悬停类名 MUST 写成**字面量**
+  （Tailwind 扫源码，模板插值扫不到）
+- [X] T033c 修改 `src/content/overlay/OverlayPanel.tsx`：卡片外壳改成
+  圆角 **12px** + 品牌淡色边框 + `shadow-[var(--overlay-shadow)]` + `overflow-hidden`
+  （头部底色被圆角裁住）+ `min-w-[292px]` / `max-w-[min(420px,calc(100vw_-_16px))]`
+  + `cursor-grab`；MUST NOT 写死宽度
+- [X] T033d 修改 `src/content/overlay/OverlayActions.tsx`：两个头部按钮改成
+  **24×24 / 圆角 6px**；固定按钮加**激活态**（品牌淡蓝底 + 主色 + `aria-pressed`），
+  关闭按钮 hover 转 `destructive`
+- [X] T033e 修改 `src/content/overlay/OverlayRow.tsx`：行改成
+  `px-[14px] py-[10px]` + **发丝线**（末行无）+ **悬停淡蓝底**；
+  标签 **11px/500**、数值 **13.5px 常规字重**（MUST NOT 加粗 —— 用户拍板）；
+  复制按钮换成 **28×28 固定轨道**
+  （常态淡灰 / hover 淡蓝底 + 主色 / 成功绿 / 失败红）
+- [X] T033f 修改 `src/content/overlay/OverlayRoot.tsx`：头部改成
+  **抓手 + 标题 12px/600 +「Pinned」标签** + 右侧动作；
+  **MUST NOT 有任何品牌图标**（用户拍板去掉改版稿的 18px 徽章）；
+  「Pinned」标签文字 MUST 用**前景色**（主色压淡蓝底只有 ≈3.3:1，10px 小字达不到 AA）；
+  MUST NOT 再 `import` 完整品牌 SVG
+- [X] T033g 修改 `tests/unit/content-overlay-react.test.ts`：断言随版式更新
+  （12px 圆角 / `overflow-hidden` / `min-w-[292px]` / 发丝线 / 28×28 固定轨道 /
+  「Pinned」标签 / 头部 MUST NOT 有品牌图标），并补「复制按钮 MUST 是每行最后一个元素」
+- [X] T033h 修改 `contracts/overlay-ui.md` §3 / §4.1 与 `research.md` D6-c：
+  写清改版后的视觉规格、三处**与改版稿的偏离**及依据、推翻的旧裁决
+- [X] T033i 在 `specs/005-brand-refresh/preview/` 留下 **Before / After** 对照：
+  `after/` 用**真实构建产物**（CSS 取自 `plasmo build` 的内容脚本产物，
+  DOM 取自 React 组件的真实渲染输出）
+
+**Checkpoint**: 浮层版式与改版稿一致；`pnpm test` 全绿；`plasmo build` 通过；
+清单 `content_scripts[].css` 仍为 `[]`
+
+---
+
 ## Phase 6: User Story 4 - 同时钉住几个时间戳对照看（Priority: P1）
 
 **Goal**: 页面上可以同时存在**多个已固定的浮层**；双击新时间戳不会顶掉、不会关闭其中任何一个；固定上限 **5** 个，超出时移除最早固定的那个并给可见提示。

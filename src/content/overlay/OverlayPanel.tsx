@@ -3,19 +3,25 @@ import * as React from 'react';
 import { Card } from '@/components/ui/card';
 import { enableDrag } from '../popup-drag';
 import type { DragController } from '../popup-drag';
+import { OVERLAY_BORDER_CLASS } from './overlay-classes';
 
 /**
  * 浮层的**面板** —— 卡片外观 + 拖拽挂载点。
  *
  * 契约：`contracts/overlay-ui.md` §1.1、§3；FR-029 / FR-037。
  *
- * 四条硬性约束：
+ * 六条硬性约束：
  *
- * 1. 卡片外观：圆角 `--radius`、边框 `--border`、`bg-card`、阴影（与工具栏弹窗同款）；
- * 2. 是**拖拽挂载点** —— 复用 `popup-drag.ts` 的 pointer events + **4px** 阈值；
- * 3. MUST NOT 对面板宿主加 `transform` 之外的、会破坏隔离的样式
+ * 1. 卡片外观：圆角 **12px**、品牌淡色边框、`bg-card`、双层阴影
+ *    （与工具栏弹窗同族，但**更"浮"**——它停在别人的页面里）；
+ * 2. `overflow-hidden` —— 头部的淡蓝底 MUST 被卡片的圆角裁住
+ *    （否则头部底色会溢出圆角，卡片看起来像「贴了个方块」）；
+ * 3. 是**拖拽挂载点** —— 复用 `popup-drag.ts` 的 pointer events + **4px** 阈值；
+ * 4. MUST NOT 对面板宿主加 `transform` 之外的、会破坏隔离的样式
  *    （宿主带 `all: initial`，面板在影子根内）；
- * 4. **尺寸一律 px** —— 面板的所有长度档都是任意值（FR-037 / O6）。
+ * 5. **尺寸一律 px** —— 面板的所有长度档都是任意值（FR-037 / O6）；
+ * 6. 宽度 **MUST NOT 写死** —— `min-w` 给一个舒适下限，`max-w` 兜住窄屏，
+ *    中间由内容决定（时间格式是用户可配的，长度不可控）。
  */
 
 /** 面板的属性。 */
@@ -56,7 +62,8 @@ export function OverlayPanel({ children, onPanelReady }: OverlayPanelProps) {
     <Card
       ref={panelRef}
       data-slot="overlay-panel"
-      className="fixed left-0 top-0 min-w-[200px] max-w-[min(420px,calc(100vw_-_16px))] cursor-move select-none whitespace-nowrap rounded-lg border bg-card p-[10px] text-card-foreground shadow">
+      className={`fixed left-0 top-0 min-w-[292px] max-w-[min(420px,calc(100vw_-_16px))] cursor-grab select-none overflow-hidden rounded-[12px] border bg-card p-0 text-card-foreground shadow-[var(--overlay-shadow)] active:cursor-grabbing ${OVERLAY_BORDER_CLASS}`}
+    >
       {children}
     </Card>
   );
