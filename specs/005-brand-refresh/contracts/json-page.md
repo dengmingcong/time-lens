@@ -18,9 +18,20 @@
 | 页面路径 | `tabs/batch.html` | **`tabs/json.html`** |
 | 共享模块 | `src/shared/batch-page.ts` | **`src/shared/json-page.ts`** |
 | 导出 | `BATCH_PAGE_PATH` / `openBatchPage()` | **`JSON_PAGE_PATH` / `openJsonPage()``** |
+| 引擎模块 | `src/lib/jmespath-batch.ts` | **`src/lib/json-extract.ts`** |
+| 引擎单测 | `tests/unit/jmespath-batch.test.ts` | **`tests/unit/json-extract.test.ts`** |
+| 样例集 | `tests/fixtures/batch-samples.json` | **`tests/fixtures/json-samples.json`** |
+| 引擎导出 | `BatchOutcome` / `BatchExtraction` / `BatchError` / `BatchErrorKind` / `runBatchConversion()` | **`ExtractOutcome` / `ExtractResult` / `ExtractError` / `ExtractErrorKind` / `runJsonExtraction()`** |
 
 > ⚠️ 全项目（界面文案 / README / CHANGELOG 本轮条目）MUST NOT 再出现
 > 「Batch conversion / 批量转换」（SC-027）。**说明文字**承担完整语义。
+>
+> ⚠️ **引擎模块也在改名清单里**（2026-12-29 用户拍板）——
+> 这是「文件名 / 符号名去 batch」与「T052 零改动」之间的取舍点：
+> **逻辑逐字未动**（去掉注释与反向改名后，两份源码**逐字相同**），
+> 变的只有**文件名、导出符号名、注释措辞**。
+> 章程「附加约束 · 功能边界」**无需修订** —— 它约束的是
+> 「MUST NOT 支持 JMESPath 之外的 JSON 查询语言」，与改名无关。
 
 ---
 
@@ -122,7 +133,7 @@ Time Lens — JSON
 | # | 规则 | 依据 |
 |---|------|------|
 | J10 | 查询语言 MUST 保持 **JMESPath**；MUST NOT 更换引擎或语法 | FR-057 |
-| J11 | `src/lib/jmespath-batch.ts` MUST **零改动** | FR-057 / SC-030 |
+| J11 | `src/lib/json-extract.ts`（原 `src/lib/jmespath-batch.ts`）的**引擎逻辑 MUST 零改动** —— 改名、改符号名、改注释措辞可以，**查询语法、错误分类、资源限制、归一化规则 MUST 一字不动** | FR-057 / SC-030 |
 | J12 | 章程「附加约束 · 功能边界」**无需修订** | Q16 |
 
 ### 3.2 行为不变（SC-030）
@@ -151,3 +162,40 @@ Time Lens — JSON
 | A5 | 结果表每一行能一键复制该行内容 | 走查（SC-029） |
 | A6 | 全项目检索无「Batch conversion / 批量转换」 | `rg` 检索（SC-027） |
 | A7 | 现有 `jmespath-batch.test.ts` **全过**（引擎零回归） | `pnpm test`（SC-030） |
+
+---
+
+## §5 落地记录（2026-12-29 · Phase 8 / T045–T053）
+
+### 5.1 实测结果
+
+| 验收项 | 期望 | 实测 | 判定 |
+|--------|------|------|------|
+| A3 | 可达性测试存在且通过 | `tests/unit/json-entry-reachable.test.ts`（6 个用例） | ✅ |
+| A3′ | **该测试确实有牙** | 临时移除入口按钮 → 6 个用例**全部变红**；还原 → 全绿 | ✅ |
+| A4 | 无裸 `<textarea>` / 裸 `<table>` | 源码核对 + 单测守门（`json-page.test.ts`） | ✅ |
+| A6 | 全项目无「Batch conversion / 批量转换」 | `rg` → **零命中** | ✅ |
+| A6′ | 文件名无 `batch` | `find src tests -iname "*batch*"` → **零命中** | ✅ |
+| A7 | 引擎零回归 | 去掉注释 + 反向改名后，新旧源码**逐字相同** | ✅ |
+| — | 权限画像未变 | `permissions = ["storage"]` | ✅ |
+
+### 5.2 落地细节与偏离
+
+| 项 | 做法 | 说明 |
+|----|------|------|
+| **执行按钮** | `InputGroup` + `InputGroupAddon` + shadcn `Button`（默认变体） | 契约 §2.1 写的是「执行按钮用 `InputGroupAddon`」——本仓库**手写**的 `InputGroupAddon` 是静态内容 `<div>`（`InputGroupButton` 才是 `<button>`），故采用「Addon 里放 `Button`」的写法；**主色 `#0A84FF`** 落在 `Button` 上（FR-009 / SC-003 的主色落点之一） |
+| **行内复制** | 复制文本 = 原始时间戳 + 每个时区单元格的显示文本，用**制表符**分隔 | 「所见即所得」，粘进表格软件正好一列一个时区 |
+| **跳过计数** | 一个「N skipped」徽章 + 括号里带「non-numeric / non-timestamp」明细 | 契约要求「结果数 / 跳过数」两个徽章；明细折进徽章文案，不额外加第三个 |
+| **Enter 提交** | 表达式输入框按 Enter 直接执行 | **新增**的便利交互（与弹窗「Enter commits」一致）；J13–J20 列出的行为**一条未改** |
+| **引擎改名** | `jmespath-batch.ts` → `json-extract.ts`（含导出符号名） | **用户 2026-12-29 拍板**；逻辑逐字未动（见 §0 的说明） |
+
+### 5.3 一处需要知道的取舍
+
+T052 原本要求「`src/lib/jmespath-batch.ts` **零改动**」，T053 却要求
+`rg "Batch conversion|批量转换" src/ tests/` **零命中** —— 两者在同一个文件上
+直接冲突（文件名带 `batch`、注释里有 5 处「批量转换」）。
+
+**用户裁决：全部改名（含引擎）** → 引擎的**逻辑**零改动（可机器证明），
+只有**文件名 / 符号名 / 注释措辞**变；`spec.md` 的 FR-057 / SC-030 与
+`tasks.md` 的 T047 / T052 已同步修订。
+

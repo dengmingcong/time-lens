@@ -27,7 +27,7 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
   `src/contents/*.ts`（内容脚本，**入口 MUST 保持 `.ts`** → 避免 Plasmo 的 CSUI 自动包装）、
   `src/tabs/*.tsx`（独立标签页）、`src/style.css`（全局样式）
 - **shadcn/ui 组件源码入仓**：`src/components/ui/`（`new-york` 变体），**不是**运行时依赖
-- **纯逻辑层**：`src/lib/**` —— MUST NOT 依赖 `chrome.*` 或 DOM（`src/lib/jmespath-batch.ts` 本轮**零改动**）
+- **纯逻辑层**：`src/lib/**` —— MUST NOT 依赖 `chrome.*` 或 DOM（`src/lib/json-extract.ts` 的**引擎逻辑**本轮零改动 —— 只改名与措辞）
 - **内容脚本层**：`src/content/**` —— 本轮**推翻**「零 UI 库依赖」，改为 React + shadcn/ui
 
 ---
@@ -310,18 +310,18 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T045 [P] [US6] 把 `tests/unit/batch-page.test.ts` 改名为 `tests/unit/json-page.test.ts`（并更新其引用）：覆盖 `JSON_PAGE_PATH === 'tabs/json.html'`、`openJsonPage()` MUST 用 `chrome.tabs.create({ url, active: false })`（MUST NOT 用 `window.open`；`active: true` 会激活新标签页 → 弹窗销毁 → JS 上下文销毁 → 回调永不触发，J1 / J2）
-- [ ] T046 [P] [US6] 创建 `tests/unit/json-entry-reachable.test.ts`：覆盖弹窗头部渲染出 **JSON** 入口（lucide `Braces` 图标按钮）+ tooltip 文本 `JSON` + 无障碍名称 `aria-label="JSON"`；**点击**它 MUST 真能打开提取页（`chrome.tabs.create` 被调用且 URL 正确）—— MUST NOT 只测「按钮渲染出来了」（这个入口在 v0.4.0 就是「函数活着但没人调用」而丢失的，J §1.3）
-- [ ] T047 [P] [US6] 扩展 `tests/unit/jmespath-batch.test.ts`（**保留**既有全部用例，MUST NOT 修改任何断言）：作为 JMESPath 引擎**零回归**的守门（FR-057 / J11 / SC-030）
+- [X] T045 [P] [US6] 把 `tests/unit/batch-page.test.ts` 改名为 `tests/unit/json-page.test.ts`（并更新其引用）：覆盖 `JSON_PAGE_PATH === 'tabs/json.html'`、`openJsonPage()` MUST 用 `chrome.tabs.create({ url, active: false })`（MUST NOT 用 `window.open`；`active: true` 会激活新标签页 → 弹窗销毁 → JS 上下文销毁 → 回调永不触发，J1 / J2）
+- [X] T046 [P] [US6] 创建 `tests/unit/json-entry-reachable.test.ts`：覆盖弹窗头部渲染出 **JSON** 入口（lucide `Braces` 图标按钮）+ tooltip 文本 `JSON` + 无障碍名称 `aria-label="JSON"`；**点击**它 MUST 真能打开提取页（`chrome.tabs.create` 被调用且 URL 正确）—— MUST NOT 只测「按钮渲染出来了」（这个入口在 v0.4.0 就是「函数活着但没人调用」而丢失的，J §1.3）
+- [X] T047 [P] [US6] 扩展 `tests/unit/json-extract.test.ts`（**保留**既有全部用例，MUST NOT 修改任何断言）：作为 JMESPath 引擎**零回归**的守门（FR-057 / J11 / SC-030）
 
 ### Implementation for User Story 6
 
-- [ ] T048 [US6] 把 `src/shared/batch-page.ts` 改名为 `src/shared/json-page.ts`：导出 `JSON_PAGE_PATH = 'tabs/json.html'` 与 `openJsonPage()`（MUST 用 `chrome.tabs.create` + `active: false`）；MUST NOT 保留 `BATCH_PAGE_PATH` / `openBatchPage()`（FR-058）
-- [ ] T049 [US6] 修改 `src/popup.tsx` 的头部：在品牌名右侧、齿轮按钮旁加一个 **JSON** 入口 —— `Button` 的 `ghost` / `icon-sm` 变体 + lucide **`Braces`** 图标（JSON / 花括号意象，语义 unmistakable）+ shadcn `Tooltip` 文本 **`JSON`** + `aria-label="JSON"`；点击调用 `openJsonPage()`；MUST NOT 做成「只有图标、悬停也不说是什么」的按钮（FR-051 / FR-052 / J §1.1）
-- [ ] T050 [P] [US6] 创建 `src/components/ui/textarea.tsx` 与 `src/components/ui/table.tsx`：从 shadcn 官方 registry 的 **`new-york`** 变体直取源码入库（`https://ui.shadcn.com/r/styles/new-york/textarea.json` / `table.json`）；两个组件**零依赖**（MUST NOT 装 shadcn CLI —— 它会带一整棵依赖树 + 网络）；MUST NOT 自行发明第二套组件（FR-055 / J5 / J6）
-- [ ] T051 [US6] 把 `src/tabs/batch.tsx` 改名为 `src/tabs/json.tsx` 并**整页重做**：`Textarea`（JSON 输入）+ `InputGroup`（表达式输入 + 执行按钮）+ `Alert`（**英文内联**错误提示，MUST NOT 用 `alert()` / `confirm()`，MUST **NOT** 清空已粘贴的 JSON）+ `Badge` × N（结果数 / 跳过数）+ `Separator` + `Table`（结果表）+ 每行末尾一个**行内复制**图标（复制**该行显示的文本**，与浮层、弹窗时区行的复制行为一致）+ 分页（**200 条/页**）；页面标题 `Time Lens — JSON`；页首说明 MUST 说清「粘贴 JSON，用一条 JMESPath 表达式指出时间戳所在的位置，按你配置的时区列表逐个转换」+「会话只保存在这个标签页里，关掉即消失」；MUST NOT 残留裸 `<textarea>` / 裸 `<table>`（FR-054 / FR-055 / FR-056 / J4 / J7 / J8 / J9）
-- [ ] T052 [US6] 核对 `src/lib/jmespath-batch.ts` **零改动**：查询语言 MUST 保持 **JMESPath**，MUST NOT 更换引擎或语法（FR-057 / J10 / J11）；章程「附加约束 · 功能边界」**无需修订**
-- [ ] T053 [US6] 全项目措辞与文件名清查：`rg -n "Batch conversion|批量转换" src/ tests/ README.md` MUST **无命中**（FR-053 / SC-027）；文件名 MUST NOT 继续出现 `batch`（`tabs/batch.*` → `tabs/json.*`，FR-058）；「隐私 / 数据不出本机」这类价值承诺 MUST NOT 在 README 的两节清单里重复陈述（FR-023d / R11）
+- [X] T048 [US6] 把 `src/shared/batch-page.ts` 改名为 `src/shared/json-page.ts`：导出 `JSON_PAGE_PATH = 'tabs/json.html'` 与 `openJsonPage()`（MUST 用 `chrome.tabs.create` + `active: false`）；MUST NOT 保留 `BATCH_PAGE_PATH` / `openBatchPage()`（FR-058）
+- [X] T049 [US6] 修改 `src/popup.tsx` 的头部：在品牌名右侧、齿轮按钮旁加一个 **JSON** 入口 —— `Button` 的 `ghost` / `icon-sm` 变体 + lucide **`Braces`** 图标（JSON / 花括号意象，语义 unmistakable）+ shadcn `Tooltip` 文本 **`JSON`** + `aria-label="JSON"`；点击调用 `openJsonPage()`；MUST NOT 做成「只有图标、悬停也不说是什么」的按钮（FR-051 / FR-052 / J §1.1）
+- [X] T050 [P] [US6] 创建 `src/components/ui/textarea.tsx` 与 `src/components/ui/table.tsx`：从 shadcn 官方 registry 的 **`new-york`** 变体直取源码入库（`https://ui.shadcn.com/r/styles/new-york/textarea.json` / `table.json`）；两个组件**零依赖**（MUST NOT 装 shadcn CLI —— 它会带一整棵依赖树 + 网络）；MUST NOT 自行发明第二套组件（FR-055 / J5 / J6）
+- [X] T051 [US6] 把 `src/tabs/batch.tsx` 改名为 `src/tabs/json.tsx` 并**整页重做**：`Textarea`（JSON 输入）+ `InputGroup`（表达式输入 + 执行按钮）+ `Alert`（**英文内联**错误提示，MUST NOT 用 `alert()` / `confirm()`，MUST **NOT** 清空已粘贴的 JSON）+ `Badge` × N（结果数 / 跳过数）+ `Separator` + `Table`（结果表）+ 每行末尾一个**行内复制**图标（复制**该行显示的文本**，与浮层、弹窗时区行的复制行为一致）+ 分页（**200 条/页**）；页面标题 `Time Lens — JSON`；页首说明 MUST 说清「粘贴 JSON，用一条 JMESPath 表达式指出时间戳所在的位置，按你配置的时区列表逐个转换」+「会话只保存在这个标签页里，关掉即消失」；MUST NOT 残留裸 `<textarea>` / 裸 `<table>`（FR-054 / FR-055 / FR-056 / J4 / J7 / J8 / J9）
+- [X] T052 [US6] 核对 `src/lib/json-extract.ts` 的**引擎逻辑零改动**（原 `src/lib/jmespath-batch.ts`）：查询语言 MUST 保持 **JMESPath**，MUST NOT 更换引擎或语法（FR-057 / J10 / J11）；章程「附加约束 · 功能边界」**无需修订**（章程只约束「MUST NOT 支持 JMESPath 之外的查询语言」，与本轮改名无关）
+- [X] T053 [US6] 全项目措辞与文件名清查：`rg -n "Batch conversion|批量转换" src/ tests/ README.md` MUST **无命中**（FR-053 / SC-027）；文件名 MUST NOT 继续出现 `batch`（`tabs/batch.*` → `tabs/json.*`，FR-058）；「隐私 / 数据不出本机」这类价值承诺 MUST NOT 在 README 的两节清单里重复陈述（FR-023d / R11）
 
 **Checkpoint**: 用户故事 6 可独立验收 —— 弹窗里的 JSON 入口点得开，提取页是 shadcn 组件，行为零回归
 
@@ -477,5 +477,5 @@ With multiple developers:
 - 任何 checkpoint 都可停下验收
 - 避免：模糊任务、同文件并发冲突、破坏故事独立性的跨故事依赖
 - **章程 v1.8.0 的附加约束是本清单的硬约束** —— 实现期 MUST NOT 引入与章程冲突的行为
-  （权限画像零变化、`src/lib/jmespath-batch.ts` 零改动、界面文案英文、JMESPath 不换引擎）
+  （权限画像零变化、`src/lib/json-extract.ts` 的引擎逻辑零改动、界面文案英文、JMESPath 不换引擎）
 - **本轮推翻的已定约定**（原则九）已拆成 T006 / T007 / T008 三个显式同步任务 —— MUST 逐条落地，不得跳过

@@ -360,7 +360,7 @@ performance.getEntriesByName('overlay')[0].duration;   // MUST ≤ 100
 ### 4.3 可达性测试（spec「边界情况」）
 
 ```bash
-pnpm test -- json-page
+pnpm test -- json-page json-entry-reachable
 #   → MUST 有「点入口真能打开提取页」的用例（不是只测「按钮渲染出来了」）
 ```
 
@@ -369,7 +369,27 @@ pnpm test -- json-page
 ```bash
 rg -n "Batch conversion|批量转换" src/ tests/ README.md CHANGELOG.md
 #   → MUST 无命中（历史 CHANGELOG 条目可保留，但**本轮**条目 MUST NOT 用旧措辞）
+
+find src tests -iname "*batch*"
+#   → MUST 无命中（文件名也不带 batch：tabs/json.tsx、shared/json-page.ts、
+#     lib/json-extract.ts、tests/unit/json-extract.test.ts、fixtures/json-samples.json）
 ```
+
+#### 本轮实测记录（2026-12-29 · Phase 8 / T045–T053）
+
+| 验收项 | 期望 | 实测 | 判定 |
+|--------|------|------|------|
+| 措辞 | 零命中 | `rg` → **零命中** | ✅ |
+| 文件名 | 无 `batch` | `find src tests -iname "*batch*"` → **零命中** | ✅ |
+| 引擎零回归 | 逻辑一字不动 | 去掉注释 + 反向改名后，新旧源码**逐字相同** | ✅ |
+| 可达性 | 点入口真能打开提取页 | `json-entry-reachable.test.ts` 6 个用例全过；**临时移除入口 → 6 个全红** | ✅ |
+| 组件构成 | 无裸 `<textarea>` / `<table>` | 单测守门（`json-page.test.ts`）全过 | ✅ |
+| 权限画像 | 未变 | `permissions = ["storage"]` | ✅ |
+
+> **入口的位置**：弹窗**头部**，品牌名右侧、齿轮按钮旁；图标是 lucide `Braces`，
+> tooltip 与 `aria-label` 都是 `JSON`。
+>
+> **执行按钮**是主色 `#0A84FF`（FR-009 / SC-003 的主色落点之一）。
 
 ---
 

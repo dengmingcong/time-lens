@@ -1,5 +1,5 @@
 {
-  "_comment": "TimeLens 批量转换测试样例集（contracts/batch-conversion.md §4–§5）。outcome 描述表达式求值结果的形态：matched=含至少一个元素 / empty=空数组 / not-found=null。expectedValues 为预期保留的数字（仅 number 类型），skippedCount 为预期跳过的非数字条目数。normalized 为归一化后的 Unix 毫秒数组。断言全部基于绝对毫秒值，不依赖运行环境时区。",
+  "_comment": "TimeLens「从 JSON 中提取」测试样例集（specs/005-brand-refresh/contracts/json-page.md §3）。outcome 描述表达式求值结果的形态：matched=含至少一个元素 / empty=空数组 / not-found=null。expectedValues 为预期保留的数字（仅 number 类型），skippedCount 为预期跳过的非数字条目数。normalized 为归一化后的 Unix 毫秒数组。断言全部基于绝对毫秒值，不依赖运行环境时区。",
   "validJson": {
     "note": "合法 JSON 文本样例",
     "samples": [

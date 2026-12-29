@@ -20,7 +20,7 @@
 | 检测器 | `src/content/detector.ts` | 只把「排除弹窗事件」从「当前一个宿主」改成「全部宿主」（**D10**） |
 | 拖拽 | `src/content/popup-drag.ts` | 逻辑保留，改由 React 组件接管挂载点（**D10**） |
 | 剪贴板写入 | `src/content/popup-actions.ts` 的 `writeToClipboard` | 原样复用（含 `execCommand` 回退与 200ms 抑制窗口） |
-| JMESPath 引擎 | `src/lib/jmespath-batch.ts` | **零改动**（FR-057） |
+| JMESPath 引擎 | `src/lib/jmespath-batch.ts` | **引擎逻辑零改动**（FR-057）；本轮**改名**为 `src/lib/json-extract.ts`（去掉「batch」措辞，用户 2026-12-29 拍板） |
 | 提取页的解析/分页/计数逻辑 | `src/tabs/batch.tsx` 的 `run()` | 逻辑抽出，视图换 shadcn（**D12**） |
 | shadcn 令牌体系 | `src/style.css` | 只换 `--primary` 的值（**D4**） |
 | `openBatchPage()` | `src/shared/batch-page.ts` | **复用**，只改名与加入口（**D11**） |
@@ -878,15 +878,28 @@ Chrome 在扩展被**禁用 / 重载**时会让内容脚本的上下文**失效*
 
 ### 行为零回归（FR-057 / SC-030）
 
-`src/lib/jmespath-batch.ts` **零改动**；粘贴 / 表达式 / 执行 / 分页（200 条一页）/
-跳过计数 / 错误内联提示 MUST 与改动前一致。
+`src/lib/json-extract.ts`（原 `src/lib/jmespath-batch.ts`）的**引擎逻辑零改动**；
+粘贴 / 表达式 / 执行 / 分页（200 条一页）/ 跳过计数 / 错误内联提示 MUST 与改动前一致。
+
+> **可机器证明**：去掉注释 + 把导出符号名反向改回去之后，新旧两份源码**逐字相同**。
 
 ### 改名（FR-053 / FR-058）
 
 - `tabs/batch.tsx` → `tabs/json.tsx`；`src/shared/batch-page.ts` → `src/shared/json-page.ts`；
   `BATCH_PAGE_PATH` → `JSON_PAGE_PATH = 'tabs/json.html'`；
   `openBatchPage()` → `openJsonPage()`。
+- `src/lib/jmespath-batch.ts` → `src/lib/json-extract.ts`；
+  `BatchOutcome` / `BatchExtraction` / `BatchError` / `BatchErrorKind` / `runBatchConversion()`
+  → `ExtractOutcome` / `ExtractResult` / `ExtractError` / `ExtractErrorKind` / `runJsonExtraction()`；
+  单测与样例集同步改名。
 - 全项目不再出现「Batch conversion / 批量转换」（SC-027）。
+
+> **为什么引擎也改名**（用户 2026-12-29 拍板）：
+> 原计划里 T052「引擎零改动」与 T053「措辞零命中」在同一文件上**直接冲突**。
+> 取「全部改名」后，**行为零回归**仍然成立（逻辑逐字未动），
+> 而「措辞 / 文件名零命中」这条硬约束得以成立。
+> 章程**无需修订** —— 它约束的是「MUST NOT 支持 JMESPath 之外的 JSON 查询语言」，
+> 与改名无关（Q16 的裁决不变）。
 
 ### 备选与否决理由
 

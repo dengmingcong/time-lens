@@ -1,7 +1,7 @@
 /**
- * JSON 批量转换 —— **纯逻辑模块**（无 DOM 依赖、无 `chrome.*` 调用）。
+ * 从 JSON 中提取时间戳 —— **纯逻辑模块**（无 DOM 依赖、无 `chrome.*` 调用）。
  *
- * 契约：contracts/batch-conversion.md；决策依据：research.md D1–D7。
+ * 契约：specs/005-brand-refresh/contracts/json-page.md §3；决策依据：research.md D7。
  *
  * 分层约束（plan.md「关键分层约束」）：
  * - 本文件 MUST NOT 依赖 `chrome.*` 或 DOM —— 它落在 `src/lib/**` 纯逻辑层，
@@ -9,13 +9,16 @@
  * - JMESPath 库 MUST NOT 进入 `dist/content.js` —— 由「独立 HTML 入口」的构建
  *   隔离天然保证（contracts/manifest-v2.md §3）。
  *
+ * ⚠️ **本模块的查询引擎是 JMESPath，MUST NOT 换成别的查询语言**
+ * （章程「附加约束 · 功能边界」/ FR-057 / J10）。
+ *
  * 五条关键约束：
  *
  * 1. **永不抛异常**：所有失败路径都以 `{ ok: false, error }` 返回 —— 库返回的是
  *    英文错误消息，MUST NOT 直接暴露给用户，必须映射为可读的英文提示。
  * 2. **`null` 与 `[]` 必须可区分**（FR-006）：前者是「路径不存在」（not-found），
  *    后者是「路径存在但无元素」（empty）。
- * 3. **数值区间判定 ≠ 字符串长度判定**：批量转换拿到的是 JSON **数值**（已丢失
+ * 3. **数值区间判定 ≠ 字符串长度判定**：从 JSON 里提取拿到的是 JSON **数值**（已丢失
  *    原始字面量形态），MUST 按数值区间判定位数，MUST NOT 复用 `parseTimestamp`。
  * 4. **区间判定单点定义**：复用 `isWithinTimestampRange`，MUST NOT 复制比较逻辑。
  * 5. **标量与数组走同一条管线**（FR-010）：标量包成单元素数组，不写两套分支。
@@ -25,25 +28,25 @@ import { search, validate } from '@jmespath-community/jmespath';
 import { isWithinTimestampRange } from './timestamp';
 
 /** 表达式求值的结果形态。 */
-export type BatchOutcome = 'matched' | 'empty' | 'not-found';
+export type ExtractOutcome = 'matched' | 'empty' | 'not-found';
 
-/** 批量提取结果。 */
-export interface BatchExtraction {
+/** 提取结果。 */
+export interface ExtractResult {
   /** 提取出的数字（仅保留 number 类型）。 */
   values: number[];
   /** 被跳过的条目数量（非数字类型）。 */
   skippedCount: number;
   /** 结果形态。 */
-  outcome: BatchOutcome;
+  outcome: ExtractOutcome;
 }
 
-/** 批量转换的错误分类。 */
-export type BatchErrorKind =
+/** 提取过程的错误分类。 */
+export type ExtractErrorKind =
   'json-invalid' | 'expression-invalid' | 'expression-failed' | 'input-too-large';
 
-/** 批量转换的错误。 */
-export interface BatchError {
-  kind: BatchErrorKind;
+/** 提取过程的错误。 */
+export interface ExtractError {
+  kind: ExtractErrorKind;
   /** 面向用户的英文提示。 */
   message: string;
   /** 出错位置（JSON 解析错误时为字符位置，其余为 undefined）。 */
@@ -54,7 +57,7 @@ export interface BatchError {
 export const MAX_PASTE_LENGTH = 5 * 1024 * 1024;
 
 /**
- * 表达式求值的资源限制（contracts/batch-conversion.md §6）。
+ * 表达式求值的资源限制（contracts/json-page.md §3）。
  *
  * - `maxNodes`：限制**表达式 AST 节点数**，防复杂表达式。
  * - `maxOutputSize`：限制**投影输出的元素个数**，防超大结果集。
@@ -106,7 +109,7 @@ function extractJsonErrorPosition(message: string, text: string): number | undef
   return undefined;
 }
 
-/** 把库的英文执行错误映射为可读的英文原因（contracts/batch-conversion.md §6）。 */
+/** 把库的英文执行错误映射为可读的英文原因（contracts/json-page.md §3）。 */
 function describeSearchFailure(message: string): string {
   if (/node count/i.test(message)) {
     return 'The expression is too complex. Simplify it and try again.';
@@ -131,7 +134,7 @@ function describeSearchFailure(message: string): string {
  */
 export function parseJsonInput(
   text: string,
-): { ok: true; data: unknown } | { ok: false; error: BatchError } {
+): { ok: true; data: unknown } | { ok: false; error: ExtractError } {
   if (text.length > MAX_PASTE_LENGTH) {
     return {
       ok: false,
@@ -168,7 +171,7 @@ export function parseJsonInput(
  * - 标量 → matched（包成单元素数组）
  * - 数组 → matched（逐项处理，非数字类型跳过并计数）
  */
-function normalizeSearchResult(result: unknown): BatchExtraction {
+function normalizeSearchResult(result: unknown): ExtractResult {
   if (result === null) {
     return { values: [], skippedCount: 0, outcome: 'not-found' };
   }
@@ -205,7 +208,7 @@ function normalizeSearchResult(result: unknown): BatchExtraction {
 export function extractTimestamps(
   data: unknown,
   expression: string,
-): { ok: true; extraction: BatchExtraction } | { ok: false; error: BatchError } {
+): { ok: true; extraction: ExtractResult } | { ok: false; error: ExtractError } {
   // 1) 语法预检（不抛异常）—— 语法错误 MUST NOT 与执行错误混淆
   const validation = validate(expression);
   if (!validation.valid) {
@@ -293,12 +296,12 @@ export function normalizeTimestampValues(values: number[]): {
  * `skipped` 为**被跳过的条目总数**（非数字类型 + 非时间戳数值），
  * 因此 `normalized.length + skipped` 等于提取到的条目总数。
  */
-export function runBatchConversion(
+export function runJsonExtraction(
   jsonText: string,
   expression: string,
 ):
-  | { ok: true; normalized: number[]; skipped: number; outcome: BatchOutcome }
-  | { ok: false; error: BatchError } {
+  | { ok: true; normalized: number[]; skipped: number; outcome: ExtractOutcome }
+  | { ok: false; error: ExtractError } {
   const parsed = parseJsonInput(jsonText);
   if (!parsed.ok) {
     return parsed;

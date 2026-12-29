@@ -12,7 +12,7 @@
  * 3. **静默失败**：非法输入一律返回 `null`，调用方直接结束 —— 不创建 DOM、
  *    不发消息、不显示任何提示（FR-012）。
  * 4. **取值区间判定单点定义**：`isWithinTimestampRange` 是唯一的区间判定实现
- *    （契约：contracts/timestamp-range.md §2）—— 批量转换（US1）与
+ *    （契约：contracts/timestamp-range.md §2）—— JSON 提取（US1）与
  *    `parseTimestamp`（US3）MUST 共用它，MUST NOT 各写一份比较逻辑。
  */
 
@@ -62,7 +62,7 @@ export const MAX_TIMESTAMP_EPOCH_MS = 4102444800000;
  * §1.2、§6 用例 16）有唯一实现。语义下界（2000-01-01）不可达，MUST NOT 引入
  * （research.md D11）。
  *
- * ⚠️ 本函数**仅供批量转换等不经过字符串识别的场景**使用（JSON 数值已丢失原始
+ * ⚠️ 本函数**仅供 JSON 提取等不经过字符串识别的场景**使用（JSON 数值已丢失原始
  * 字面量形态，无法走 `parseTimestamp` 的字符串路径）。它同时是区间判定的
  * **唯一实现**——`parseTimestamp` MUST 复用它，MUST NOT 复制比较逻辑。
  */

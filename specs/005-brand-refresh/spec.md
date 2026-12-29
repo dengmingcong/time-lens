@@ -838,6 +838,9 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   与页面内浮层、弹窗时区行的复制行为保持一致。
 - **FR-057**: 查询语言 MUST 保持 **JMESPath**，MUST NOT 更换引擎或语法；
   章程「附加约束 · 功能边界」无需修订。
+  （2026-12-29 补充：本轮把引擎模块由 `src/lib/jmespath-batch.ts` 改名为
+  `src/lib/json-extract.ts`（去掉「batch」措辞，见 FR-053 / FR-058）；
+  **引擎逻辑逐字未动** —— 查询语言、语法、错误分类、资源限制全部不变。）
 - **FR-058**: 提取页的文件名与路径 SHOULD 随命名同步（`tabs/batch.*` → `tabs/json.*`），
   MUST NOT 让地址栏继续显示与用途不符的「batch」。
 
@@ -925,6 +928,9 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 - **SC-030**: 提取功能的行为 MUST **零回归** —— 粘贴 JSON、写表达式、执行、
   分页、跳过计数、错误内联提示 MUST 与改动前一致；
   查询引擎 MUST 仍是 JMESPath（现有单测 MUST 全过）。
+  （2026-12-29 补充：引擎模块**改名**为 `src/lib/json-extract.ts`，
+  单测随之改名为 `tests/unit/json-extract.test.ts` —— **用例与断言逐条保留**，
+  只改了导入路径与符号名；另**新增** 8 条「查询语言守门」用例，见 T047。）
 
 ## 假设
 

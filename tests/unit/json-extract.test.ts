@@ -1,17 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   extractTimestamps,
   MAX_PASTE_LENGTH,
   normalizeTimestampValues,
   parseJsonInput,
-  runBatchConversion,
-} from '../../src/lib/jmespath-batch';
-import samples from '../fixtures/batch-samples.json';
+  runJsonExtraction,
+} from '../../src/lib/json-extract';
+import samples from '../fixtures/json-samples.json';
 
 /**
- * JSON 批量转换纯逻辑单测（tasks.md T010）。
+ * 「从 JSON 中提取时间戳」纯逻辑单测（tasks.md T010；2026-12-29 随 Phase 8 改名）。
  *
- * 覆盖 contracts/batch-conversion.md §10 的**全部 13 条**用例。
+ * 覆盖 contracts/json-page.md §3 的**全部 13 条**用例 + 样例集。
  *
  * ⚠️ MUST NOT 依赖宿主环境的时区 —— 所有断言基于 `epochMs` 绝对值。
  */
@@ -209,9 +211,9 @@ describe('11. normalizeTimestampValues —— 跳过非时间戳数值', () => {
   });
 });
 
-describe('12. runBatchConversion —— 端到端', () => {
+describe('12. runJsonExtraction —— 端到端', () => {
   it('合法 JSON + 合法表达式 → 归一化后的毫秒值数组', () => {
-    const result = runBatchConversion(
+    const result = runJsonExtraction(
       '{"events":[{"time":1704700800},{"time":1704704400}]}',
       'events[*].time',
     );
@@ -225,7 +227,7 @@ describe('12. runBatchConversion —— 端到端', () => {
   });
 
   it('非法 JSON 时返回错误而非抛出异常', () => {
-    const result = runBatchConversion('{"a":1,}', 'a');
+    const result = runJsonExtraction('{"a":1,}', 'a');
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -234,7 +236,7 @@ describe('12. runBatchConversion —— 端到端', () => {
   });
 
   it('非法表达式时返回错误而非抛出异常', () => {
-    const result = runBatchConversion('{"a":1}', 'a[');
+    const result = runJsonExtraction('{"a":1}', 'a[');
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -251,7 +253,7 @@ describe('13. 性能 —— 提取 100 个时间戳耗时 < 1000ms（SC-002）',
     const jsonText = JSON.stringify({ events });
 
     const startedAt = performance.now();
-    const result = runBatchConversion(jsonText, 'events[*].time');
+    const result = runJsonExtraction(jsonText, 'events[*].time');
     const elapsed = performance.now() - startedAt;
 
     expect(result.ok).toBe(true);
@@ -348,12 +350,102 @@ describe('样例集 —— 大样例', () => {
       time: samples.large.firstValue + index * samples.large.stepSeconds,
     }));
 
-    const result = runBatchConversion(JSON.stringify({ events }), 'events[*].time');
+    const result = runJsonExtraction(JSON.stringify({ events }), 'events[*].time');
 
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.normalized).toHaveLength(samples.large.count);
       expect(result.outcome).toBe('matched');
     }
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * 14. 查询语言守门（tasks.md T047 · FR-057 / J10 / J11 / SC-030）
+ *
+ * 本轮把提取页整页重做、模块改名，但**查询引擎 MUST 一字未动**。
+ * 这一组用例就是那道闸门：一旦有人把 JMESPath 换成 JSONPath（或别的），
+ * 下面第 2 / 3 / 4 条会立刻变红。
+ * ------------------------------------------------------------------ */
+
+describe('14. 查询语言守门 —— MUST 保持 JMESPath', () => {
+  it('JMESPath 的**过滤表达式**（反引号字面量）可用', () => {
+    const data = { events: [{ time: 1704700800 }, { time: 1704800800 }] };
+    const result = extractTimestamps(data, 'events[?time > `1704750000`].time');
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.extraction.values).toEqual([1704800800]);
+    }
+  });
+
+  it('JSONPath 的过滤写法（`@` + 裸数字）MUST 报**语法错** —— 证明它不是 JSONPath', () => {
+    const result = extractTimestamps({ events: [] }, 'events[?(@.time > 1704750000)].time');
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.kind).toBe('expression-invalid');
+    }
+  });
+
+  it('JMESPath 的**函数**可用（`length()` 在 JSONPath 里不存在）', () => {
+    const result = extractTimestamps({ events: [{ time: 1 }, { time: 2 }] }, 'length(events)');
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.extraction.outcome).toBe('matched');
+      expect(result.extraction.values).toEqual([2]);
+    }
+  });
+
+  it('JMESPath 的**管道**可用（`|`）', () => {
+    const data = { events: [{ time: 1704700800 }, { time: 1704800800 }] };
+    const result = extractTimestamps(data, 'events[*].time | [0]');
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.extraction.values).toEqual([1704700800]);
+    }
+  });
+
+  it('JMESPath 的**多选列表**可用（`{t: time}`）', () => {
+    const data = { events: [{ time: 1704700800 }, { time: 1704800800 }] };
+    const result = extractTimestamps(data, 'events[].{t: time}');
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      // 结果是对象数组 → 非数字 → 全部跳过并计数
+      expect(result.extraction.outcome).toBe('matched');
+      expect(result.extraction.values).toEqual([]);
+      expect(result.extraction.skippedCount).toBe(2);
+    }
+  });
+
+  it('依赖画像 MUST 只有 JMESPath —— MUST NOT 引入任何 JSONPath 库', () => {
+    const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const deps = { ...manifest.dependencies, ...manifest.devDependencies };
+
+    expect(Object.keys(deps)).toContain('@jmespath-community/jmespath');
+    expect(Object.keys(deps).filter((name) => /jsonpath/i.test(name))).toEqual([]);
+  });
+
+  it('引擎模块 MUST NOT import 任何 JSONPath 库', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/lib/json-extract.ts'), 'utf8');
+
+    expect(source).toContain("from '@jmespath-community/jmespath'");
+    expect(source).not.toMatch(/from '[^']*jsonpath[^']*'/i);
+  });
+
+  it('公共 API 表面 MUST 保持不变（改名的只有模块路径）', async () => {
+    const module = await import('../../src/lib/json-extract');
+
+    expect(typeof module.parseJsonInput).toBe('function');
+    expect(typeof module.extractTimestamps).toBe('function');
+    expect(typeof module.normalizeTimestampValues).toBe('function');
+    expect(typeof module.runJsonExtraction).toBe('function');
+    expect(module.MAX_PASTE_LENGTH).toBe(5 * 1024 * 1024);
   });
 });

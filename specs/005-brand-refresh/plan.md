@@ -264,7 +264,7 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 |---|------|---------|------|
 | 3.1 | 补齐 shadcn `Textarea` + `Table`（registry 直取，零依赖） | `src/components/ui/textarea.tsx`, `table.tsx` | FR-055 |
 | 3.2 | 弹窗头部加 **JSON** 图标入口（`Braces` + tooltip + aria-label） | `src/popup.tsx` | FR-051 / FR-052 |
-| 3.3 | `openBatchPage()` → `openJsonPage()`；`tabs/batch.*` → `tabs/json.*` | `src/shared/`, `src/tabs/` | FR-053 / FR-058 |
+| 3.3 | `openBatchPage()` → `openJsonPage()`；`tabs/batch.*` → `tabs/json.*`；`src/lib/jmespath-batch.ts` → `src/lib/json-extract.ts`（**逻辑零改动**，只改名 + 措辞） | `src/shared/`, `src/tabs/`, `src/lib/` | FR-053 / FR-058 |
 | 3.4 | 提取页整页重做：`Textarea` + `InputGroup` + `Table` + `Badge` + `Separator` + 行内复制 | `src/tabs/json.tsx` | FR-055 / FR-056 |
 | 3.5 | **可达性测试**：点入口 MUST 真能打开提取页 | `tests/unit/` | spec「边界情况」 |
 | 3.6 | 全项目检索并清除「Batch conversion / 批量转换」 | 全项目 | SC-027 |
@@ -372,13 +372,17 @@ src/
 ├── shared/
 │   ├── json-page.ts          # 🆕 改名（原 batch-page.ts）：openJsonPage() / JSON_PAGE_PATH
 │   └── …（其余 12 个不变）
-└── lib/                      # ⬅ **全部不变**（jmespath-batch.ts 零改动）
+└── lib/                      # ⬅ 引擎逻辑不变（json-extract.ts：仅改名 + 措辞）
 
 tests/
 ├── unit/
-│   ├── json-page.test.ts     # 🆕 改名 + 加可达性测试
+│   ├── json-page.test.ts     # 🆕 改名 + 组件构成守门
+│   ├── json-entry-reachable.test.ts # 🆕 入口可达性（点它真能打开提取页）
+│   ├── json-extract.test.ts  # 🆕 改名 + 新增 8 条「查询语言守门」用例
 │   ├── content-overlay*.test.ts # 🆕 浮层（React + 多浮层）用例
 │   └── …（其余 43 个文件保留）
+├── fixtures/
+│   └── json-samples.json     # 🆕 改名（原 batch-samples.json）
 ```
 
 **Structure Decision**：沿用**单一项目**结构（Option 1）。理由不变：纯前端扩展、无服务端、
@@ -392,6 +396,7 @@ tests/
 |----|--------|--------|
 | `src/lib/**` | 纯函数（无 `chrome.*`、无 DOM） | **不变** |
 | `src/shared/**` | 跨上下文共享层 | **不变**（仅 `batch-page.ts` → `json-page.ts` 改名） |
+| `src/lib/**` | 纯函数（无 `chrome.*`、无 DOM） | **不变**（`jmespath-batch.ts` → `json-extract.ts`：**逻辑逐字未动**） |
 | `src/components/ui/**` | shadcn 源码入仓 | **不变**（+2 个组件） |
 | `src/components/**` | 业务组件 | **不变** |
 | `src/content/**` | **零 React / 零 UI 库** | 🆕 **React + shadcn/ui**（本轮推翻，005 FR-033） |
