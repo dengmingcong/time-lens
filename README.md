@@ -1,78 +1,44 @@
 # TimeLens
 
-Double-click or select a timestamp on any page to see it in the time zones you follow.
+<img src="assets/icon.svg" alt="TimeLens icon" width="96" height="96">
 
-TimeLens is a Chrome extension (Manifest V3) that turns any Unix timestamp into the local
-time of the time zones you care about — no page reload, no copy-paste into a converter.
+> Zoom into any moment, across the time zones you follow.
 
-- **Version**: 0.4.0
-- **Platform**: desktop Chromium browsers (Chrome, Edge, Brave, Arc, …)
-- **Language**: English only
+TimeLens is a Chrome extension: double-click or select a timestamp on any page and a card
+shows that moment in the time zones you follow — no reload, no copy-paste into a converter.
 
----
+<img src="docs/screenshots/popup-light.png" alt="The TimeLens popup, light mode" width="420">
+<img src="docs/screenshots/popup-dark.png" alt="The TimeLens popup, dark mode" width="420">
 
 ## Features
 
-### Two-way converter
+- **Two-way conversion** — A Unix timestamp and a wall-clock date & time are two readings of the same instant; TimeLens converts in both directions.
+- **Two input modes** — **Unix Time** takes 10-digit seconds, 13-digit milliseconds, or a fractional value kept exactly as typed; **Date & Time** reads wall-clock time in the input time zone you pick.
+- **Up to 4 time zones** — Show up to four time zones side by side for the same instant.
+- **Multi-dimensional search** — Find a time zone among 419 by IANA id, city, country, CLDR abbreviation, or UTC offset.
+- **Your own date & time formats** — Keep your own list of format strings: 30 tokens, a cheat sheet that fills in a whole format, and a full reference page.
+- **Double-click any timestamp** — Double-click or select a timestamp on any page and the overlay appears right where you were reading.
+- **Full format** — Every time reads UTC offset + IANA id + a readable place name.
+- **Pin several at once** — Keep up to 5 overlays pinned at the same time; double-clicking a new timestamp never pushes out the pinned ones, so moments can be compared side by side.
+- **Extract from JSON** — Point a JMESPath expression at a JSON payload and every timestamp it finds is converted through your own time-zone list.
+- **On by default everywhere** — Enabled on every site out of the box; switch it off per site and that list follows your browser's own sync.
 
-- **Timestamp mode** — paste a Unix timestamp and see the local time of every configured
-  time zone. Both 10-digit seconds (`1765900000`) and 13-digit milliseconds
-  (`1765900000000`) are recognised, and a fractional form (`1765900000.123`) is preserved
-  exactly as you typed it.
-- **Datetime mode** — paste a date and time (`2026-12-16 16:13:20`). It is parsed with your
-  own format string first and falls back to ISO; a value without any time-zone information
-  is understood in **your browser's local time zone**. The result is identical to the one
-  the timestamp mode produces for the same instant.
+## Interaction details
 
-Both modes keep their own input, and neither mode ever shows a Unix timestamp in
-datetime mode.
-
-### Your time-zone list
-
-- Up to **5 time zones**, searched by a wide range of keywords: IANA id, city, country,
-  CLDR short name, time-zone abbreviation (`CST`) and UTC offset (`+8`, `GMT+8`,
-  `UTC+08:00`).
-- When the list is full, a line above the search box says so — you always know why the
-  box is greyed out.
-- Results are grouped by continent, and the three most recently used time zones appear
-  under a **Recent** group. Searching switches to a flat, duplicate-free list.
-- **Drag to reorder** with the grip handle (or with `↑` / `↓` when the handle has focus).
-- **Delete in place** — a small inline confirmation, never a modal dialog.
-- **Copy** any row with one click.
-
-### Your own date-time formats
-
-- Maintain a list of format strings: add, edit, delete and reorder them.
-- Every format has a **live preview** rendered with the current time.
-- The first entry is the default (`YYYY-MM-DD HH:mm:ss`).
-- The format you pick is **remembered globally** — the same format is used on every website,
-  no matter which site you are on. If the remembered format is deleted later, the first entry
-  is used again.
-
-Supported tokens (30): `YYYY` `YY` `MMMM` `MMM` `MM` `M` `DD` `Do` `D` `DDDD` `DDD`
-`dddd` `ddd` `d` `HH` `H` `hh` `h` `mm` `m` `ss` `s` `SSS` `A` `a` `Q` `Z` `ZZ` `X` `x`
-— the **View all tokens** page in the help popover lists every one of them, grouped by
-what they show.
-
-Not sure how to write one? The question-mark button inside the format-string field opens a
-cheat sheet: a table of every token (what it does, what it renders) plus ready-made formats
-— click one and it fills **both** the name and the format string. The **View all tokens**
-link in that cheat sheet opens a full reference page in a new tab.
-
-### On-page overlay
-
-Double-clicking (or selecting) a timestamp on any page opens a small overlay that shows the
-same local times as the popup, in the same full format — `UTC offset + IANA id + readable
-place`, for example `(UTC+08:00) Asia/Shanghai - Beijing, Shanghai`. The overlay can be
-dragged, pinned, copied and dismissed automatically.
-
-### Batch conversion
-
-A dedicated tab converts every timestamp found in a JSON payload with a single JMESPath
-expression. The pasted JSON never leaves the tab — the session lives in the tab's memory
-only and is gone when you close it.
-
----
+- **Jump to now** — One click refills the input with the current moment.
+- **Digit counter** — A badge inside the input tells you how many digits the right answer has.
+- **Enter commits** — Press Enter in the input to push it straight into the list below.
+- **Native date & time picker** — Open the browser's own date & time picker instead of typing.
+- **Continent grouping + Recent** — Results are grouped by continent, with your most recent picks under **Recent**.
+- **Drag to reorder** — Drag the grip handle, or focus it and press `↑` / `↓`.
+- **Delete in place** — A small inline confirmation, never a modal dialog.
+- **Copy a row** — One click copies what that row shows.
+- **Live preview** — Every format is previewed with the current time.
+- **Remembered globally** — The format you pick applies on every site, not per site.
+- **Drag, pin, copy, dismiss** — The page overlay can be dragged, pinned, copied row by row, and dismissed on its own.
+- **The JSON never leaves the tab** — The pasted JSON lives in that tab's memory and is gone when you close it.
+- **Auto-dismiss 1–10 s** — The overlay's disappear delay is adjustable.
+- **Follows your system theme** — Light or dark follows your system setting, with zero JS.
 
 ## Permissions, and why they are needed
 
@@ -95,8 +61,6 @@ If you only want TimeLens on some sites, switch it off per site:
 
 The extension never sends any data to a server. Everything except the disabled-site list
 stays on the device.
-
----
 
 ## Install from source
 
@@ -135,22 +99,6 @@ pnpm test       # vitest
 | Styling         | Tailwind CSS v3 + shadcn/ui (components vendored in `src/components/ui/`) |
 | Tests           | Vitest + Testing Library                                                  |
 | Package manager | pnpm                                                                      |
-
-### Repository layout
-
-```text
-src/
-  popup.tsx          # toolbar popup (Plasmo entry)
-  background.ts      # service worker (Plasmo entry)
-  contents/          # content script entry — .ts on purpose, so no React runtime
-  tabs/              # standalone extension pages (batch conversion)
-  components/        # popup UI
-  components/ui/     # vendored shadcn/ui components
-  content/           # content-script logic (no React, no Tailwind)
-  lib/               # pure logic — no chrome.* and no DOM
-  shared/            # types, storage, messaging shared by all entry points
-tests/               # unit tests
-```
 
 ## License
 

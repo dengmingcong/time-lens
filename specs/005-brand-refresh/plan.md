@@ -271,6 +271,11 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 | 3.7 | 实拍截图（浅色 + 深色）并补进 README | `README.md` + `docs/` 截图 | FR-025 / SC-013 |
 
 > **截图的排序约束**：3.7 MUST 在 ①②③ 全部完成后执行（FR-025：截图 MUST 反映本轮改动之后）。
+>
+> **占位图约定**（Phase 7 落地）：README 在批次① 就先引用
+> `docs/screenshots/popup-{light,dark}.png`，本阶段放**明确标注**「Screenshot placeholder」的占位图；
+> 3.7 / T054 实拍后由 T055 覆盖同名文件。占位图 MUST NOT 画成「看起来像真的」UI
+> —— 那会变成 FR-025 禁止的 mockup。
 
 ---
 
@@ -322,6 +327,11 @@ specs/005-brand-refresh/
 ```text
 assets/
 └── icon.svg                  # 🆕 唯一真相源（入库）；icon.png 为派生产物（不入库）
+
+docs/
+└── screenshots/              # 🆕 README 的真实截图（T054 实拍 → T055 替换占位图）
+    ├── popup-light.png
+    └── popup-dark.png
 
 scripts/
 ├── derive-icon.mjs           # 🆕 SVG → PNG（sharp）；失败即失败

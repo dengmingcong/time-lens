@@ -4,7 +4,7 @@
   "displayName": "Time Lens",
   "private": true,
   "type": "module",
-  "description": "Double-click or select a timestamp on any page to see it in the time zones you follow.",
+  "description": "Zoom into any moment, across the time zones you follow.",
   "packageManager": "pnpm@10.11.0",
   "manifest": {
     "permissions": [
@@ -14,7 +14,7 @@
       "http://*/*",
       "https://*/*"
     ],
-    "description": "Double-click or select a timestamp on any page to see it in the time zones you follow."
+    "description": "Zoom into any moment, across the time zones you follow."
   },
   "pnpm": {
     "onlyBuiltDependencies": [

@@ -121,3 +121,36 @@
 | A5 | 截图里能看出新主色 `#0A84FF` | 抽查像素（SC-013） |
 | A6 | 「Up to 4 time zones」等口径与实现一致 | 人工核对（FR-013） |
 | A7 | slogan 与清单描述、商店描述**逐字一致** | 三处并排比对（SC-005） |
+
+---
+
+## §7 落地记录（2026-12-29 · Phase 7 / T041–T044）
+
+### 7.1 实测结果
+
+| 验收项 | 期望 | 实测 | 判定 |
+|--------|------|------|------|
+| A2 | 5 个 `###` 长文小节全部消失 | `grep -n "^### " README.md` → 只剩 `### Tech stack`（在 `## Development` 下，R5 要求保留） | ✅ |
+| A3 | 篇幅 ≤ 7,247 B | **6,361 B**（省下 886 B） | ✅ |
+| — | 清单条目数 = 24 | `grep -c "^- \*\*" README.md` → **24** | ✅ |
+| — | 章节结构 | `## Features` → `## Interaction details` → `## Permissions…` → `## Install from source` → `## Development` → `## License` | ✅ |
+| A6 | 时区上限写 **4** | `**Up to 4 time zones**`（实现 `MAX_TIMEZONES = 4`） | ✅ |
+| — | 措辞 | README 内 `Batch conversion` / `批量转换` **零命中** | ✅ |
+| A7 | slogan 三处逐字一致 | `package.json` 的 `description` 与 `manifest.description` + README 首屏引用行 | ✅ |
+
+### 7.2 落地细节
+
+| 项 | 做法 | 依据 |
+|----|------|------|
+| **图标** | `<img src="assets/icon.svg" width="96" height="96">` —— **引用矢量源本身**，不另存位图 | R8 / FR-014 |
+| **为什么用 `<img>` 而不是 `![]()`** | SVG 源是 1024×1024，Markdown 图片语法**没法控制尺寸** → 会撑爆首屏 | — |
+| **简介** | 一句话里同时说清「是什么」与「怎么触发」：`TimeLens is a Chrome extension: double-click or select a timestamp on any page and a card shows that moment…` | FR-016 / R15 |
+| **两节的分工** | `## Features` 只讲**能力**；`## Interaction details` 只讲**怎么用**（按钮 / 分组 / 记住什么 / 多久消失） | FR-023 |
+| **截图** | 本阶段放**占位图**（`docs/screenshots/popup-{light,dark}.png`，图上明写「Screenshot placeholder」）；真实拍摄在 **T054 / T055** | T042 允许占位；FR-025 的「真实截图」由 T055 兑现 |
+| **隐私承诺** | 「数据不出本机」仍**只**由 `## Permissions…` 承载；清单里的 `The JSON never leaves the tab` 讲的是**标签页内存**（FR-023b 明列），不是机器级承诺 | FR-023d / R11 |
+
+### 7.3 一处事实修正
+
+`tasks.md` T041 把 slogan 记作「62 字符」—— **实测 55 字符**
+（`"Zoom into any moment, across the time zones you follow."`）。
+以 **FR-010 的字面串**为准，字符数只是描述性说明，不影响实现。

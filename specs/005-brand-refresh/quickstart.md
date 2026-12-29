@@ -200,6 +200,20 @@ grep -n "^### " README.md # MUST NOT 残留那 5 个长文小节
 | 7 | 截图 | 能看出新主色 `#0A84FF`；反映的是**本轮改动之后**的界面 |
 | 8 | 措辞 | MUST NOT 出现「Batch conversion / 批量转换」 |
 
+#### 本轮实测记录（2026-12-29 · Phase 7 / T041–T044）
+
+| 验收项 | 期望 | 实测 | 判定 |
+|--------|------|------|------|
+| 篇幅 | ≤ **7,247 B** | `wc -c README.md` → **6,361 B** | ✅ |
+| 章节结构 | 落地页顺序 | `## Features` → `## Interaction details` → `## Permissions…` → `## Install from source` → `## Development` → `## License` | ✅ |
+| 清单条目数 | **24**（主 10 + 交互 14） | `grep -c "^- \*\*" README.md` → **24** | ✅ |
+| 残留 `###` | 5 个长文小节全消失 | `grep -n "^### " README.md` → 只剩 `### Tech stack`（在 `## Development` 下，R5 要求保留） | ✅ |
+| 仓库结构树 | 已删 | `## Development` 下的代码树**不存在**，命令清单与 Tech stack 表**还在** | ✅ |
+| 时区上限 | 写 **4** | `**Up to 4 time zones**` | ✅ |
+| 措辞 | 无「Batch conversion / 批量转换」 | README 内**零命中** | ✅ |
+| slogan 逐字一致 | 三处 | `package.json` 的 `description` + `manifest.description` + README 首屏引用行 | ✅ |
+| 首屏 | 图标 + slogan + 简介 + 截图 | `<img src="assets/icon.svg">`（矢量源本身）+ `> Zoom into any moment…` + 含「double-click or select」的简介 + 两张 `docs/screenshots/popup-*.png` | ⚠️ 截图**仍是占位图** —— 真实拍摄见 T054 / T055 |
+
 ---
 
 ## 3. 浮层验证（批次 ②）

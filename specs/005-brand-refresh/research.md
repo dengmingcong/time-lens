@@ -184,6 +184,25 @@ Tailwind / Material 3 六个真实系统的官方 CSS，主按钮文字**无一�
 | 「Repository layout」代码树 | ≈0.7 KB | —（删除） |
 | 合计 | **7,247 B**（实测 `wc -c README.md`） | MUST ≤ 7,247 B |
 
+### 落地实测（2026-12-29 · Phase 7 / T041–T044）
+
+| 段落 | 实测字节 |
+|------|---------|
+| 首屏（标题 + 图标 + slogan + 简介 + 两张截图） | ≈700 B |
+| `## Features`（10 条） | ≈1,950 B |
+| `## Interaction details`（14 条） | ≈1,750 B |
+| `## Permissions, and why they are needed` | ≈1,400 B |
+| `## Install from source` + `## Development`（含 Tech stack 表）+ `## License` | ≈1,000 B |
+| **合计** | **6,361 B** ✅（余量 886 B，留给 T055 的真实截图链接） |
+
+> **截图占位 vs 真实截图**：本阶段放占位图（`docs/screenshots/popup-{light,dark}.png`），
+> 真实拍摄在 Polish 阶段（T054 / T055）。占位图**明确标注**「Screenshot placeholder」，
+> MUST NOT 画成一张「看起来像真的」UI —— 那会变成 FR-025 禁止的 **mockup**。
+>
+> **图标为什么用 `<img>` 而不是 `![]()`**：`assets/icon.svg` 是 1024×1024，
+> Markdown 图片语法**无法控制尺寸** → 首屏会被一张巨图撑爆；
+> `<img width="96" height="96">` 才是 GitHub 上引用矢量源的正确姿势。
+
 ### 备选与否决理由
 
 | 备选 | 否决理由 |
