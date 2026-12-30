@@ -761,6 +761,49 @@ success-soft`、`--overlay-shadow`（浅深两档）。
 
 ---
 
+## D6-d. 真扩展实测（2026-12-30）——「无头 Chrome 加载不了扩展」这条限制**是错的**
+
+> ⚠️ **更正一条早期记录**：本轮之前记过「无头 Chrome 无法加载已解压的扩展
+> （`--load-extension` 无效）→ 只能靠 HTTP 替身」。**实测不成立**：
+> Chrome 137+ 移除了 `--load-extension` 这条命令行开关，但**保留了 CDP 的
+> `Extensions.loadUnpacked`** —— 加上 `--enable-unsafe-extension-debugging`
+> 就能把**真实构建产物**装进无头 Chrome。
+
+```bash
+# ① 起一个带调试开关的 Chrome
+Chrome --headless=new --enable-unsafe-extension-debugging --remote-debugging-port=…
+// ② 连 browser target（不是 page target）
+{"method": "Extensions.loadUnpacked", "params": {"path": "<build/chrome-mv3-prod>"}}
+# → {"id": "giojloncjpjnbpcfnilpamdigddgalfl"}
+```
+
+→ 好处：截图、浮层交互、内容脚本注入**全部可以在真扩展里测**（内容脚本会
+**自动注入**普通页面，不���要任何 `chrome.*` 替身）。
+
+| # | 实测项 | 结果 |
+|---|--------|------|
+| 1 | 扩展加载 | ✅ `Extensions.loadUnpacked` 返回扩展 ID，service worker 起来了 |
+| 2 | 内容脚本**自动注入**普通页面 | ✅ 双击时间戳 → 浮层出现（`timelens-root-1`） |
+| 3 | 影子根模式 | ✅ **closed**（页面侧 `host.shadowRoot === null`） |
+| 4 | **双击 → 浮层出现**（SC-020） | ✅ **11.1 ms**（另两次 18.8 / 21.7 ms）—— 预算 ≤100 ms，余量 ~4.6× |
+| 5 | **5 个已固定浮层并存**（US4） | ✅ hosts 1→2→3→4→5；每个浮层的图钉**实心**（固定态） |
+| 6 | **内存**（5 个已固定浮层） | ✅ JS 堆 3.91 → 5.47 MB（**+1.56 MB**）—— 预算 ≤20 MB，余量 ~12× |
+| 7 | 内容脚本**启动**成本 | ⚠️ 页面 `ScriptDuration`：加载扩展前 0 ms → 后 **40 ms**（React 运行时是 `import` 即打包 → 页面加载时就解析） |
+| 8 | **键盘可达性**（closed 影子根里的按钮） | ✅ **Tab 能走到**（Tab #1~#3 依次落在固定 / 关闭 / 复制上）→ 键盘用户可用 |
+
+> ⚠️ **一个曾经误判的「缺陷」**：第一次测键盘可达性时，Tab **怎么都到不了**
+> 浮层里的按钮 → 看起来像「closed 影子根把按钮挡在键盘顺序之外」的严重
+> 无障碍缺陷。**真因是测量方法**：浮层的自动消失时长是 **5 秒**，而脚本在
+> 第 4 秒才开始按 Tab —— 浮层刚好消失，Tab 自然到不了。
+> 受控对照实验（普通按钮 / open 影子根 / closed 影子根 / 我们的宿主样式）证明
+> **Chrome 会把 closed 影子根的内容纳入 Tab 顺序** ✓，
+> 我们的宿主样式（`all: initial` + `position: fixed`）也不影响 ✓。
+> → **无障碍没问题**；但这提醒：**任何依赖「浮层还在」的测量都得先把
+> 自动消失时长调长**（把 `settings.autoDismissMs` 写进扩展存储，且要在
+> 内容脚本**加载前**写 —— 它在启动时就读一次配置）。
+
+---
+
 ## D7. 多浮层：固定集合 + 至多一个临时浮层
 
 > ⚠️ **2026-12-29 实测落地后的修正**：数据模型从「`pinned[]` + `temp` 两个容器」
@@ -1022,9 +1065,9 @@ MUST NOT 引入 Puppeteer / Playwright（spec「非目标」）。
 
 | 项 | 基线 | 本轮实测 | 判定 |
 |----|------|---------|------|
-| zip（`build/chrome-mv3-prod.zip`） | 591,293 B | **770,760 B（+179,467 B）** | ✅ 占 1 MB 预算 **73.5%**（SC-007 上限 1 MB）；其中 **+171,780 B** 是内容脚本引入 React 运行时（压缩后），其余来自图标派生与矢量源引用 |
-| 产物 `popup.js`（raw） | 1,107,917 B | **1,110,493 B（+2,576 B）** | ⚠️ 其中 +1,756 B 是 **minifier 标识符改名噪声**（逐块对比：只有 React 内部的 `I`→`C` / `dq`→`dN` 之类改名，**零新逻辑**；`tabs/tokens` 同样 +1,756 B = 同一个共享 chunk）；+820 B 来自 US1 的标题图标 |
-| 内容脚本 `timelens.*.js`（raw） | 57,035 B | **886,246 B（+829,211 B）** | ⚠️ Phase 5 引入 React 运行时 —— 计划投影 ≈238 KB **低估了 React 19 的体积**（`react-dom-client.production.js` 本体 625,168 B）。**压缩后只占 190,827 B** → zip 73.5%，仍在预算内（详见 D6-b） |
+| zip（`build/chrome-mv3-prod.zip`） | 591,293 B | **859,885 B（+268,592 B）** | ✅ 占 1 MB 预算 **82.0%**（SC-007 上限 1 MB）；⚠️ 增量超过「≤ +100 KB」的**计划期投影**（硬门禁是 1 MB，余量 ~188 KB）—— 构成见 quickstart §6 偏差 ① |
+| 产物 `popup.js`（raw） | 1,107,917 B | **1,114,372 B（+6,455 B）** | ⚠️ 超过「MUST NOT 变大」的**体积护栏**：+2,576 B 是 Phase 4 品牌改动（其中 **+1,756 B 是 minifier 标识符改名噪声** —— 逐块对比只有 React 内部的 `I`→`C` / `dq`→`dN` 之类改名，**零新逻辑**；`tabs/tokens` 同样 +1,756 B = 同一个共享 chunk）；+820 B 是 US1 的标题图标；余下 ~3.9 KB 是 Phase 8 的 JSON 提取页与 Extensions 菜单 —— 全部对应**新增的用户可见功能** |
+| 内容脚本 `timelens.*.js`（raw） | 57,035 B | **897,506 B（+840,471 B）** | ⚠️ Phase 5 引入 React 运行时 —— 计划投影 ≈238 KB **低估了 React 19 的体积**（`react-dom-client.production.js` 本体 625,168 B）。**压缩后只占 190,827 B** → 仍在 1 MB 预算内（详见 D6-b 与 quickstart §6 偏差 ②） |
 | 清单 `content_scripts[].css` | `["timelens.bd1d8662.css"]` | **`[]`（空数组）** | ✅ 页面零注入 —— 普通 `import` 已移除，只保留 `data-text:`（O8 / O9） |
 | 弹窗引用的矢量源 `icon.*.svg` | — | **3,118 B** | ✅ Parcel 的 SVGO 优化产物（颜色无损：`#0077FF`→`#07F`；`viewBox` 被 `removeViewBox` 去掉 → **实测 Chrome 会按显示尺寸重新光栅化，20px 与 120px 均与源文件渲染一致**，见 §16.6） |
 | 派生的 `assets/icon.png`（512×512 PNG） | — | **32,290 B**（RGBA 带 alpha） | ✅ 与 D1 的实测基线**完全一致** |
