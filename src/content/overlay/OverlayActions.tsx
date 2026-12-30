@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Pin, PinOff, X } from 'lucide-react';
+import { Pin, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -17,7 +17,8 @@ import { OVERLAY_HEADER_BUTTON_CLASS, OVERLAY_SOFT_BG_CLASS } from './overlay-cl
  *    `Pin overlay` / `Unpin overlay` 与 `Close overlay`；
  * 3. MUST **NOT** 在此处放复制按钮 —— 复制已下沉到**每个时区行**（FR-030 / O15）；
  * 4. MUST NOT 新增「关闭全部」类批量入口（FR-050 / O17）；
- * 5. 固定按钮 MUST 体现**当前状态** —— 已固定时：图标换成 `PinOff`、
+ * 5. 固定按钮 MUST 体现**当前状态** —— **未固定时是空心**（描边）、
+ *    **已固定时是实心**（填充），像飞书云文档的置顶图标；
  *    底色换成品牌淡蓝、颜色换成主色，并加 `aria-pressed`；
  * 6. MUST NOT 在这里 `stopPropagation()` 阻止 pointerdown ——
  *    React 的事件是**委托**的（监听器挂在 React 根容器上 = 面板的**祖先**），
@@ -36,6 +37,26 @@ import { OVERLAY_HEADER_BUTTON_CLASS, OVERLAY_SOFT_BG_CLASS } from './overlay-cl
  *
  * 实现上它们是**实例绑定**的回调（`onPin` / `onUnpin` / `onClose` 由入口按
  * 浮层 id 注入）→ 组件本身**不知道**页面上还有别的浮层，也就无从影响它们。
+ *
+ * ## 「空心 → 实心」的置顶图标（2026-12-30 · 用户拍板）
+ *
+ * ⚠️ **同一个 `Pin` 字形**，靠**填充**表达状态（飞书云文档的置顶图标）：
+ * 未固定 = **空心**（`fill="none"`，只有描边）/ 已固定 = **实心**
+ * （`fill="currentColor"`，形状被填满）。
+ *
+ * ⚠️ 之前用的是 `PinOff`（一个**带斜杠**的图钉）—— 那是「**动作**」
+ *   的隐喻（点了会取消固定），不是「**状态**」的隐喻。
+ *   而「已固定 / 未固定」是**状态** → 用填充表达更准：
+ *   用户的原话是「**不固定时空心，固定时实心**」。
+ *   斜杠图标还带来一个副作用：它画的是「去掉斜杠的图钉」，
+ *   在 14px 下那根斜杠会盖住图钉本体，读起来是「一个歪掉的图钉」。
+ *
+ * ⚠️ **实心时描边 MUST 收窄**（`strokeWidth` 2 → 1.5）—— 描边是**居中**画在
+ *   轮廓上的：填充 + 2px 描边 = 形状比轮廓**外扩 1px** → 14px 下会糊成一坨
+ *   （已实测比对）。1.5 让实心图钉的轮廓与空心时的视觉粗细大致相当。
+ *
+ * ⚠️ **`fill` MUST 用 `currentColor`** —— 图标颜色 MUST 跟着按钮的文字色走
+ *   （未固定 = 淡灰 / 已固定 = 主色），MUST NOT 写死颜色。
  */
 
 /** 浮层右上角动作按钮的属性。 */
@@ -69,7 +90,17 @@ export function OverlayActions({ pinned, onPin, onUnpin, onClose }: OverlayActio
         )}
         onClick={pinned ? onUnpin : onPin}
       >
-        {pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
+        {/*
+         * 同一个 `Pin` 字形 —— **空心 → 实心**表达「未固定 / 已固定」。
+         *
+         * ⚠️ 描边宽度随填充状态收窄（2 → 1.5）：描边居中于轮廓，
+         *   填充 + 粗描边会让 14px 下的形状糊成一坨（见文件头说明）。
+         */}
+        <Pin
+          aria-hidden="true"
+          fill={pinned ? 'currentColor' : 'none'}
+          strokeWidth={pinned ? 1.5 : 2}
+        />
       </Button>
       <Button
         type="button"

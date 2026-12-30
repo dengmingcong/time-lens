@@ -322,9 +322,16 @@ function rowCount(host: HTMLElement): number {
   return host.shadowRoot?.querySelectorAll('[data-slot="overlay-row"]').length ?? 0;
 }
 
-/** 某个浮层是否已固定（头部有「Pinned」标签）。 */
+/**
+ * 某个浮层是否已固定。
+ *
+ * ⚠️ 判据 = 固定按钮的 `aria-pressed`（按钮自己的状态属性）——
+ *   头部**不再有**「Pinned」文字标签（2026-12-30 用户拍板），
+ *   固定状态由按钮自己表达。
+ */
 function isPinned(host: HTMLElement): boolean {
-  return host.shadowRoot?.querySelector('[data-slot="overlay-pin-tag"]') !== null;
+  const button = host.shadowRoot?.querySelector('[aria-pressed="true"]');
+  return button !== null && button !== undefined;
 }
 
 /** 全部已注册的消息监听器（**跨用例累积**）。 */

@@ -20,7 +20,8 @@ import type { ZoneRow } from '../../src/content/popup-render';
  * 4. 每行末尾一个**复制**图标，**靠右成一条固定轨道**（所有行同一尺寸档）；
  * 5. 五个按钮的**无障碍名称**（`Pin overlay` / `Unpin overlay` / `Close overlay` /
  *    `Copy this row`，FR-027 / O14）；
- * 6. 已固定时头部出现 **「Pinned」标签**；
+ * 6. 头部**没有**「Pinned」文字标签 —— 固定状态由固定按钮自己表达
+ *    （图标空心/实心 + 激活底 + `aria-pressed`）；
  * 7. 点**某一行**的复制图标 → 复制的是**该行自己**的文本，
  *    MUST NOT 是第一行（FR-031 / O16）。
  *
@@ -241,16 +242,78 @@ describe('页面内浮层 —— React 渲染形态（US3）', () => {
     expect(screen.queryByRole('button', { name: 'Pin overlay' })).toBeNull();
   });
 
-  it('已固定时头部出现「Pinned」标签；未固定时不出现', () => {
+  /**
+   * 头部 MUST NOT 有「**Pinned**」文字标签（2026-12-30 用户拍板）。
+   *
+   * ⚠️ 固定状态由**固定按钮自己**表达（图标空心/实心 + 激活底 + `aria-pressed`），
+   *   文字标签是多余的 —— 标题行只讲「Time Lens」一个信息。
+   */
+  it('头部 MUST NOT 有「Pinned」文字标签（固定状态由按钮自己表达）', () => {
     const { unmount } = renderOverlay();
 
     expect(document.querySelector('[data-slot="overlay-pin-tag"]')).toBeNull();
+    // 整个浮层里都不该再有这行字
+    expect(document.body.textContent).not.toContain('Pinned');
 
     unmount();
 
     renderOverlay({ pinned: true });
-    const tag = document.querySelector('[data-slot="overlay-pin-tag"]');
-    expect(tag?.textContent).toBe('Pinned');
+    expect(document.querySelector('[data-slot="overlay-pin-tag"]')).toBeNull();
+    expect(document.body.textContent).not.toContain('Pinned');
+  });
+
+  it('固定状态由按钮自己表达：`aria-pressed` 随固定与否翻转', () => {
+    const { unmount } = renderOverlay();
+
+    expect(screen.getByRole('button', { name: 'Pin overlay' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+
+    unmount();
+
+    renderOverlay({ pinned: true });
+    expect(screen.getByRole('button', { name: 'Unpin overlay' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  /**
+   * 固定按钮的图标：**未固定 = 空心**，**已固定 = 实心**（飞书云文档的置顶图标）。
+   *
+   * ⚠️ 守的是「**状态**」的隐喻 —— 同一个 `Pin` 字形，只靠填充区分；
+   *   MUST NOT 换成一个带斜杠的 `PinOff`（那是「动作」的隐喻）。
+   */
+  it('固定按钮：未固定时空心、已固定时实心（同一个字形，靠填充表达状态）', () => {
+    const { unmount } = renderOverlay();
+
+    const unpinnedIcon = screen.getByRole('button', { name: 'Pin overlay' }).querySelector('svg');
+    // 空心 = 不填充
+    expect(unpinnedIcon?.getAttribute('fill')).toBe('none');
+    // 未固定时描边是常规档（2）
+    expect(unpinnedIcon?.getAttribute('stroke-width')).toBe('2');
+
+    unmount();
+
+    renderOverlay({ pinned: true });
+    const pinnedIcon = screen.getByRole('button', { name: 'Unpin overlay' }).querySelector('svg');
+    // 实心 = 填充当前文字色（跟着按钮的颜色走）
+    expect(pinnedIcon?.getAttribute('fill')).toBe('currentColor');
+    // 实心时描边 MUST 收窄（描边居中于轮廓，否则 14px 下会糊成一坨）
+    expect(pinnedIcon?.getAttribute('stroke-width')).toBe('1.5');
+  });
+
+  it('固定按钮 MUST NOT 用带斜杠的 `PinOff` 图标（那是「动作」而非「状态」的隐喻）', () => {
+    const { unmount } = renderOverlay();
+
+    // lucide 的类名带图标名 —— `PinOff` 会渲染成 `lucide-pin-off`
+    expect(screen.getByRole('button', { name: 'Pin overlay' }).innerHTML).not.toContain('pin-off');
+
+    unmount();
+
+    renderOverlay({ pinned: true });
+    expect(screen.getByRole('button', { name: 'Unpin overlay' }).innerHTML).not.toContain(
+      'pin-off',
+    );
   });
 
   it('有 notice 时显示**可见提示**（role=status），6 秒后自动收起', () => {

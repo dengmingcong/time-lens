@@ -225,6 +225,7 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
   **MUST NOT 有任何品牌图标**（用户拍板去掉改版稿的 18px 徽章）；
   「Pinned」标签文字 MUST 用**前景色**（主色压淡蓝底只有 ≈3.3:1，10px 小字达不到 AA）；
   MUST NOT 再 `import` 完整品牌 SVG
+  （⚠️ 2026-12-30：**「Pinned」标签已被 T073 去掉** —— 状态改由固定按钮自己表达）
 - [X] T033g 修改 `tests/unit/content-overlay-react.test.ts`：断言随版式更新
   （12px 圆角 / `overflow-hidden` / `min-w-[292px]` / 发丝线 / 28×28 固定轨道 /
   「Pinned」标签 / 头部 MUST NOT 有品牌图标），并补「复制按钮 MUST 是每行最后一个元素」
@@ -342,6 +343,8 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 - [ ] T060 [P] 页面零注入核对：`build/chrome-mv3-prod/manifest.json` 的 `content_scripts[].css` MUST 为 **`[]`**（Tailwind preflight MUST NOT 投进宿主页，FR-035 / O9 / A11）
 - [ ] T061 跑 `specs/005-brand-refresh/quickstart.md` 的全量验证（§1 构建门禁 / §2 品牌层 / §3 浮层 / §4 JSON 提取 / §5 回归对照 / §6 体积与性能），把实测结果与偏差写回该文件；任何不达标项 MUST 显式记录处理方式
 - [ ] T062 发布前清单（章程工作流 §8）：确认权限画像**未增加**（`permissions = ["storage"]`、`host_permissions = ["http://*/*","https://*/*"]` 不变，FR-004）；商店条目的图标 / 描述 / slogan 与仓库**逐字一致**；包体积未超限；README 的截图与文案与产物一致
+- [X] T072 固定按钮的图标改成「**空心 → 实心**」（用户 2026-12-30 拍板）：**同一个** lucide `Pin` 字形，未固定时 `fill="none"`（空心）、已固定时 `fill="currentColor"`（实心，像飞书云文档的置顶图标）；实心时描边收窄（`strokeWidth` 2 → 1.5，描边居中于轮廓，不收窄会糊）；MUST NOT 再用带斜杠的 `PinOff`（那是「动作」而非「状态」的隐喻）；同步 `contracts/overlay-ui.md` §4.1 + `preview/README.md`
+- [X] T073 去掉头部的「**Pinned**」文字标签（用户 2026-12-30 拍板）：固定状态已由固定按钮自己表达（图标空心/实心 + 品牌淡蓝激活底 + 主色 + `aria-pressed`），状态只说一遍；`src/content/overlay/OverlayRoot.tsx` 删掉 `data-slot="overlay-pin-tag"` 那枚标签；`tests/unit/content-overlay-multi.test.ts` 的 `isPinned()` 判据改用按钮的 `aria-pressed="true"`（标签没了，它本来就是更准的信号）；`tests/unit/content-overlay-react.test.ts` 改为断言「头部 MUST NOT 有 Pinned 文字」+「`aria-pressed` 随固定与否翻转」；同步 `contracts/overlay-ui.md` §3 / §3.2 / §3.3 / §4.1 + `research.md` + `preview/README.md`
 
 ---
 

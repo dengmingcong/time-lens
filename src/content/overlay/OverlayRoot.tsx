@@ -96,8 +96,10 @@ export function OverlayRoot({
        * ⚠️ 抓手（grip）是**拖拽的视觉提示** —— 浮层整体可拖（`popup-drag.ts`
        *   挂在面板上），抓手告诉用户「这里能拖着走」。
        *
-       * ⚠️ 「已固定」标签 MUST 与固定按钮**同时**表达状态 —— 图标从 `Pin`
-       *   换成 `PinOff` 只有用过的人才懂；文字标签对所有人一眼可读。
+       * ⚠️ 头部 MUST NOT 有「**Pinned**」文字标签（2026-12-30 用户拍板）——
+       *   固定状态由**固定按钮自己**表达：图标**空心 → 实心** + 品牌淡蓝激活底
+       *   + 主色 + `aria-pressed`。文字标签是多余的 —— 它把「状态」说了一遍，
+       *   而标题行本来就在讲「Time Lens」这一个信息。
        */}
       <div
         data-slot="overlay-header"
@@ -115,20 +117,6 @@ export function OverlayRoot({
           >
             Time Lens
           </span>
-          {pinned && (
-            /*
-             * 「已固定」标签 —— 底色是品牌淡蓝，但**文字用前景色**而不是主色：
-             * 主色（#0A84FF）压在淡蓝底上只有 ~3.3:1，10px 的小字达不到
-             * WCAG AA 的 4.5:1。品牌色的反馈由**固定按钮**（图标，非文字，
-             * 门槛是 3:1）承担。
-             */
-            <span
-              data-slot="overlay-pin-tag"
-              className="shrink-0 rounded-full bg-[hsl(var(--overlay-tint-soft))] px-[6px] py-[1px] text-[10px] font-semibold leading-[1.4] text-foreground"
-            >
-              Pinned
-            </span>
-          )}
         </span>
         <OverlayActions pinned={pinned} onPin={onPin} onUnpin={onUnpin} onClose={onClose} />
       </div>
