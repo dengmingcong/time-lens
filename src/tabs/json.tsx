@@ -2,7 +2,9 @@ import '../style.css';
 import './json.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Braces, Clock, Copy, FileJson, Wand2 } from 'lucide-react';
+import { Copy, FileJson, Search, Wand2 } from 'lucide-react';
+
+import brandIconUrl from '../../assets/icon.svg';
 
 import { buildJsonCards, countNonTimestampItems, formatCardCsv } from '../lib/json-cards';
 import type { JsonCard } from '../lib/json-cards';
@@ -59,18 +61,69 @@ import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group';
  */
 
 /** 实时求值的**防抖**时长（毫秒）。 */
-const LIVE_DEBOUNCE_MS = 180;
+const LIVE_DEBOUNCE_MS = 150;
+
+/** 正在输入时的错误提示延迟（毫秒）—— 点 Convert 时立即显示。 */
+const ERROR_NOTICE_DELAY_MS = 700;
 
 /** 复制反馈的持续时长（毫秒）。 */
-const COPY_FEEDBACK_MS = 2000;
+const COPY_ICON_FEEDBACK_MS = 1150;
+const TOAST_FEEDBACK_MS = 1500;
 
-/** 左栏宽度的默认值（百分比）与可拖拽范围。 */
+/** 左栏宽度的默认值（百分比）与可拖拽范围（像素 / 比例）。 */
 const DEFAULT_LEFT_PCT = 44;
-const MIN_LEFT_PCT = 20;
-const MAX_LEFT_PCT = 68;
+const MIN_LEFT_PX = 280;
+const MAX_LEFT_RATIO = 0.65;
 
 /** 上半区（JSON 编辑区）的默认占比（百分比）。 */
-const DEFAULT_JSON_FLEX = 52;
+const DEFAULT_JSON_FLEX = 50;
+
+/** 判断表达式是否明显「还没写完」（减少输入过程中的报错闪烁）。 */
+function isIncompleteExpression(expr: string): boolean {
+  const trimmed = expr.trim();
+  if (trimmed.length === 0) {
+    return true;
+  }
+  let brace = 0;
+  let bracket = 0;
+  let paren = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (quote !== null) {
+      if (ch === '\\') {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === '{') brace += 1;
+    else if (ch === '}') brace -= 1;
+    else if (ch === '[') bracket += 1;
+    else if (ch === ']') bracket -= 1;
+    else if (ch === '(') paren += 1;
+    else if (ch === ')') paren -= 1;
+  }
+  if (quote !== null || brace > 0 || bracket > 0 || paren > 0) {
+    return true;
+  }
+  return /(\.|:|,|\||\[\?|&&|\|\|)$/.test(trimmed);
+}
+
+/** 按原型边界钳制左栏宽度。 */
+function clampLeftPanePct(pct: number, containerWidth: number): { pct: number; px: number } {
+  const width = containerWidth > 0 ? containerWidth : 1200;
+  const maxPx = Math.max(MIN_LEFT_PX, width * MAX_LEFT_RATIO);
+  const clampedPx = Math.min(Math.max((pct / 100) * width, MIN_LEFT_PX), maxPx);
+  return { pct: (clampedPx / width) * 100, px: clampedPx };
+}
 
 /** 样例载荷 —— 「Load Sample」按钮填进去的内容。 */
 const SAMPLE_PAYLOAD = {
@@ -147,12 +200,12 @@ function computeLive(jsonText: string, expression: string, lastValidPath: string
   }
 
   const trimmed = expression.trim();
-  if (trimmed.length === 0) {
+  if (isIncompleteExpression(trimmed)) {
     return {
       state: 'incomplete',
       statusText: 'typing…',
       pathEcho: holding,
-      notice: 'Enter a JMESPath expression.',
+      notice: trimmed.length > 0 ? `Expression "${trimmed}" is incomplete.` : 'Enter a JMESPath expression.',
       noticeTone: 'warn',
       preview: undefined,
       payload: parsed.data,
@@ -231,14 +284,22 @@ export default function JsonPage(): React.JSX.Element {
 
   /** 上一次**有效**的求值结果 —— 出错时预览区继续显示它。 */
   const lastValidRef = useRef<LiveDescriptor | null>(null);
+  /** 实时防抖定时器。 */
+  const liveTimerRef = useRef<number | null>(null);
+  /** 输入中错误提示的延迟定时器。 */
+  const errorNoticeTimerRef = useRef<number | null>(null);
   /** 复制反馈的定时器。 */
   const toastTimerRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+  /** 分栏容器，用于按像素边界钳制宽度。 */
+  const splitGridRef = useRef<HTMLDivElement>(null);
 
   /* ---------------------------------------------------------------- *
    * 配置读取
    * ---------------------------------------------------------------- */
 
   useEffect(() => {
+    document.title = 'Time Lens — JSON Timestamp Converter';
     void (async () => {
       const [configured, formats] = await Promise.all([getTimezones(), getDateTimeFormats()]);
       const list =
@@ -257,33 +318,108 @@ export default function JsonPage(): React.JSX.Element {
     })();
   }, []);
 
+  /** 卸载时清理定时器。 */
+  useEffect(() => {
+    return () => {
+      if (liveTimerRef.current !== null) window.clearTimeout(liveTimerRef.current);
+      if (errorNoticeTimerRef.current !== null) window.clearTimeout(errorNoticeTimerRef.current);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
+
   /* ---------------------------------------------------------------- *
    * 实时求值
    * ---------------------------------------------------------------- */
 
   /** 重算一次实时结果（写入状态）。 */
-  const evaluate = useCallback((json: string, expr: string): LiveDescriptor => {
+  const evaluate = useCallback((json: string, expr: string, forceShowError = false): LiveDescriptor => {
+    if (errorNoticeTimerRef.current !== null) {
+      window.clearTimeout(errorNoticeTimerRef.current);
+      errorNoticeTimerRef.current = null;
+    }
+
     const previous = lastValidRef.current;
     const descriptor = computeLive(json, expr, previous?.lastValidPath ?? '');
 
     if (descriptor.state === 'valid' || descriptor.state === 'empty') {
       lastValidRef.current = descriptor;
-    } else if (previous !== null) {
-      // 出错 / 没写完 → 预览区保留上一次的有效结果
+      setLive(descriptor);
+      return descriptor;
+    }
+
+    // 出错 / 没写完 → 预览区保留上一次的有效结果
+    if (previous !== null) {
       descriptor.preview = previous.preview;
     }
 
-    setLive(descriptor);
+    if (forceShowError) {
+      if (descriptor.state === 'incomplete') {
+        descriptor.statusText = 'incomplete';
+      }
+      setLive(descriptor);
+      return descriptor;
+    }
+
+    // 输入中：先静默显示 typing…，700ms 后再亮出警告提示
+    const rawNotice = descriptor.notice;
+    const pendingDescriptor: LiveDescriptor = {
+      ...descriptor,
+      statusText: descriptor.state === 'invalid-json' ? 'waiting for valid JSON…' : 'typing…',
+      notice: '',
+    };
+    setLive(pendingDescriptor);
+
+    if (descriptor.state !== 'incomplete' || expr.trim().length > 0) {
+      errorNoticeTimerRef.current = window.setTimeout(() => {
+        setLive((current) => {
+          if (current.state !== descriptor.state) {
+            return current;
+          }
+          if (descriptor.state === 'incomplete') {
+            return {
+              ...current,
+              statusText: 'incomplete path',
+              notice: `Holding last valid result — ${rawNotice}`,
+            };
+          }
+          if (descriptor.state === 'error') {
+            return {
+              ...current,
+              statusText: 'syntax error',
+              notice: `Holding last valid result — ${rawNotice}`,
+            };
+          }
+          return {
+            ...current,
+            notice: rawNotice,
+          };
+        });
+      }, ERROR_NOTICE_DELAY_MS);
+    }
+
     return descriptor;
   }, []);
 
   /** 输入变化 → 防抖后重算。 */
+  const skipFirstEffectRef = useRef(true);
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      evaluate(jsonText, expression);
+    if (skipFirstEffectRef.current) {
+      skipFirstEffectRef.current = false;
+      return;
+    }
+    if (liveTimerRef.current !== null) {
+      window.clearTimeout(liveTimerRef.current);
+    }
+    liveTimerRef.current = window.setTimeout(() => {
+      evaluate(jsonText, expression, false);
     }, LIVE_DEBOUNCE_MS);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      if (liveTimerRef.current !== null) {
+        window.clearTimeout(liveTimerRef.current);
+      }
+    };
   }, [evaluate, expression, jsonText]);
 
   /**
@@ -319,19 +455,24 @@ export default function JsonPage(): React.JSX.Element {
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
-    }, COPY_FEEDBACK_MS);
+    }, TOAST_FEEDBACK_MS);
   }, []);
 
   /** 执行转换。 */
   const runConvert = useCallback((): void => {
-    const descriptor = evaluate(jsonText, expression);
+    if (liveTimerRef.current !== null) {
+      window.clearTimeout(liveTimerRef.current);
+      liveTimerRef.current = null;
+    }
+    const descriptor = evaluate(jsonText, expression, true);
 
     if (descriptor.state !== 'valid' && descriptor.state !== 'empty') {
       notify(descriptor.notice || 'Complete the expression before converting.');
       return;
     }
 
-    setCards(buildJsonCards(descriptor.preview));
+    const nextCards = buildJsonCards(descriptor.preview);
+    setCards(nextCards);
     setConvertedSignature(descriptor.signature);
   }, [evaluate, expression, jsonText, notify]);
 
@@ -343,7 +484,14 @@ export default function JsonPage(): React.JSX.Element {
           await navigator.clipboard.writeText(text);
           if (key !== undefined) {
             setCopiedKey(key);
-            window.setTimeout(() => setCopiedKey(null), COPY_FEEDBACK_MS);
+            if (copiedTimerRef.current !== null) {
+              window.clearTimeout(copiedTimerRef.current);
+            }
+            copiedTimerRef.current = window.setTimeout(() => {
+              setCopiedKey(null);
+              copiedTimerRef.current = null;
+            }, COPY_ICON_FEEDBACK_MS);
+            return;
           }
           notify(`Copied: ${label}`);
         } catch (cause) {
@@ -359,19 +507,22 @@ export default function JsonPage(): React.JSX.Element {
   const beautify = useCallback((): void => {
     const parsed = parseJsonInput(jsonText);
     if (!parsed.ok) {
+      evaluate(jsonText, expression, true);
       notify(parsed.error.message);
       return;
     }
-    setJsonText(JSON.stringify(parsed.data, null, 2));
-    notify('JSON formatted.');
-  }, [jsonText, notify]);
+    const formatted = JSON.stringify(parsed.data, null, 2);
+    setJsonText(formatted);
+    evaluate(formatted, expression, false);
+  }, [evaluate, expression, jsonText, notify]);
 
   /** 「Load Sample」—— 填入样例载荷与样例表达式。 */
   const loadSample = useCallback((): void => {
-    setJsonText(JSON.stringify(SAMPLE_PAYLOAD, null, 2));
+    const formatted = JSON.stringify(SAMPLE_PAYLOAD, null, 2);
+    setJsonText(formatted);
     setExpression(SAMPLE_EXPRESSION);
-    notify('Sample loaded — click Convert to refresh the results.');
-  }, [notify]);
+    evaluate(formatted, SAMPLE_EXPRESSION, false);
+  }, [evaluate]);
 
   /** 「Copy CSV」—— 导出结果。 */
   const copyCsv = useCallback((): void => {
@@ -429,28 +580,27 @@ export default function JsonPage(): React.JSX.Element {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand-group">
-            <span className="tl-badge" aria-hidden="true">
-              <Clock />
-            </span>
-            <div className="brand-title-wrap">
-              <h1 className="brand-title">Time Lens — JSON</h1>
-              <span className="brand-tag">{'{}'}</span>
-            </div>
-          </div>
-
-          <div className="topbar-actions">
-            <JsonTimezoneMenu
-              timezones={timezones}
-              activeIds={activeTimezoneIds}
-              onToggle={toggleTimezone}
-              onNotice={notify}
+            <img
+              src={brandIconUrl}
+              width={24}
+              height={24}
+              alt=""
+              aria-hidden="true"
+              className="tl-brand-icon"
             />
+            <div className="brand-title-wrap">
+              <h1 className="brand-title">JSON Timestamp Converter</h1>
+              <p className="brand-subtitle">
+                Extract timestamps with JMESPath and convert across time zones
+              </p>
+            </div>
           </div>
         </div>
       </header>
 
       <main className="container">
         <div
+          ref={splitGridRef}
           className="split-grid"
           style={{ '--left-pane-pct': `${leftPct}%` } as React.CSSProperties}
         >
@@ -532,7 +682,7 @@ export default function JsonPage(): React.JSX.Element {
                   <Button
                     type="button"
                     size="sm"
-                    className="convert-btn"
+                    className={cn('convert-btn', hasPending && 'has-pending')}
                     data-pending={hasPending ? 'true' : 'false'}
                     onClick={runConvert}
                   >
@@ -555,6 +705,7 @@ export default function JsonPage(): React.JSX.Element {
           {/* ------------------------- 左右分隔条 ------------------------- */}
           <JsonVResizer
             value={leftPct}
+            getContainerWidth={() => splitGridRef.current?.getBoundingClientRect().width ?? 1200}
             onResize={setLeftPct}
             onReset={() => setLeftPct(DEFAULT_LEFT_PCT)}
           />
@@ -568,9 +719,12 @@ export default function JsonPage(): React.JSX.Element {
                   {cards.length} {cards.length === 1 ? 'item' : 'items'}
                 </span>
                 {hasPending ? (
-                  <span className="pending-pill visible">
+                  <span
+                    className="pending-pill visible"
+                    title="Pending changes — click Convert to update"
+                  >
                     <span className="pending-dot" aria-hidden="true" />
-                    Pending changes · Click Convert
+                    Pending
                   </span>
                 ) : null}
               </div>
@@ -602,6 +756,13 @@ export default function JsonPage(): React.JSX.Element {
                   </ToggleGroupItem>
                 </ToggleGroup>
 
+                <JsonTimezoneMenu
+                  timezones={timezones}
+                  activeIds={activeTimezoneIds}
+                  onToggle={toggleTimezone}
+                  onNotice={notify}
+                />
+
                 <Button
                   type="button"
                   variant="outline"
@@ -630,7 +791,7 @@ export default function JsonPage(): React.JSX.Element {
             ) : (
               <div className="state-panel visible">
                 <span className="state-icon" aria-hidden="true">
-                  <Braces />
+                  <Search />
                 </span>
                 <h3 className="state-title">No converted timestamps yet</h3>
                 <p className="state-desc">
@@ -655,6 +816,8 @@ export default function JsonPage(): React.JSX.Element {
 interface JsonVResizerProps {
   /** 当前占比（百分比）。 */
   value: number;
+  /** 读取分栏容器当前宽度（px）。 */
+  getContainerWidth: () => number;
   /** 拖动 / 键盘调整。 */
   onResize: (percent: number) => void;
   /** 双击复位。 */
@@ -664,24 +827,57 @@ interface JsonVResizerProps {
 /**
  * 左右分隔条 —— 拖动调整左栏宽度；双击复位；方向键也能调（键盘可达）。
  */
-function JsonVResizer({ value, onResize, onReset }: JsonVResizerProps): React.JSX.Element {
+function JsonVResizer({
+  value,
+  getContainerWidth,
+  onResize,
+  onReset,
+}: JsonVResizerProps): React.JSX.Element {
   const draggingRef = useRef(false);
+  const tipTimerRef = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [showTip, setShowTip] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      document.body.classList.remove('is-resizing-col');
+      if (tipTimerRef.current !== null) window.clearTimeout(tipTimerRef.current);
+    };
+  }, []);
+
+  const flashTip = useCallback(() => {
+    setShowTip(true);
+    if (tipTimerRef.current !== null) window.clearTimeout(tipTimerRef.current);
+    tipTimerRef.current = window.setTimeout(() => {
+      setShowTip(false);
+      tipTimerRef.current = null;
+    }, 850);
+  }, []);
+
+  const clamped = clampLeftPanePct(value, getContainerWidth());
 
   return (
     <div
-      className={cn('json-resizer', 'split-resizer', dragging && 'is-dragging')}
+      className={cn('split-resizer', dragging && 'dragging', showTip && 'show-tip')}
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize the input and results panes"
-      aria-valuenow={Math.round(value)}
+      aria-label="Resize input and results panes"
+      aria-valuenow={Math.round(clamped.pct)}
       tabIndex={0}
-      title="Drag to resize · Double-click to reset"
+      title="Drag to resize panes · Double-click to reset"
       onPointerDown={(event) => {
+        if (window.innerWidth <= 1024) return;
         event.preventDefault();
         draggingRef.current = true;
         setDragging(true);
+        document.body.classList.add('is-resizing-col');
         event.currentTarget.setPointerCapture(event.pointerId);
+        const host = event.currentTarget.parentElement;
+        if (host !== null) {
+          const rect = host.getBoundingClientRect();
+          const next = clampLeftPanePct(((event.clientX - rect.left) / rect.width) * 100, rect.width);
+          onResize(next.pct);
+        }
       }}
       onPointerMove={(event) => {
         if (!draggingRef.current) {
@@ -692,33 +888,48 @@ function JsonVResizer({ value, onResize, onReset }: JsonVResizerProps): React.JS
           return;
         }
         const rect = host.getBoundingClientRect();
-        const percent = ((event.clientX - rect.left) / rect.width) * 100;
-        onResize(Math.min(Math.max(percent, MIN_LEFT_PCT), MAX_LEFT_PCT));
+        const next = clampLeftPanePct(((event.clientX - rect.left) / rect.width) * 100, rect.width);
+        onResize(next.pct);
       }}
       onPointerUp={(event) => {
         draggingRef.current = false;
         setDragging(false);
-        event.currentTarget.releasePointerCapture(event.pointerId);
+        document.body.classList.remove('is-resizing-col');
+        try {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        } catch {
+          // 忽略未捕获的指针
+        }
       }}
       onPointerCancel={() => {
         draggingRef.current = false;
         setDragging(false);
+        document.body.classList.remove('is-resizing-col');
       }}
-      onDoubleClick={onReset}
+      onDoubleClick={() => {
+        onReset();
+        flashTip();
+      }}
       onKeyDown={(event) => {
         if (event.key === 'ArrowLeft') {
           event.preventDefault();
-          onResize(Math.max(value - 2, MIN_LEFT_PCT));
+          onResize(clampLeftPanePct(value - 2, getContainerWidth()).pct);
+          flashTip();
         } else if (event.key === 'ArrowRight') {
           event.preventDefault();
-          onResize(Math.min(value + 2, MAX_LEFT_PCT));
+          onResize(clampLeftPanePct(value + 2, getContainerWidth()).pct);
+          flashTip();
         } else if (event.key === 'Home') {
           event.preventDefault();
           onReset();
+          flashTip();
         }
       }}
     >
       <span className="split-resizer-bar" aria-hidden="true" />
+      <span className="resize-tooltip" aria-hidden="true">
+        {`${Math.round(clamped.pct)}% · ${Math.round(clamped.px)}px`}
+      </span>
     </div>
   );
 }
@@ -738,17 +949,25 @@ function JsonHResizer({ onResize, onReset }: JsonHResizerProps): React.JSX.Eleme
   const draggingRef = useRef(false);
   const [dragging, setDragging] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      document.body.classList.remove('is-resizing-row');
+    };
+  }, []);
+
   return (
     <div
-      className={cn('json-resizer', 'h-resizer', dragging && 'is-dragging')}
+      className={cn('h-resizer', dragging && 'dragging')}
       role="separator"
       aria-orientation="horizontal"
-      aria-label="Resize the JSON editor and the live preview"
-      title="Drag to resize · Double-click to reset"
+      aria-label="Resize JSON editor and live preview"
+      title="Drag to resize JSON editor vs preview"
       onPointerDown={(event) => {
+        if (window.innerWidth <= 1024) return;
         event.preventDefault();
         draggingRef.current = true;
         setDragging(true);
+        document.body.classList.add('is-resizing-row');
         event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={(event) => {
@@ -760,24 +979,31 @@ function JsonHResizer({ onResize, onReset }: JsonHResizerProps): React.JSX.Eleme
           return;
         }
         const rect = body.getBoundingClientRect();
-        const queryBar = body.querySelector('.json-query-bar');
-        const reserved = (queryBar?.getBoundingClientRect().height ?? 72) + 16;
-        const available = Math.max(220, rect.height - reserved);
-        const raw = ((event.clientY - rect.top) / available) * 100;
-        onResize(Math.min(Math.max(raw, 18), 82));
+        const queryBar = body.querySelector('.query-bar-wrap');
+        const fixedH = (queryBar?.getBoundingClientRect().height ?? 80) + 10;
+        const availH = Math.max(260, rect.height - fixedH);
+        const rawTop = event.clientY - rect.top;
+        const clampedTop = Math.min(Math.max(rawTop, 120), availH - 140);
+        onResize(Math.round((clampedTop / availH) * 100));
       }}
       onPointerUp={(event) => {
         draggingRef.current = false;
         setDragging(false);
-        event.currentTarget.releasePointerCapture(event.pointerId);
+        document.body.classList.remove('is-resizing-row');
+        try {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        } catch {
+          // 忽略未捕获的指针
+        }
       }}
       onPointerCancel={() => {
         draggingRef.current = false;
         setDragging(false);
+        document.body.classList.remove('is-resizing-row');
       }}
       onDoubleClick={onReset}
     >
-      <span className="split-resizer-bar" aria-hidden="true" />
+      <span className="h-resizer-bar" aria-hidden="true" />
     </div>
   );
 }

@@ -30,22 +30,25 @@
        * ⚠️ 变量名与取值**保持与改版稿一致** → 下面所有规则**逐字可用**，
        *    不需要再改写任何一条。
        */
-  --jl-bg: hsl(var(--background));
-  --jl-surface: hsl(var(--card));
-  --jl-surface-muted: hsl(var(--secondary));
-  --jl-surface-subtle: hsl(var(--accent));
-  --jl-border: hsl(var(--border));
-  --jl-border-strong: hsl(215 20% 82%);
+  --jl-bg: hsl(240 11% 96%);
+  --jl-surface: #ffffff;
+  --jl-surface-muted: #f4f4f5;
+  --jl-surface-subtle: #fafafa;
+  --jl-border: #e5e5e7;
+  --jl-border-strong: #d4d4d8;
   --jl-ease: cubic-bezier(0.2, 0, 0, 1);
-  --jl-text: hsl(var(--foreground));
-  --jl-text-secondary: hsl(240 6% 33%);
-  --jl-muted: hsl(240 4% 46%);
-  --jl-subtle: hsl(240 5% 65%);
+  --jl-text: #18181b;
+  --jl-title: #3f3f46;
+  --jl-text-secondary: #52525b;
+  --jl-muted: #71717a;
+  --jl-subtle: #a1a1aa;
 
   /* Primary —— 品牌蓝 `#0A84FF`（FR-006），严格保留给关键焦点 */
   --jl-accent: hsl(var(--primary));
   --jl-accent-hover: hsl(var(--primary) / 0.9);
   --jl-accent-ring: hsl(var(--primary) / 0.22);
+  --jl-accent-shadow: hsl(var(--primary) / 0.22);
+  --jl-accent-tint: hsl(var(--primary) / 0.11);
 
   /* Brief copy-success green */
   --jl-success: hsl(160 84% 39%);
@@ -54,41 +57,44 @@
   /* Quiet warning/error accents (used sparingly) */
   --jl-warn: hsl(28 95% 37%);
   --jl-warn-bg: hsl(48 100% 96%);
-  --jl-warn-border: hsl(48 96% 90%);
+  --jl-warn-border: hsl(48 96% 86%);
   --jl-danger: hsl(var(--destructive));
   --jl-danger-bg: hsl(0 85% 96%);
   --jl-danger-border: hsl(0 80% 88%);
 
-  --jl-shadow-xs: 0 1px 2px rgb(15 23 42 / 0.04);
-  --jl-shadow-pane: 0 1px 2px rgb(15 23 42 / 0.04), 0 6px 16px -6px rgb(15 23 42 / 0.05);
-  --jl-shadow-card: 0 2px 6px rgb(15 23 42 / 0.08), 0 8px 20px -6px rgb(15 23 42 / 0.12);
-  --jl-shadow-card-hover: 0 4px 10px rgb(15 23 42 / 0.1), 0 12px 24px -6px rgb(15 23 42 / 0.14);
-  --jl-shadow-md: 0 12px 28px -8px rgb(15 23 42 / 0.14), 0 2px 6px rgb(15 23 42 / 0.06);
+  --jl-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.03);
+  --jl-shadow-pane: 0 1px 2px rgb(0 0 0 / 0.03);
+  --jl-shadow-card: 0 1px 2px rgb(0 0 0 / 0.03);
+  --jl-shadow-card-hover: 0 2px 6px rgb(0 0 0 / 0.05);
+  --jl-shadow-md: 0 10px 26px -8px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.05);
 
   --jl-font-sans:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --jl-font-mono:
     ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 
-  /* --- 改版稿里写死的浅色值，提到变量上（值不变，只是能跟随主题） --- */
-  --jl-card-border: hsl(214 26% 72%);
-  --jl-card-head: hsl(214 50% 94%);
-  --jl-card-head-border: hsl(214 27% 85%);
-  --jl-chip-border: hsl(214 33% 88%);
-  --jl-chip-bg: hsl(240 5% 96%);
-  --jl-chip-text: hsl(215 25% 35%);
-  --jl-row-border: hsl(214 29% 91%);
-  --jl-seg-bg: hsl(210 40% 96%);
-  --jl-seg-text: hsl(215 16% 47%);
-  --jl-preview-bg: hsl(240 5% 96%);
-  --jl-preview-head: hsl(240 5% 93%);
-  --jl-preview-head-border: hsl(240 5% 90%);
-  --jl-syn-key: hsl(240 6% 33%);
-  --jl-syn-str: hsl(163 88% 27%);
-  --jl-syn-num: hsl(175 76% 26%);
-  --jl-syn-bool: hsl(263 83% 50%);
-  --jl-syn-null: hsl(240 4% 46%);
-  --jl-syn-punct: hsl(240 5% 65%);
+  /* --- 统一为中性 Zinc 灰系（去掉偏蓝的 Slate 割裂感） --- */
+  --jl-card-bg: #ffffff;
+  --jl-card-border: #e4e4e7;
+  --jl-card-border-hover: #d4d4d8;
+  --jl-card-head: #fafafa;
+  --jl-card-head-border: #ececef;
+  --jl-chip-border: #e4e4e7;
+  --jl-chip-bg: #f4f4f5;
+  --jl-chip-text: #52525b;
+  --jl-row-border: #f0f0f2;
+  --jl-seg-bg: #f4f4f5;
+  --jl-seg-border: rgb(0 0 0 / 0.05);
+  --jl-seg-text: #71717a;
+  --jl-preview-bg: #fafafb;
+  --jl-preview-head: #f4f4f5;
+  --jl-preview-head-border: #e5e5e7;
+  --jl-syn-key: #52525b;
+  --jl-syn-str: #15803d;
+  --jl-syn-num: hsl(var(--primary));
+  --jl-syn-bool: #6d28d9;
+  --jl-syn-null: #71717a;
+  --jl-syn-punct: #a1a1aa;
 }
 
 /*
@@ -211,15 +217,14 @@ body.is-resizing-row {
 /* Top Header Bar */
 .topbar {
   flex-shrink: 0;
-  background: var(--jl-surface);
-  border-bottom: 1px solid var(--jl-border);
+  background: transparent;
   z-index: 30;
 }
 
 .topbar-inner {
   max-width: 1520px;
   margin: 0 auto;
-  padding: 10px 20px;
+  padding: 14px 20px 2px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -234,32 +239,35 @@ body.is-resizing-row {
   min-width: 0;
 }
 
-.tl-badge {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: var(--jl-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
+.tl-brand-icon {
+  display: block;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
 }
 
 .brand-title-wrap {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
 
 .brand-title {
   font-size: 15px;
-  font-weight: 650;
-  color: var(--jl-text);
-  letter-spacing: -0.025em;
+  font-weight: 600;
+  color: var(--jl-title);
+  letter-spacing: -0.015em;
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.3;
+}
+
+.brand-subtitle {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--jl-muted);
+  margin: 0;
+  line-height: 1.35;
 }
 
 .brand-tag {
@@ -284,6 +292,7 @@ body.is-resizing-row {
 
 .pill-btn {
   appearance: none;
+  height: auto;
   border: 1px solid var(--jl-border);
   background: var(--jl-surface);
   color: var(--jl-text-secondary);
@@ -291,7 +300,7 @@ body.is-resizing-row {
   font-size: 12px;
   font-weight: 500;
   padding: 5px 10px;
-  border-radius: 7px;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -302,6 +311,18 @@ body.is-resizing-row {
     color 0.14s ease;
   white-space: nowrap;
   box-shadow: var(--jl-shadow-xs);
+}
+
+.pill-btn svg,
+.pill-btn .pill-chevron {
+  width: 12px;
+  height: 12px;
+}
+
+.pill-btn .tz-globe {
+  width: 13px;
+  height: 13px;
+  color: var(--jl-muted);
 }
 
 .pill-btn:hover,
@@ -437,7 +458,7 @@ body.is-resizing-row {
   width: 100%;
   max-width: 1520px;
   margin: 0 auto;
-  padding: 12px 20px 14px;
+  padding: 10px 20px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -541,12 +562,13 @@ body.is-resizing-row {
 
 .pane-header {
   flex-shrink: 0;
+  min-height: 44px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 9px 14px;
+  gap: 10px;
+  padding: 7px 14px;
   background: var(--jl-surface);
   border-bottom: 1px solid var(--jl-border);
 }
@@ -556,7 +578,7 @@ body.is-resizing-row {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .pane-title {
@@ -578,28 +600,52 @@ body.is-resizing-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.pane-actions .pill-btn {
+  height: 28px;
+  font-size: 11.5px;
+  padding: 0 10px;
+  border-radius: 7px;
+  gap: 5px;
+  line-height: 1;
+  box-shadow: none;
+}
+
+.pane-actions .pill-btn .tz-globe {
+  width: 12.5px;
+  height: 12.5px;
 }
 
 .ghost-btn {
   appearance: none;
+  height: 28px;
   border: 1px solid var(--jl-border);
   background: var(--jl-surface);
   color: var(--jl-text-secondary);
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 500;
-  padding: 4px 9px;
-  border-radius: 6px;
+  padding: 0 10px;
+  border-radius: 7px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  line-height: 1;
   transition:
     background 0.12s ease,
     border-color 0.12s ease,
     color 0.12s ease;
   white-space: nowrap;
+  box-shadow: none;
+}
+
+.ghost-btn svg {
+  width: 12.5px;
+  height: 12.5px;
 }
 
 .ghost-btn:hover {
@@ -628,8 +674,9 @@ body.is-resizing-row {
   min-height: 120px;
   display: flex;
   flex-direction: column;
-  padding: 10px 12px 6px;
+  padding: 0;
   overflow: hidden;
+  background: var(--jl-surface);
 }
 
 .json-textarea {
@@ -638,44 +685,48 @@ body.is-resizing-row {
   min-height: 0;
   resize: none;
   overflow-y: auto;
-  border: 1px solid var(--jl-border);
-  border-radius: 7px;
-  padding: 10px 12px;
-  background: var(--jl-surface);
+  border: none;
+  border-radius: 0;
+  padding: 12px 14px;
+  background: transparent;
   color: var(--jl-text);
   font-family: var(--jl-font-mono);
   font-size: 12px;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
   outline: none;
-  transition:
-    border-color 0.14s ease,
-    box-shadow 0.14s ease;
+  box-shadow: none;
+  transition: box-shadow 0.14s ease;
 }
 
-.json-textarea:focus {
-  background: var(--jl-surface);
-  border-color: var(--jl-accent);
-  box-shadow: 0 0 0 3px var(--jl-accent-ring);
+.json-textarea:focus,
+.json-textarea:focus-visible {
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: inset 2px 0 0 var(--jl-accent);
 }
 
 /* Horizontal Resizer */
 .h-resizer {
   flex-shrink: 0;
-  height: 10px;
+  height: 9px;
   cursor: row-resize;
   display: flex;
   align-items: center;
   justify-content: center;
+  background: var(--jl-surface-subtle);
+  border-top: 1px solid var(--jl-border);
+  border-bottom: 1px solid var(--jl-border);
   touch-action: none;
   user-select: none;
 }
 
 .h-resizer-bar {
-  width: 44px;
+  width: 40px;
   height: 3px;
   border-radius: 999px;
-  background: var(--jl-border);
+  background: var(--jl-border-strong);
   transition:
     background 0.14s ease,
     width 0.14s ease;
@@ -684,13 +735,13 @@ body.is-resizing-row {
 .h-resizer:hover .h-resizer-bar,
 .h-resizer.dragging .h-resizer-bar {
   background: var(--jl-accent);
-  width: 68px;
+  width: 64px;
 }
 
 /* Query Bar + Autocomplete Anchor */
 .query-bar-wrap {
   flex-shrink: 0;
-  padding: 6px 12px 10px;
+  padding: 9px 12px;
   border-bottom: 1px solid var(--jl-border);
   background: var(--jl-surface);
   display: flex;
@@ -719,7 +770,7 @@ body.is-resizing-row {
   display: flex;
   align-items: center;
   border: 1px solid var(--jl-border);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--jl-surface);
   overflow: hidden;
   transition:
@@ -843,26 +894,24 @@ body.is-resizing-row {
   font-weight: 600;
 }
 
-/* Primary #3898FF focal action button */
+/* Primary #0A84FF focal action button */
 .convert-btn {
   appearance: none;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  height: auto;
+  border: 1px solid rgb(0 0 0 / 0.06);
   background: var(--jl-accent);
   color: #ffffff;
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 600;
-  padding: 7px 15px;
+  padding: 7px 14px;
   border-radius: 8px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 1px 2px rgba(56, 152, 255, 0.24),
-    0 4px 10px -2px rgba(56, 152, 255, 0.2);
+  box-shadow: 0 1px 2px var(--jl-accent-shadow);
   transition:
     filter 150ms var(--jl-ease),
     background 150ms var(--jl-ease),
@@ -873,12 +922,9 @@ body.is-resizing-row {
 }
 
 .convert-btn:hover {
-  filter: brightness(1.03);
-  transform: translateY(-0.5px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 2px 4px rgba(56, 152, 255, 0.28),
-    0 6px 14px -3px rgba(56, 152, 255, 0.26);
+  filter: brightness(1.04);
+  background: var(--jl-accent);
+  box-shadow: 0 2px 6px var(--jl-accent-shadow);
 }
 
 .convert-btn:active {
@@ -1040,23 +1086,27 @@ body.is-resizing-row {
 .seg-group {
   display: inline-flex;
   align-items: center;
+  height: 28px;
   background: var(--jl-seg-bg);
   border: 1px solid var(--jl-border);
-  border-radius: 8px;
-  padding: 2.5px;
-  gap: 2px;
+  border-radius: 7px;
+  padding: 2px;
+  gap: 1px;
 }
 
 .seg-btn {
   appearance: none;
+  height: 100%;
+  min-width: 0;
   border: none;
   background: transparent;
   color: var(--jl-seg-text);
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 500;
-  padding: 3.5px 9px;
-  border-radius: 6px;
+  padding: 0 9px;
+  border-radius: 5px;
+  line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1069,10 +1119,12 @@ body.is-resizing-row {
 }
 
 .seg-btn:hover {
+  background: transparent;
   color: var(--jl-text);
 }
 
-.seg-btn.active {
+.seg-btn.active,
+.seg-btn[data-state='on'] {
   background: var(--jl-surface);
   color: var(--jl-text);
   font-weight: 600;
@@ -1115,19 +1167,19 @@ body.is-resizing-row {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 10px 14px 14px;
-  background: var(--jl-bg);
+  padding: 16px;
+  background: var(--jl-surface);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
   min-width: 0;
 }
 
 .ts-card {
   flex-shrink: 0;
-  background: var(--jl-surface);
+  background: var(--jl-card-bg);
   border: 1px solid var(--jl-card-border);
-  border-radius: 10px;
+  border-radius: 8px;
   overflow: hidden;
   min-width: 0;
   box-shadow: var(--jl-shadow-card);
@@ -1137,7 +1189,7 @@ body.is-resizing-row {
 }
 
 .ts-card:hover {
-  border-color: #94a3b8;
+  border-color: var(--jl-card-border-hover);
   box-shadow: var(--jl-shadow-card-hover);
 }
 
@@ -1146,7 +1198,7 @@ body.is-resizing-row {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 10px 7px 12px;
+  padding: 9px 12px 9px 14px;
   background: var(--jl-card-head);
   border-bottom: 1px solid var(--jl-card-head-border);
   min-width: 0;
@@ -1161,7 +1213,8 @@ body.is-resizing-row {
   flex-wrap: wrap;
 }
 
-.idx-badge {
+.idx-badge,
+.idx-badge:hover {
   font-family: var(--jl-font-mono);
   font-size: 10.5px;
   font-weight: 600;
@@ -1208,9 +1261,9 @@ body.is-resizing-row {
 .raw-mono {
   font-family: var(--jl-font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 12.2px;
-  font-weight: 600;
-  color: var(--jl-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--jl-text-secondary);
   white-space: nowrap;
 }
 
@@ -1238,7 +1291,8 @@ body.is-resizing-row {
   color: var(--jl-text-secondary);
 }
 
-.unit-pill {
+.unit-pill,
+.unit-pill:hover {
   font-family: var(--jl-font-mono);
   font-size: 10px;
   font-weight: 600;
@@ -1252,7 +1306,8 @@ body.is-resizing-row {
   white-space: nowrap;
 }
 
-.unit-pill.unit-invalid {
+.unit-pill.unit-invalid,
+.unit-pill.unit-invalid:hover {
   color: var(--jl-warn);
   background: var(--jl-warn-bg);
   border-color: var(--jl-warn-border);
@@ -1264,6 +1319,7 @@ body.is-resizing-row {
   background: transparent;
   width: 26px;
   height: 26px;
+  padding: 0;
   flex-shrink: 0;
   border-radius: 6px;
   color: var(--jl-subtle);
@@ -1275,6 +1331,11 @@ body.is-resizing-row {
     background 0.12s ease,
     color 0.12s ease,
     transform 0.1s ease;
+}
+
+.tl-copy-btn svg {
+  width: 13.5px;
+  height: 13.5px;
 }
 
 .tl-copy-btn:hover {
@@ -1302,8 +1363,8 @@ body.is-resizing-row {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 10px 6px 12px;
-  min-height: 36px;
+  padding: 9px 12px 9px 14px;
+  min-height: 44px;
   border-bottom: 1px solid var(--jl-row-border);
   transition: background 0.1s ease;
   min-width: 0;
@@ -1318,10 +1379,11 @@ body.is-resizing-row {
 }
 
 .tz-row-label {
-  width: 158px;
-  flex-shrink: 0;
+  min-width: 188px;
+  flex: 0 1 auto;
   font-size: 12px;
   font-weight: 500;
+  line-height: 1.6;
   color: var(--jl-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1343,6 +1405,7 @@ body.is-resizing-row {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   line-height: 1.55;
+  flex-shrink: 0;
 }
 
 .tz-row-value {
@@ -1351,8 +1414,9 @@ body.is-resizing-row {
   text-align: right;
   font-family: var(--jl-font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.6;
   color: var(--jl-text);
   white-space: nowrap;
   overflow: hidden;
@@ -1385,14 +1449,14 @@ body.is-resizing-row {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px 8px 12px;
+  padding: 12px 12px 12px 14px;
   border-bottom: 1px solid var(--jl-row-border);
   min-width: 0;
   transition: background 0.1s ease;
 }
 
 .tz-grid-cell:nth-child(odd) {
-  border-right: 1px solid #e2e8f0;
+  border-right: 1px solid var(--jl-row-border);
 }
 
 .tz-grid-cell.no-bottom-border {
@@ -1417,12 +1481,13 @@ body.is-resizing-row {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 4px;
 }
 
 .tz-grid-label {
   font-size: 10.5px;
   font-weight: 500;
+  line-height: 1.45;
   color: var(--jl-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1435,8 +1500,9 @@ body.is-resizing-row {
 .tz-grid-value {
   font-family: var(--jl-font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
-  font-weight: 400;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
   color: var(--jl-text);
   white-space: nowrap;
   overflow: hidden;
@@ -1496,6 +1562,11 @@ body.is-resizing-row {
   margin-bottom: 2px;
 }
 
+.state-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
 .state-title {
   font-size: 13.5px;
   font-weight: 600;
@@ -1549,12 +1620,24 @@ body.is-resizing-row {
   flex-shrink: 0;
 }
 
+.toast-check svg {
+  width: 13.5px;
+  height: 13.5px;
+}
+
 /* Responsive fallback (<= 1024px) */
 @media (max-width: 1024px) {
   html,
   body {
     height: auto;
     overflow: visible;
+  }
+  .pane-header {
+    flex-wrap: wrap;
+  }
+  .pane-title-group,
+  .pane-actions {
+    flex-wrap: wrap;
   }
   .app-shell {
     height: auto;
@@ -1648,19 +1731,22 @@ body.is-resizing-row {
      */
 @media (prefers-color-scheme: dark) {
   :root {
-    --jl-bg: hsl(var(--background));
-    --jl-surface: hsl(var(--card));
-    --jl-surface-muted: hsl(var(--secondary));
-    --jl-surface-subtle: hsl(var(--accent));
-    --jl-border: hsl(var(--border));
-    --jl-border-strong: hsl(215 16% 32%);
-    --jl-text: hsl(var(--foreground));
-    --jl-text-secondary: hsl(240 5% 68%);
-    --jl-muted: hsl(240 4% 60%);
-    --jl-subtle: hsl(240 5% 46%);
+    --jl-bg: #0d0d0f;
+    --jl-surface: #161618;
+    --jl-surface-muted: #202024;
+    --jl-surface-subtle: #1c1c20;
+    --jl-border: #2a2a2e;
+    --jl-border-strong: #3a3a40;
+    --jl-text: #f4f4f5;
+    --jl-title: #d4d4d8;
+    --jl-text-secondary: #a1a1aa;
+    --jl-muted: #8e8e96;
+    --jl-subtle: #6e6e77;
     --jl-accent: hsl(var(--primary));
     --jl-accent-hover: hsl(var(--primary) / 0.9);
-    --jl-accent-ring: hsl(var(--primary) / 0.22);
+    --jl-accent-ring: hsl(var(--primary) / 0.28);
+    --jl-accent-shadow: rgb(0 0 0 / 0.35);
+    --jl-accent-tint: hsl(var(--primary) / 0.16);
     --jl-success: hsl(158 64% 52%);
     --jl-success-bg: hsl(160 60% 14%);
     --jl-warn: hsl(32 90% 60%);
@@ -1669,44 +1755,38 @@ body.is-resizing-row {
     --jl-danger: hsl(var(--destructive));
     --jl-danger-bg: hsl(0 50% 12%);
     --jl-danger-border: hsl(0 45% 26%);
-    --jl-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
-    --jl-shadow-pane: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 16px -6px rgb(0 0 0 / 0.4);
-    --jl-shadow-card: 0 2px 6px rgb(0 0 0 / 0.4), 0 8px 20px -6px rgb(0 0 0 / 0.5);
-    --jl-shadow-card-hover: 0 4px 10px rgb(0 0 0 / 0.45), 0 12px 24px -6px rgb(0 0 0 / 0.55);
+    --jl-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.25);
+    --jl-shadow-pane: 0 1px 2px rgb(0 0 0 / 0.25);
+    --jl-shadow-card: 0 1px 2px rgb(0 0 0 / 0.2);
+    --jl-shadow-card-hover: 0 2px 6px rgb(0 0 0 / 0.35);
     --jl-shadow-md: 0 12px 28px -8px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.35);
 
-    --jl-card-border: hsl(215 18% 34%);
-    --jl-card-head: hsl(214 22% 18%);
-    --jl-card-head-border: hsl(214 18% 28%);
-    --jl-chip-border: hsl(215 16% 32%);
-    --jl-chip-bg: hsl(215 18% 20%);
-    --jl-chip-text: hsl(215 20% 76%);
-    --jl-row-border: hsl(215 16% 26%);
-    --jl-seg-bg: hsl(240 4% 16%);
-    --jl-seg-text: hsl(215 16% 65%);
-    --jl-preview-bg: hsl(240 4% 11%);
-    --jl-preview-head: hsl(240 4% 15%);
-    --jl-preview-head-border: hsl(240 4% 22%);
-    --jl-syn-key: hsl(240 5% 68%);
-    --jl-syn-str: hsl(158 64% 52%);
-    --jl-syn-num: hsl(172 52% 52%);
-    --jl-syn-bool: hsl(263 70% 72%);
-    --jl-syn-null: hsl(240 4% 60%);
-    --jl-syn-punct: hsl(240 5% 46%);
+    --jl-card-bg: #1b1b1e;
+    --jl-card-border: #2c2c31;
+    --jl-card-border-hover: #3e3e45;
+    --jl-card-head: #202024;
+    --jl-card-head-border: #2c2c31;
+    --jl-chip-border: #34343a;
+    --jl-chip-bg: #27272c;
+    --jl-chip-text: #a1a1aa;
+    --jl-row-border: #252529;
+    --jl-seg-bg: #202024;
+    --jl-seg-border: rgb(255 255 255 / 0.06);
+    --jl-seg-text: #a1a1aa;
+    --jl-preview-bg: #121214;
+    --jl-preview-head: #1a1a1e;
+    --jl-preview-head-border: #2a2a2e;
+    --jl-syn-key: #a1a1aa;
+    --jl-syn-str: #4ade80;
+    --jl-syn-num: #38a3ff;
+    --jl-syn-bool: #a78bfa;
+    --jl-syn-null: #71717a;
+    --jl-syn-punct: #52525b;
   }
 
-  /*
-       * 徽标与提示条在深色档下 MUST 保持「深底白字」——
-       * 改版稿用的是 `background: var(--text)`，深色档的 `--text` 是白的
-       * → 白底白字，图标直接看不见。
-       */
-  .tl-badge {
-    background: hsl(240 6% 22%);
-    color: #ffffff;
-  }
-
+  /* 提示条在深色档下保持深底白字 */
   .toast {
-    background: hsl(240 6% 22%);
+    background: #2c2c31;
     color: #ffffff;
   }
 }

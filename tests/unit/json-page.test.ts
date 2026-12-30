@@ -191,8 +191,8 @@ describe('提取页的组件构成', () => {
     expect(source).not.toContain('entryToggleBtn');
   });
 
-  it('页面标题 MUST 是 `Time Lens — JSON`（与改版稿一致）', () => {
-    expect(source).toContain('Time Lens — JSON');
+  it('页面标题 MUST 是 `JSON Timestamp Converter`（与主界面菜单一致）', () => {
+    expect(source).toContain('JSON Timestamp Converter');
   });
 
   it('MUST NOT 把会话状态写进存储（分栏比例 / 输入内容只在内存里）', () => {

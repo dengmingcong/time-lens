@@ -6,6 +6,7 @@ import {
   collectFieldSuggestions,
   resolveBaseNode,
   type JsonFieldSuggestion,
+  type JsonFieldType,
 } from '@/lib/json-preview';
 
 /**
@@ -44,6 +45,17 @@ const IDENTIFIER_PATTERN = /^[A-Za-z0-9_]*$/;
 
 /** 建议列表里最多显示多少条。 */
 const MAX_SUGGESTIONS = 12;
+
+/** 原型里的短类型标签。 */
+const TYPE_LABEL: Record<JsonFieldType, string> = {
+  timestamp: 'ts',
+  string: 'str',
+  number: 'num',
+  boolean: 'boolean',
+  null: 'null',
+  array: 'array',
+  object: 'object',
+};
 
 /** 补全的**上下文** —— 由光标前的文本推出来。 */
 interface SuggestionContext {
@@ -126,8 +138,11 @@ export default function JsonPathField({
   placeholder,
 }: JsonPathFieldProps): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   /** 新值落地后要还原的光标位置。 */
   const pendingCaretRef = useRef<number | null>(null);
+  /** 新值落地后要刷新的补全上下文（自动配对 `{` 后立即展开候选）。 */
+  const pendingSuggestRef = useRef<{ text: string; caret: number } | null>(null);
   /** 算候选时的光标位置（采用候选时要用它切前缀）。 */
   const caretRef = useRef(0);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -158,15 +173,14 @@ export default function JsonPathField({
     setSelectedIndex(0);
   }, [candidates]);
 
-  /** 新值落地后还原光标（自动配对 / 采用候选之后）。 */
-  useLayoutEffect(() => {
-    const pending = pendingCaretRef.current;
-    const input = inputRef.current;
-    if (pending !== null && input !== null) {
-      pendingCaretRef.current = null;
-      input.setSelectionRange(pending, pending);
+  /** 键盘切换候选时把高亮项滚入可视区域。 */
+  useEffect(() => {
+    if (!open) {
+      return;
     }
-  }, [value]);
+    const active = dropdownRef.current?.querySelector<HTMLElement>('.ac-item.selected');
+    active?.scrollIntoView({ block: 'nearest' });
+  }, [open, selectedIndex]);
 
   /** 关掉候选列表。 */
   const closeSuggestions = useCallback(() => {
@@ -193,6 +207,21 @@ export default function JsonPathField({
     },
     [closeSuggestions],
   );
+
+  /** 新值落地后还原光标（自动配对 / 采用候选之后）。 */
+  useLayoutEffect(() => {
+    const pending = pendingCaretRef.current;
+    const input = inputRef.current;
+    if (pending !== null && input !== null) {
+      pendingCaretRef.current = null;
+      input.setSelectionRange(pending, pending);
+    }
+    const pendingSuggest = pendingSuggestRef.current;
+    if (pendingSuggest !== null) {
+      pendingSuggestRef.current = null;
+      updateSuggestions(pendingSuggest.text, pendingSuggest.caret);
+    }
+  }, [updateSuggestions, value]);
 
   /** 采用一条候选。 */
   const applySuggestion = useCallback(
@@ -245,6 +274,7 @@ export default function JsonPathField({
     if (event.key === 'Enter') {
       event.preventDefault();
       closeSuggestions();
+      event.currentTarget.blur();
       onSubmit();
       return;
     }
@@ -278,10 +308,15 @@ export default function JsonPathField({
     if (closing !== undefined && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       const selected = text.slice(start, end);
-      onValueChange(`${text.slice(0, start)}${event.key}${selected}${closing}${text.slice(end)}`);
-      pendingCaretRef.current = start + 1;
+      const nextText = `${text.slice(0, start)}${event.key}${selected}${closing}${text.slice(end)}`;
+      const nextCaret = start + 1;
+      onValueChange(nextText);
+      pendingCaretRef.current = nextCaret;
+      pendingSuggestRef.current = { text: nextText, caret: nextCaret };
     }
   };
+
+  const showDropdown = open && candidates.length > 0;
 
   return (
     <div className="path-input-wrap">
@@ -298,7 +333,8 @@ export default function JsonPathField({
           placeholder={placeholder}
           aria-label="JMESPath expression"
           aria-autocomplete="list"
-          aria-expanded={open && candidates.length > 0}
+          aria-controls="acDropdown"
+          aria-expanded={showDropdown}
           onChange={(event) => {
             const input = event.currentTarget;
             onValueChange(input.value);
@@ -309,8 +345,14 @@ export default function JsonPathField({
         />
       </div>
 
-      {open && candidates.length > 0 ? (
-        <div className="ac-dropdown" role="listbox" aria-label="Field suggestions">
+      {showDropdown ? (
+        <div
+          ref={dropdownRef}
+          id="acDropdown"
+          className="ac-dropdown open"
+          role="listbox"
+          aria-label="Field suggestions"
+        >
           <div className="ac-head">
             <span>Fields</span>
             <span>↑↓ · Enter</span>
@@ -328,7 +370,9 @@ export default function JsonPathField({
               }}
             >
               <span className="ac-key">{item.key}</span>
-              <span className={cn('ac-type', item.type === 'timestamp' && 'ts')}>{item.type}</span>
+              <span className={cn('ac-type', item.type === 'timestamp' && 'ts')}>
+                {TYPE_LABEL[item.type]}
+              </span>
             </button>
           ))}
         </div>

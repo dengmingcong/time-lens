@@ -68,14 +68,18 @@ export default function JsonCardList({
   copiedKey,
 }: JsonCardListProps): React.JSX.Element {
   return (
-    <div className="cards-list">
+    <>
       {cards.map((card, index) => {
         const single = card.timestamps.length === 1 ? card.timestamps[0] : null;
         const rawKey = single === null ? `card-${index}` : `raw-${index}-${single.parsed.raw}`;
         const rawCopied = copiedKey === rawKey;
 
         return (
-          <article key={`${index}-${single?.parsed.raw ?? 'multi'}`} className="ts-card">
+          <article
+            key={`${index}-${single?.parsed.raw ?? 'multi'}`}
+            className="ts-card"
+            aria-label={`Converted item #${index + 1}`}
+          >
             <header className="ts-card-head">
               <div className="ts-head-left">
                 <Badge className="idx-badge">#{index + 1}</Badge>
@@ -97,25 +101,14 @@ export default function JsonCardList({
                   variant="ghost"
                   size="icon-sm"
                   className={cn('tl-copy-btn', rawCopied && 'copied')}
-                  aria-label="Copy the raw timestamp"
-                  title="Copy the raw timestamp"
+                  aria-label="Copy raw timestamp"
+                  title="Copy raw timestamp"
                   onClick={() => onCopy(single.parsed.raw, single.parsed.raw, rawKey)}
                 >
                   {rawCopied ? <Check /> : <Copy />}
                 </Button>
               ) : null}
             </header>
-
-            {card.context.length > 0 ? (
-              <div className="ts-context-row">
-                {card.context.map((field) => (
-                  <span key={field.key} className="ctx-pill">
-                    <span className="ctx-key">{field.key}</span>
-                    <span className="ctx-val">{field.value}</span>
-                  </span>
-                ))}
-              </div>
-            ) : null}
 
             {card.timestamps.map((field, fieldIndex) => {
               const parsed = field.parsed;
@@ -126,80 +119,88 @@ export default function JsonCardList({
                * 只有一个时，卡片头部已经把原始值与单位说清楚了（不重复）。
                */
               const showSubhead = field.key !== null && card.timestamps.length > 1;
-
-              if (!parsed.valid) {
-                return (
-                  <div key={blockKey} className="ts-block">
-                    {showSubhead ? (
-                      <div className="ts-field-subhead">
-                        <span className="ts-field-key">{field.key}</span>
-                        <span className="raw-mono">{parsed.raw}</span>
-                        <Badge className="unit-pill unit-invalid">{parsed.unit}</Badge>
-                      </div>
-                    ) : null}
-                    <div className="tz-row">
-                      <div className="tz-row-label">
-                        <span>Not a timestamp</span>
-                      </div>
-                      <div className="tz-row-value invalid">—</div>
-                    </div>
-                  </div>
-                );
-              }
-
-              const epochMs = parsed.epochMs as number;
               const withMilliseconds = parsed.unit === 'ms' || parsed.unit === 's.ms';
+              const total = timezones.length;
 
               return (
                 <div key={blockKey} className="ts-block">
                   {showSubhead ? (
                     <div className="ts-field-subhead">
-                      <span className="ts-field-key">{field.key}</span>
-                      <span className="raw-mono">{parsed.raw}</span>
-                      <Badge className="unit-pill">{parsed.unit}</Badge>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className={cn('tl-copy-btn', blockCopied && 'copied')}
-                        aria-label="Copy the raw value"
-                        title="Copy the raw value"
-                        onClick={() => onCopy(parsed.raw, parsed.raw, blockKey)}
-                      >
-                        {blockCopied ? <Check /> : <Copy />}
-                      </Button>
+                      <div className="ts-field-subhead-left">
+                        <span className="ts-field-key">{field.key}</span>
+                        <span className="raw-mono">{parsed.raw}</span>
+                        <Badge className={cn('unit-pill', !parsed.valid && 'unit-invalid')}>
+                          {parsed.unit}
+                        </Badge>
+                      </div>
+                      {parsed.valid ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className={cn('tl-copy-btn', blockCopied && 'copied')}
+                          aria-label="Copy raw value"
+                          title="Copy raw value"
+                          onClick={() => onCopy(parsed.raw, parsed.raw, blockKey)}
+                        >
+                          {blockCopied ? <Check /> : <Copy />}
+                        </Button>
+                      ) : null}
                     </div>
                   ) : null}
 
                   {layout === 'grid' ? (
                     <div className="tz-grid">
-                      {timezones.map((timezoneId) => {
-                        const text = renderValue(epochMs, timezoneId, pattern, withMilliseconds);
-                        const offset = formatShortUtcOffset(epochMs, timezoneId);
+                      {timezones.map((timezoneId, tzIndex) => {
+                        const isOddLast = total % 2 === 1 && tzIndex === total - 1;
+                        const isLastRow =
+                          total % 2 === 0 ? tzIndex >= total - 2 : tzIndex === total - 1;
+                        const refMs = parsed.valid ? (parsed.epochMs as number) : Date.now();
+                        const text = parsed.valid
+                          ? renderValue(
+                              parsed.epochMs as number,
+                              timezoneId,
+                              pattern,
+                              withMilliseconds,
+                            )
+                          : 'Invalid timestamp';
+                        const offset = formatShortUtcOffset(refMs, timezoneId);
                         const cellKey = `${blockKey}-${timezoneId}`;
                         const cellCopied = copiedKey === cellKey;
                         return (
-                          <div key={timezoneId} className="tz-grid-cell">
+                          <div
+                            key={timezoneId}
+                            className={cn(
+                              'tz-grid-cell',
+                              isOddLast && 'span-full no-right-border',
+                              isLastRow && 'no-bottom-border',
+                            )}
+                          >
                             <div className="tz-grid-left">
                               <div className="tz-grid-label">
                                 <span>{timezoneId}</span>
                                 <span className="tz-row-offset">{offset}</span>
                               </div>
-                              <div className="tz-grid-value" title={text}>
+                              <div
+                                className={cn('tz-grid-value', !parsed.valid && 'invalid')}
+                                title={text}
+                              >
                                 {text}
                               </div>
                             </div>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              className={cn('tl-copy-btn', cellCopied && 'copied')}
-                              aria-label={`Copy the time in ${timezoneId}`}
-                              title={`Copy the time in ${timezoneId}`}
-                              onClick={() => onCopy(text, text, cellKey)}
-                            >
-                              {cellCopied ? <Check /> : <Copy />}
-                            </Button>
+                            {parsed.valid ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className={cn('tl-copy-btn', cellCopied && 'copied')}
+                                aria-label={`Copy ${timezoneId}`}
+                                title={`Copy ${timezoneId}`}
+                                onClick={() => onCopy(text, text, cellKey)}
+                              >
+                                {cellCopied ? <Check /> : <Copy />}
+                              </Button>
+                            ) : null}
                           </div>
                         );
                       })}
@@ -207,8 +208,16 @@ export default function JsonCardList({
                   ) : (
                     <div className="tz-rows">
                       {timezones.map((timezoneId) => {
-                        const text = renderValue(epochMs, timezoneId, pattern, withMilliseconds);
-                        const offset = formatShortUtcOffset(epochMs, timezoneId);
+                        const refMs = parsed.valid ? (parsed.epochMs as number) : Date.now();
+                        const text = parsed.valid
+                          ? renderValue(
+                              parsed.epochMs as number,
+                              timezoneId,
+                              pattern,
+                              withMilliseconds,
+                            )
+                          : 'Invalid timestamp';
+                        const offset = formatShortUtcOffset(refMs, timezoneId);
                         const cellKey = `${blockKey}-${timezoneId}`;
                         const cellCopied = copiedKey === cellKey;
                         return (
@@ -217,20 +226,27 @@ export default function JsonCardList({
                               <span>{timezoneId}</span>
                               <span className="tz-row-offset">{offset}</span>
                             </div>
-                            <div className="tz-row-value" title={text}>
+                            <div
+                              className={cn('tz-row-value', !parsed.valid && 'invalid')}
+                              title={text}
+                            >
                               {text}
                             </div>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              className={cn('tl-copy-btn', cellCopied && 'copied')}
-                              aria-label={`Copy the time in ${timezoneId}`}
-                              title={`Copy the time in ${timezoneId}`}
-                              onClick={() => onCopy(text, text, cellKey)}
-                            >
-                              {cellCopied ? <Check /> : <Copy />}
-                            </Button>
+                            {parsed.valid ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className={cn('tl-copy-btn', cellCopied && 'copied')}
+                                aria-label={`Copy ${timezoneId}`}
+                                title={`Copy ${timezoneId}`}
+                                onClick={() => onCopy(text, text, cellKey)}
+                              >
+                                {cellCopied ? <Check /> : <Copy />}
+                              </Button>
+                            ) : (
+                              <span style={{ width: 26, flexShrink: 0 }} />
+                            )}
                           </div>
                         );
                       })}
@@ -242,6 +258,6 @@ export default function JsonCardList({
           </article>
         );
       })}
-    </div>
+    </>
   );
 }

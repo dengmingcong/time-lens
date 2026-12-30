@@ -1,7 +1,9 @@
-import { ChevronDown } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, Globe } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import { formatUtcOffsetLabel } from '@/lib/timezone-format';
 import type { TimezoneConfig } from '@/shared/types';
 
@@ -36,19 +38,20 @@ export default function JsonTimezoneMenu({
   onToggle,
   onNotice,
 }: JsonTimezoneMenuProps): React.JSX.Element {
+  const [open, setOpen] = useState(false);
   const now = Date.now();
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="pill-btn"
+          className={cn('pill-btn', open && 'active')}
           aria-label="Choose the time zone columns"
         >
-          <span className="tz-dot" aria-hidden="true" />
+          <Globe className="tz-globe" aria-hidden="true" />
           <span>
             {activeIds.length} / {timezones.length} Timezones
           </span>

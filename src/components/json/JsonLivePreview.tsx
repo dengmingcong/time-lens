@@ -101,11 +101,15 @@ export default function JsonLivePreview({
       ) : null}
 
       <pre className={cn('live-preview-body', isEmpty && 'is-empty')}>
-        {tokens.map((token, index) => (
-          <span key={`${index}-${token.text}`} className={`syn-${SYN_CLASS[token.type]}`}>
-            {token.text}
-          </span>
-        ))}
+        {isEmpty
+          ? preview === null
+            ? 'null — Valid expression, no matches in current JSON.'
+            : '[] — Valid expression, no matches in current JSON.'
+          : tokens.map((token, index) => (
+              <span key={`${index}-${token.text}`} className={`syn-${SYN_CLASS[token.type]}`}>
+                {token.text}
+              </span>
+            ))}
       </pre>
     </div>
   );
