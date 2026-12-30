@@ -47,6 +47,26 @@ export function formatTimezoneLabel(epochMs: number, timezoneId: string): string
 }
 
 /**
+ * 渲染**短**的 UTC 偏移量 —— 形如 `+0` / `+9` / `-8` / `+5:30`。
+ *
+ * 与 `formatUtcOffsetLabel()`（`UTC+08:00`）、`formatUtcOffset()`（`+0800`）
+ * 的区别：这一档**不带 `UTC` 前缀、不补零到两位** —— 卡片上的小标签用。
+ *
+ * 例：`Asia/Shanghai` → `+8`；`America/Los_Angeles` → `-8`；`UTC` → `+0`。
+ */
+export function formatShortUtcOffset(epochMs: number, timezoneId: string): string {
+  const minutes = getUtcOffsetMinutes(epochMs, timezoneId);
+  const sign = minutes < 0 ? '-' : '+';
+  const absolute = Math.abs(minutes);
+  const hours = Math.floor(absolute / 60);
+  const remainder = absolute % 60;
+
+  return remainder === 0
+    ? `${sign}${hours}`
+    : `${sign}${hours}:${String(remainder).padStart(2, '0')}`;
+}
+
+/**
  * 渲染带时区缩写的完整格式。
  *
  * 例：`(GMT-05:00) America/New_York (EST)`；

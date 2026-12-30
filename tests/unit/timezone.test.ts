@@ -8,6 +8,7 @@ import {
   searchTimezones,
 } from '../../src/lib/timezone';
 import { formatUtcOffset } from '../../src/lib/datetime-format';
+import { formatShortUtcOffset } from '../../src/lib/timezone-format';
 
 /** research.md D1 实测：Chrome 158 / Node 24 的 `Intl.supportedValuesOf('timeZone')` 返回 418 条。 */
 const INTL_TIMEZONE_COUNT = 418;
@@ -308,5 +309,23 @@ describe('getUtcOffsetMinutes', () => {
 
   it('零偏移为 0，不是 -0', () => {
     expect(Object.is(getUtcOffsetMinutes(BASE_EPOCH_MS, 'UTC'), 0)).toBe(true);
+  });
+});
+
+/**
+ * **短**偏移量 —— JSON 提取页卡片上那个小标签用的（`+0` / `+9` / `-8`）。
+ */
+describe('formatShortUtcOffset —— 短偏移量', () => {
+  it('整小时偏移 → 只留小时，不补零、不带 UTC 前缀', () => {
+    expect(formatShortUtcOffset(BASE_EPOCH_MS, 'UTC')).toBe('+0');
+    expect(formatShortUtcOffset(BASE_EPOCH_MS, 'Asia/Shanghai')).toBe('+8');
+    expect(formatShortUtcOffset(BASE_EPOCH_MS, 'Asia/Tokyo')).toBe('+9');
+    expect(formatShortUtcOffset(JULY_EPOCH_MS, 'America/Los_Angeles')).toBe('-7');
+  });
+
+  it('半小时 / 45 分偏移 → 保留分钟部分', () => {
+    expect(formatShortUtcOffset(BASE_EPOCH_MS, 'Asia/Kolkata')).toBe('+5:30');
+    expect(formatShortUtcOffset(BASE_EPOCH_MS, 'America/St_Johns')).toBe('-3:30');
+    expect(formatShortUtcOffset(BASE_EPOCH_MS, 'Pacific/Chatham')).toBe('+13:45');
   });
 });

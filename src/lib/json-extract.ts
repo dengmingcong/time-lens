@@ -201,14 +201,29 @@ function normalizeSearchResult(result: unknown): ExtractResult {
 }
 
 /**
- * 用 JMESPath 表达式从 JSON 数据中提取时间戳候选值。
+ * 用 JMESPath 表达式求出**原始**匹配结果（**不做**任何数字过滤）。
  *
- * 失败时返回错误（**不抛异常**）。
+ * ## 为什么要有它
+ *
+ * 提取页的**卡片化**需要知道「匹配到的到底是什么形状」：
+ *
+ * - `events[*].time` → `[{…}, {…}]`（标量数组）—— 每个元素是一个时间戳；
+ * - `events[*].{type: type, time: time}` → `[{type, time}, …]`（**投影对象**）——
+ *   每个元素里既有**上下文字段**（`type`）也有**时间戳字段**（`time`）。
+ *
+ * `extractTimestamps()` 只保留**数字**，投影对象会被整条丢掉 → 卡片化拿不到它。
+ *
+ * ## 硬性约束
+ *
+ * 1. **查询语法、错误分类、资源限制一字不动** —— 它与 `extractTimestamps()`
+ *    共用同一段校验 / 求值 / 错误映射（下面的 `extractTimestamps()` 委托给它），
+ *    因此**只有一处** `search()` 调用点、一套限额、一套错误文案。
+ * 2. **永不抛异常** —— 与同文件的其它入口一致。
  */
-export function extractTimestamps(
+export function extractRawResult(
   data: unknown,
   expression: string,
-): { ok: true; extraction: ExtractResult } | { ok: false; error: ExtractError } {
+): { ok: true; value: unknown } | { ok: false; error: ExtractError } {
   // 1) 语法预检（不抛异常）—— 语法错误 MUST NOT 与执行错误混淆
   const validation = validate(expression);
   if (!validation.valid) {
@@ -236,7 +251,24 @@ export function extractTimestamps(
     };
   }
 
-  return { ok: true, extraction: normalizeSearchResult(result) };
+  return { ok: true, value: result };
+}
+
+/**
+ * 用 JMESPath 表达式从 JSON 数据中提取时间戳候选值。
+ *
+ * 失败时返回错误（**不抛异常**）。
+ */
+export function extractTimestamps(
+  data: unknown,
+  expression: string,
+): { ok: true; extraction: ExtractResult } | { ok: false; error: ExtractError } {
+  const raw = extractRawResult(data, expression);
+  if (!raw.ok) {
+    return raw;
+  }
+
+  return { ok: true, extraction: normalizeSearchResult(raw.value) };
 }
 
 /**

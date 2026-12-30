@@ -369,17 +369,41 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 > ⚠️ **截图的排序约束**：T054 MUST 在 Phase 1~8 全部完成后执行（FR-025：截图 MUST 反映本轮改动之后的界面；MUST NOT 用静态 mock 页面代替，必须在**加载了扩展的浏览器**里截）。
 
-- [ ] T054 [P] 实拍截图：把打包后的扩展加载进**本机 Chrome**（`build/chrome-mv3-prod/` → `chrome://extensions` → 「加载已解压的扩展程序」），在**浅色与深色两种模式**下各截一张弹窗图，存到 `docs/screenshots/`（按 `plan.md` 批次③ 3.7 的约定；MUST NOT 用于安置 README 被删掉的细节）；MUST 能看出本轮的品牌改动（新主色 `#0A84FF` + 新图标）；MUST NOT 引入 Puppeteer / Playwright 等截图自动化工具链
-- [ ] T055 `README.md`：用 T054 的真实截图替换 T042 的占位；`wc -c README.md` 仍 MUST **≤ 7,247 B**（截图不得把篇幅撑破）；MUST NOT 出现「示意图 / mockup」（FR-025 / R7 / SC-013）
-- [ ] T056 `CHANGELOG.md`：新增 **`[0.5.0]`** 条目（MINOR 递增：品牌层 + 浮层重构 + 多浮层 + JSON 入口），记录**用户可见**变更（新图标 / 主色 `#0A84FF` / 新 slogan / 浮层 React+shadcn 与行内复制 / 同时固定多个浮层 / JSON 入口与提取页重做）；本轮条目 MUST 用「JSON / 从 JSON 中提取」的措辞，MUST NOT 用「批量转换」（FR-053）
-- [ ] T057 `package.json`：`version` 从 `0.4.0` 改为 **`0.5.0`**（语义化版本 MAJOR.MINOR.PATCH 的 MINOR 递增）
-- [ ] T058 [P] 全量回归门禁（章程工作流 §6）：`pnpm typecheck` → **0 errors**；`pnpm lint` → **0 warnings**；`pnpm test` → **全过**（基线 45 文件 / 637 用例，本轮新增用例后 MUST 更多且全过）；`pnpm build` + `pnpm package` → 成功
-- [ ] T059 [P] 体积与性能门禁：zip **≤ 1 MB** 且相对基线 591,293 B 的增量 **≤ +100 KB**（实测投影 ≈650 KB，SC-007）；内容脚本 raw ≈ **238 KB**（基线 57,035 B）；产物 `popup.js` raw MUST **NOT** 变大（基线 1,107,917 B）；内存 ≤ 20 MB（5 个浮层时抽查）；「双击时间戳 → 浮层出现」MUST 实测 **≤ 100ms**（SC-020）；内容脚本的**启动**成本另列一项实测（React 运行时是 `import` 即打包 → 页面加载时解析）
-- [ ] T060 [P] 页面零注入核对：`build/chrome-mv3-prod/manifest.json` 的 `content_scripts[].css` MUST 为 **`[]`**（Tailwind preflight MUST NOT 投进宿主页，FR-035 / O9 / A11）
-- [ ] T061 跑 `specs/005-brand-refresh/quickstart.md` 的全量验证（§1 构建门禁 / §2 品牌层 / §3 浮层 / §4 JSON 提取 / §5 回归对照 / §6 体积与性能），把实测结果与偏差写回该文件；任何不达标项 MUST 显式记录处理方式
-- [ ] T062 发布前清单（章程工作流 §8）：确认权限画像**未增加**（`permissions = ["storage"]`、`host_permissions = ["http://*/*","https://*/*"]` 不变，FR-004）；商店条目的图标 / 描述 / slogan 与仓库**逐字一致**；包体积未超限；README 的截图与文案与产物一致
+- [X] T054 [P] 实拍截图：把打包后的扩展加载进**本机 Chrome**（`build/chrome-mv3-prod/` → `chrome://extensions` → 「加载已解压的扩展程序」），在**浅色与深色两种模式**下各截一张弹窗图，存到 `docs/screenshots/`（按 `plan.md` 批次③ 3.7 的约定；MUST NOT 用于安置 README 被删掉的细节）；MUST 能看出本轮的品牌改动（新主色 `#0A84FF` + 新图标）；MUST NOT 引入 Puppeteer / Playwright 等截图自动化工具链
+- [X] T055 `README.md`：用 T054 的真实截图替换 T042 的占位；`wc -c README.md` 仍 MUST **≤ 7,247 B**（截图不得把篇幅撑破）；MUST NOT 出现「示意图 / mockup」（FR-025 / R7 / SC-013）
+- [X] T056 `CHANGELOG.md`：新增 **`[0.5.0]`** 条目（MINOR 递增：品牌层 + 浮层重构 + 多浮层 + JSON 入口），记录**用户可见**变更（新图标 / 主色 `#0A84FF` / 新 slogan / 浮层 React+shadcn 与行内复制 / 同时固定多个浮层 / JSON 入口与提取页重做）；本轮条目 MUST 用「JSON / 从 JSON 中提取」的措辞，MUST NOT 用「批量转换」（FR-053）
+- [X] T057 `package.json`：`version` 从 `0.4.0` 改为 **`0.5.0`**（语义化版本 MAJOR.MINOR.PATCH 的 MINOR 递增）
+- [X] T058 [P] 全量回归门禁（章程工作流 §6）：`pnpm typecheck` → **0 errors**；`pnpm lint` → **0 warnings**；`pnpm test` → **全过**（基线 45 文件 / 637 用例，本轮新增用例后 MUST 更多且全过）；`pnpm build` + `pnpm package` → 成功
+- [X] T059 [P] 体积与性能门禁：zip **≤ 1 MB** 且相对基线 591,293 B 的增量 **≤ +100 KB**（实测投影 ≈650 KB，SC-007）；内容脚本 raw ≈ **238 KB**（基线 57,035 B）；产物 `popup.js` raw MUST **NOT** 变大（基线 1,107,917 B）；内存 ≤ 20 MB（5 个浮层时抽查）；「双击时间戳 → 浮层出现」MUST 实测 **≤ 100ms**（SC-020）；内容脚本的**启动**成本另列一项实测（React 运行时是 `import` 即打包 → 页面加载时解析）
+- [X] T060 [P] 页面零注入核对：`build/chrome-mv3-prod/manifest.json` 的 `content_scripts[].css` MUST 为 **`[]`**（Tailwind preflight MUST NOT 投进宿主页，FR-035 / O9 / A11）
+- [X] T061 跑 `specs/005-brand-refresh/quickstart.md` 的全量验证（§1 构建门禁 / §2 品牌层 / §3 浮层 / §4 JSON 提取 / §5 回归对照 / §6 体积与性能），把实测结果与偏差写回该文件；任何不达标项 MUST 显式记录处理方式
+- [X] T062 发布前清单（章程工作流 §8）：确认权限画像**未增加**（`permissions = ["storage"]`、`host_permissions = ["http://*/*","https://*/*"]` 不变，FR-004）；商店条目的图标 / 描述 / slogan 与仓库**逐字一致**；包体积未超限；README 的截图与文案与产物一致
 - [X] T072 固定按钮的图标改成「**空心 → 实心**」（用户 2026-12-30 拍板）：**同一个** lucide `Pin` 字形，未固定时 `fill="none"`（空心）、已固定时 `fill="currentColor"`（实心，像飞书云文档的置顶图标）；实心时描边收窄（`strokeWidth` 2 → 1.5，描边居中于轮廓，不收窄会糊）；MUST NOT 再用带斜杠的 `PinOff`（那是「动作」而非「状态」的隐喻）；同步 `contracts/overlay-ui.md` §4.1 + `preview/README.md`
 - [X] T073 去掉头部的「**Pinned**」文字标签（用户 2026-12-30 拍板）：固定状态已由固定按钮自己表达（图标空心/实心 + 品牌淡蓝激活底 + 主色 + `aria-pressed`），状态只说一遍；`src/content/overlay/OverlayRoot.tsx` 删掉 `data-slot="overlay-pin-tag"` 那枚标签；`tests/unit/content-overlay-multi.test.ts` 的 `isPinned()` 判据改用按钮的 `aria-pressed="true"`（标签没了，它本来就是更准的信号）；`tests/unit/content-overlay-react.test.ts` 改为断言「头部 MUST NOT 有 Pinned 文字」+「`aria-pressed` 随固定与否翻转」；同步 `contracts/overlay-ui.md` §3 / §3.2 / §3.3 / §4.1 + `research.md` + `preview/README.md`
+
+---
+
+## Phase 10: JSON 提取页按改版稿重做（2026-12-30 · 用户提供改版稿）
+
+**Purpose**: 把 `tabs/json.html`（JSON 时间戳提取与批量转换页）按用户提供的改版稿**整页重做** —— 左右分栏、实时预览、卡片式结果、字段自动补全、CSV 复制等。**明确不做**：改版稿里的「**Popup entry**」入口说明块与开关按钮（用户拍板不要）。
+
+> **用户 2026-12-30 的两项拍板**：
+> 1. **时区**：用扩展里**已配置**的那份时区列表，页内浮层只是**临时勾选**「这一页显示哪几列」（会话内，不写存储）—— 不照抄改版稿里写死的 4 个时区。
+> 2. **显示格式**：**只用**扩展里自维护的格式串（记号引擎）—— **不引入**改版稿里的 `ISO 8601` / `Relative` 两套新渲染。
+
+**Checkpoint**: 页面观感与改版稿一致（分栏 + 实时预览 + 卡片），时区取自扩展配置，格式仍走用户自己的格式串，且**页面上没有** Popup entry 入口说明。
+
+- [X] T100 [P] 新建 `src/lib/json-cards.ts`（**纯逻辑**，无 DOM / 无 `chrome.*`）：`parseJsonTimestamp()`（复用 `lib/timestamp.ts` 的 `parseTimestamp` —— 时间戳识别的**唯一实现**）/ `isLikelyTimestamp()`（数值区间 + 键名启发式）/ `buildJsonCards()`（标量与 `{}` 投影对象**都**能拆成「上下文字段 + 时间戳字段」）/ `countNonTimestampItems()` / `formatCardCsv()`（CSV 导出；格式化由调用方注入 → 本模块保持零依赖）
+- [X] T101 [P] 新建 `src/lib/json-preview.ts`（**纯逻辑**）：`tokenizeJson()`（JSON 语法高亮的**记号数组** —— MUST NOT 用 `dangerouslySetInnerHTML` 拼 HTML 字符串）/ `resolveBaseNode()` + `collectFieldSuggestions()` + `collectAllFieldSuggestions()`（字段自动补全的候选来源）
+- [X] T102 修改 `src/lib/json-extract.ts`：新增 `extractRawResult()` —— 返回 JMESPath 的**原始**匹配值（页面要拿 `{}` 投影出来的对象，卡片化需要它）；`extractTimestamps()` 改为**委托**它 → 查询语法、错误分类、资源限制、归一化规则**一字不动**（`tests/unit/json-extract.test.ts` 是零回归门禁，MUST 全过）
+- [X] T103 新建 `src/components/json/`：`JsonPathField.tsx`（表达式输入 + 字段自动补全 + 括号/引号自动配对 + 越位覆盖）/ `JsonLivePreview.tsx`（实时预览：状态点 / 路径回显 / 提示行 / 语法高亮）/ `JsonCardList.tsx`（结果卡片，Rows 与 2×2 Grid 两种版式）/ `JsonTimezoneMenu.tsx`（时区浮层：勾选本次显示哪几列）/ `JsonToast.tsx`
+- [X] T104 重做 `src/tabs/json.tsx`：顶栏（品牌 + `{}` 标记 + 时区浮层）+ 左右分栏 + JSON 编辑区（Beautify / Load Sample / 行数与字符数）+ 表达式栏 + 实时预览 + 卡片结果区（计数 / 待转换提示 / Copy CSV / 行内复制）；**MUST NOT** 出现改版稿里的「Popup entry」按钮与入口说明块
+- [X] T105 新建 `src/tabs/json.css`：分栏栅格（`--left-pane-pct`）、两条可拖拽分隔条、语法高亮配色、卡片样式；会话状态 MUST **只存内存**（MUST NOT 写 `localStorage` —— 契约约束「会话只在标签页内存里」）
+- [X] T106 更新 `tests/unit/json-page.test.ts`（页面构成断言随新设计调整：卡片列表取代 `Table`，但**裸 `<textarea>` / 裸 `<table>` 仍然禁止**）+ 新建 `tests/unit/json-cards.test.ts` 与 `tests/unit/json-preview.test.ts`
+- [X] T107 同步文档：`specs/005-brand-refresh/contracts/json-page.md`（§2 页面构成改写、§3 行为边界修订、新增落地记录）+ `tasks.md` 本节勾选
+- [X] T108 全量回归门禁（章程工作流 §6）：`pnpm typecheck` → 0 errors；`pnpm lint` → 0 warnings；`pnpm test` → 全过；`pnpm build` → 成功；`permissions` MUST 仍为 `["storage"]`
+- [X] T109 **视觉对齐改版稿**（用户 2026-12-30 反馈「样式要和原型一致，我看到的和原型不一样」）：把 `src/tabs/json.css` 按改版稿的 CSS **逐条重写** —— ① 令牌化改版稿的色值（`--json-*`，**MUST 是完整颜色值**，写 HSL 三元组会让整条声明失效）；② 顶栏 = 深色徽标 + `{}` 标记 + 药丸按钮；③ 主容器居中 1520px、两栏留白；④ JSON 编辑区**带描边**（原来是无框）；⑤ 查询栏**下边框**；⑥ 实时预览 = **灰色面板 + 灰色头 + 绿色状态点 + 改版稿那套语法配色**（键 #52525B / 串 #047857 / 数 #0F766E / 布尔 #6D28D9）；⑦ 卡片 = **浅蓝头部** + 白色 `#序号` 徽标 + 单位小标签；⑧ 行式版式 = 「时区名 + **短偏移小标签**」在左、**时间值右对齐**（无衬线）；⑨ 分段控件 = 灰底 + 白色选中块；⑩ 顶栏标题改回 `Time Lens — JSON`；⑪ 补 `--preview-flex`（与 `--json-flex` 配对）—— ⚠️ 这两个变量 MUST 是**无单位数字**（落在 `flex` 简写的 grow 槽位，写 `52%` 会让整条声明失效 → JSON 编辑区被内容挤扁）；⑫ 原始值带毫秒时补一段毫秒（用记号引擎的 `SSS`）；新增 `formatShortUtcOffset()`（`+0` / `+9` / `-8`）
+- [X] T110 **直接用改版稿的样式**（用户 2026-12-30 二次反馈「还是有一些差异，你直接用原型中的样式不行吗」）：把改版稿的 `<style>` 块**原样搬进** `src/tabs/json.css`（186 条规则），页面组件**沿用改版稿的类名**（`app-shell` / `topbar` / `pane-card` / `ts-card` / `tz-row` / `syn-*` …）→ 样式表**一行都不用改写**。只做四处**机械**改动：① 变量加 `jl-` 前缀（47 个）—— 改版稿的 `--border` 与项目令牌**同名**，同名即**自引用** → 整条声明失效、**所有描边消失**；② 变量映射到项目令牌 + 补**深色档**；③ 删「Popup entry」块；④ 补 `#__plasmo` 高度。另修两处：时区浮层面板补 `.tz-popover-panel`（沿用改版稿 `.tz-popover` 外观，定位交给 Radix）+ 关掉 `PopoverContent` 自带的入场动画（否则面板停在 `opacity: 0`）；时区名 / IANA 改用 `<div>`（`<span>` 是行内元素会挤在一行）
 
 ---
 

@@ -142,6 +142,9 @@ describe('JSON 提取页入口', () => {
  *
  * 源码级核对 —— 与 quickstart §4.2 第 7 步同一条判据：
  * MUST NOT 残留裸 `<textarea>` / 裸 `<table>`。
+ *
+ * ⚠️ **2026-12-30 改版后**：结果区不再是 `<Table>`，而是**卡片列表**
+ * （契约 §2.3）→ 「MUST 使用哪些 shadcn 组件」这条断言随之改写。
  */
 describe('提取页的组件构成', () => {
   const source = readFileSync(resolve(process.cwd(), 'src/tabs/json.tsx'), 'utf8');
@@ -158,12 +161,23 @@ describe('提取页的组件构成', () => {
     expect(code).not.toMatch(/<table[\s/>]/);
   });
 
-  it('MUST 使用 shadcn 组件：Textarea / Table / InputGroup / Badge / Separator', () => {
+  it('MUST 使用 shadcn 组件：Textarea / Button / ToggleGroup（页面）+ Badge / Popover（子组件）', () => {
     expect(source).toContain("from '../components/ui/textarea'");
-    expect(source).toContain("from '../components/ui/table'");
-    expect(source).toContain("from '../components/ui/input-group'");
-    expect(source).toContain("from '../components/ui/badge'");
-    expect(source).toContain("from '../components/ui/separator'");
+    expect(source).toContain("from '../components/ui/button'");
+    expect(source).toContain("from '../components/ui/toggle-group'");
+
+    const cardList = readFileSync(
+      resolve(process.cwd(), 'src/components/json/JsonCardList.tsx'),
+      'utf8',
+    );
+    expect(cardList).toContain("from '@/components/ui/badge'");
+    expect(cardList).toContain("from '@/components/ui/button'");
+
+    const timezoneMenu = readFileSync(
+      resolve(process.cwd(), 'src/components/json/JsonTimezoneMenu.tsx'),
+      'utf8',
+    );
+    expect(timezoneMenu).toContain("from '@/components/ui/popover'");
   });
 
   it('MUST NOT 用 `alert()` / `confirm()`（错误 MUST 内联呈现，J18）', () => {
@@ -171,7 +185,19 @@ describe('提取页的组件构成', () => {
     expect(code).not.toMatch(/\bconfirm\(/);
   });
 
-  it('页面标题 MUST 是 `Time Lens — JSON Timestamp Converter`', () => {
-    expect(source).toContain('Time Lens — JSON Timestamp Converter');
+  it('MUST NOT 出现改版稿里的「Popup entry」入口说明（用户 2026-12-30 拍板去掉）', () => {
+    expect(source).not.toContain('Popup entry');
+    expect(source).not.toContain('entryBanner');
+    expect(source).not.toContain('entryToggleBtn');
+  });
+
+  it('页面标题 MUST 是 `Time Lens — JSON`（与改版稿一致）', () => {
+    expect(source).toContain('Time Lens — JSON');
+  });
+
+  it('MUST NOT 把会话状态写进存储（分栏比例 / 输入内容只在内存里）', () => {
+    expect(code).not.toMatch(/localStorage/);
+    expect(code).not.toMatch(/sessionStorage/);
+    expect(code).not.toMatch(/chrome\.storage/);
   });
 });
