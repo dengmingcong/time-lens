@@ -2,13 +2,14 @@ import './style.css';
 import './popup.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Braces, Cog } from 'lucide-react';
+import { Cog } from 'lucide-react';
 
 import brandIconUrl from '../assets/icon.svg';
 
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import ConverterInput from '@/components/ConverterInput';
+import ExtensionsMenu from '@/components/ExtensionsMenu';
 import FormatCombobox from '@/components/FormatCombobox';
 import ModeToggle from '@/components/ModeToggle';
 import SettingsView from '@/components/SettingsView';
@@ -42,7 +43,6 @@ import {
   setSelectedFormatId as saveSelectedFormatId,
 } from './shared/selected-format-storage';
 import { isSiteEnabled } from './shared/site-storage';
-import { openJsonPage } from './shared/json-page';
 import {
   getAutoDismissMs,
   ensureDefaultTimezone,
@@ -645,31 +645,21 @@ export default function Popup(): React.JSX.Element {
                   Time Lens
                 </span>
                 {/*
-                 * **JSON 入口**（FR-051 / FR-052）——
+                 * **「扩展」入口**（FR-051 / FR-052）——
                  *
                  * ⚠️ 位置：品牌名**右侧**、齿轮按钮**旁**（契约 §1.1）。
-                 * ⚠️ 形态：图标按钮 + tooltip 文本 `JSON` + `aria-label="JSON"`
-                 *   —— MUST NOT 做成「只有图标、悬停也不说是什么」的按钮。
+                 * ⚠️ 形态：图标按钮（lucide `Blocks`）+ tooltip 文本 `Extensions`
+                 *   + `aria-label="Extensions"` —— MUST NOT 做成「只有图标、
+                 *   悬停也不说是什么」的按钮。
+                 * ⚠️ 点开是**下拉菜单**（不是直接开页面）：菜单里列的是这个扩展
+                 *   **单独打开的功能页**，后续加新功能只需往菜单里加一项
+                 *   （`src/components/ExtensionsMenu.tsx` 的 `MENU_ITEMS`）。
                  * ⚠️ v0.4.0 的教训：这个入口**根本没渲染**（`openBatchPage()`
                  *   函数还活着，但没人调用）→ 可达性由
                  *   `tests/unit/json-entry-reachable.test.ts` 守着。
                  */}
                 <div className="flex items-center gap-1">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="h-7 w-7"
-                        aria-label="JSON"
-                        onClick={() => openJsonPage()}
-                      >
-                        <Braces />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>JSON</TooltipContent>
-                  </Tooltip>
+                  <ExtensionsMenu />
                   <Button
                     type="button"
                     variant="ghost"

@@ -129,7 +129,7 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 
 | # | 原则 | 门禁判定 | 结论 | 依据 |
 |---|------|---------|------|------|
-| 一 | 用户优先设计 | 简单 / 美观 / 直观 | ✅ PASS | 浮层与弹窗**同款** → 用户不用在两套心智模型间切换；JSON 入口带 tooltip + 无障碍名称（Q17 的可发现性要求） |
+| 一 | 用户优先设计 | 简单 / 美观 / 直观 | ✅ PASS | 浮层与弹窗**同款** → 用户不用在两套心智模型间切换；「扩展」入口带 tooltip + 无障碍名称（Q17 的可发现性要求） |
 | 二 | MVP 优先开发 | 按 P1/P2/P3 独立可交付 | ✅ PASS | US1/US2/US3/US4 为 P1；US5/US6 为 P2。**分三批上线**（D11） |
 | 三 | Chrome 扩展最佳实践 | MV3 / CSP / 权限 / 性能 / 分发 | ✅ PASS | 权限画像**零变化**（FR-004）；无远程代码；包体 591 KB → ≈650 KB，仍在 1 MB 内；性能预算的验证项写进 quickstart |
 | 四 | 最小可用优先交付 | 收敛到「能部署、能用」 | ⚠️ PASS（带论证） | **三批交付**：① 零风险可独立上线；② 行为风险最高单独一批；③ 独立闭环。论证见下方「原则四论证」 |
@@ -196,7 +196,7 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 | 是否违反「数据仅存本地」 | 零新增持久化；提取页 JSON 仍只在标签页内存 | ✅ PASS |
 | 是否违反「性能预算」 | zip 591 KB → ≈650 KB（实测投影）；浮层 100ms 列为强制验证项 | ✅ PASS（待实测） |
 | 是否会丢失既有能力 | FR-001~FR-058 逐条映射到任务（见 tasks.md 的追溯表） | ✅ PASS |
-| 是否引入「功能不见了」的空壳 | JSON 入口从「函数存在但没人调用」变成「有入口 + 有可达性测试」 | ✅ PASS |
+| 是否引入「功能不见了」的空壳 | 入口从「函数存在但没人调用」变成「有入口 + 有可达性测试」 | ✅ PASS |
 | 宿主页是否会被污染 | 实测：只用 `data-text:` → 清单 `content_scripts[].css = []` → 页面零注入 | ✅ PASS |
 | 页面内浮层是否仍隔离 | closed shadow root 保留；`all: initial` 保留；React 只在影子根内渲染 | ✅ PASS |
 | 内容脚本**启动**是否被 React 拖慢 | React 是 `import` 即打包 → **启动时**加载 | ⚠️ 已知取舍 → quickstart 单列实测项 |
@@ -259,6 +259,12 @@ TimeLens v0.4.0 已交付：一套**中性灰阶**的 shadcn 界面 + 一个**�
 | 2.10 | 同步被推翻的约定注释（`content.css` / `timelens.ts` 头部） | 两处 | 见下方同步清单 |
 
 ### 批次 ③ —— JSON 入口 + 提取页重做
+
+> ⚠️ **勘误（2026-12-30 · 用户拍板，Phase 8.5）**：批次 ③ 的「入口」已从
+> 「一个直接开页面的 JSON 按钮」改成「**一个代表扩展的下拉菜单**」
+> （lucide `Blocks`，名称 `Extensions`，菜单项叫 `JSON Timestamp Converter`），
+> 且新标签页 MUST 开在**当前标签页的右边**（`index` = 当前活动标签页下标 + 1）。
+> 详细口径见 `contracts/json-page.md` §0 / §1 与 `research.md` D8 的勘误注。
 
 | # | 任务 | 涉及文件 | 验收 |
 |---|------|---------|------|
@@ -338,7 +344,7 @@ scripts/
 └── post-build.mjs            # ⬅ 不变
 
 src/
-├── popup.tsx                 # ⬅ 改动：标题旁图标改矢量源；头部加 JSON 入口
+├── popup.tsx                 # ⬅ 改动：标题旁图标改矢量源；头部加「扩展」下拉菜单入口
 ├── style.css                 # ⬅ 改动：--primary 主色 + 深浅档；Tooltip/Badge 钉回中性
 ├── components/ui/
 │   ├── textarea.tsx          # 🆕 shadcn Textarea（registry 直取）
@@ -346,6 +352,8 @@ src/
 │   ├── tooltip.tsx           # ⬅ 改动：气泡底色钉回中性
 │   ├── badge.tsx             # ⬅ 改动：默认变体钉回中性
 │   └── …（其余 17 个不变）
+├── components/
+│   └── ExtensionsMenu.tsx    # 🆕「扩展」下拉菜单（Popover + role="menu"；菜单项数据驱动）
 ├── contents/
 │   └── timelens.ts           # ⬅ 改动：保持 .ts；手动 createRoot(shadowRoot)；
 │                              #   多浮层模型（固定集合 + 临时单例）；只留 data-text: 导入

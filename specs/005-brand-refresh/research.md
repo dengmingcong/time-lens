@@ -852,7 +852,27 @@ Chrome 在扩展被**禁用 / 重载**时会让内容脚本的上下文**失效*
 
 ## D8. JSON 入口与提取页
 
-### 入口（FR-051 / FR-052）
+> ⚠️ **勘误（2026-12-30 · 用户拍板，Phase 8.5）** —— 下面「入口」一节的
+> **形态**已被推翻：**入口不再是一个直接开页面的按钮，而是一个代表扩展的
+> 下拉菜单**。
+>
+> | 项 | 原（已作废） | 现 |
+> |----|-------------|-----|
+> | 图标 | lucide `Braces`（JSON / 花括号意象） | lucide **`Blocks`**（一组可插拔的模块 = 插件） |
+> | 名称 | `JSON` | **`Extensions`**（菜单项才叫 `JSON Timestamp Converter`） |
+> | 点击行为 | 直接 `chrome.tabs.create` | 点开**下拉菜单**（`Popover` + `role="menu"`），菜单项才开页面 |
+> | 新标签页位置 | 窗口末尾 | **当前标签页的右边**（`index` = 当前活动标签页下标 + 1） |
+>
+> **为什么用 `Popover` 而不是 Radix `DropdownMenu`**：`DropdownMenu` 与
+> `Dialog` / `Select` 一样**强制包 `RemoveScroll`** → 往 `body` 注入
+> `overflow:hidden !important` → 冻结滚动、改写文档宽度（约束 31 / 32 记录过的
+> 真实故障）。`Popover` 默认 `modal={false}` → **不改 `body`**，且仓库**已有**
+> 这个依赖 → **零新依赖**（原则十一 / 原则四）。
+>
+> **为什么 `chrome.tabs.query` 不需要新权限**：`tabs` 权限只管 `url` / `title` /
+> `favIconUrl` 这些敏感字段，`index` 不在其列 → **权限画像不变**。
+
+### 入口（FR-051 / FR-052）—— ⚠️ 以下形态已被上面的勘误推翻，历史正文保留
 
 - 位置：弹窗**头部**，品牌名右侧、齿轮按钮旁（Q17）。
 - 形态：**图标按钮**（lucide `Braces` —— 花括号意象，语义 unmistakable）+ **tooltip** + **aria-label**。

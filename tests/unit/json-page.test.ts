@@ -6,65 +6,110 @@ import { JSON_PAGE_PATH, openJsonPage } from '../../src/shared/json-page';
 /**
  * JSON 提取页入口的单测。
  *
- * 覆盖 US6 场景 1 与 FR-051 / FR-052：弹窗内的「JSON」入口 MUST 在新标签页
- * 打开提取页，且**不激活**新标签页。
+ * 覆盖 US6 场景 1 与 FR-051 / FR-052：弹窗内的入口 MUST 在新标签页
+ * 打开提取页，且**不激活**新标签页、且开在**当前标签页的右边**。
  *
- * 契约依据：specs/005-brand-refresh/contracts/json-page.md §1（J1 / J2）。
+ * 契约依据：specs/005-brand-refresh/contracts/json-page.md §1（J1 / J2 / J4）。
  */
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/**
+ * 装一个 `chrome` 替身。
+ *
+ * @param currentIndex 当前活动标签页在窗口里的下标；`null` = 查不到
+ *   （模拟「查询失败」→ MUST 回退到「窗口末尾打开」）。
+ */
+function stubChrome(currentIndex: number | null): {
+  create: ReturnType<typeof vi.fn>;
+  query: ReturnType<typeof vi.fn>;
+} {
+  const create = vi.fn(async () => ({ id: 1 }));
+  const query = vi.fn(async () =>
+    currentIndex === null ? [] : [{ id: 1, index: currentIndex, url: 'https://example.com/' }],
+  );
+  vi.stubGlobal('chrome', {
+    tabs: { create, query },
+    runtime: { getURL: (path: string) => `chrome-extension://timelens-test/${path}` },
+  });
+  return { create, query };
+}
+
 describe('JSON 提取页入口', () => {
   it('JSON_PAGE_PATH 常量值为 tabs/json.html', () => {
     expect(JSON_PAGE_PATH).toBe('tabs/json.html');
   });
 
-  it('openJsonPage() 调用 chrome.tabs.create 且 URL 为扩展内的提取页', () => {
-    const create = vi.fn(async () => ({ id: 1 }));
-    vi.stubGlobal('chrome', {
-      tabs: { create },
-      runtime: { getURL: (path: string) => `chrome-extension://timelens-test/${path}` },
-    });
+  it('openJsonPage() 调用 chrome.tabs.create 且 URL 为扩展内的提取页', async () => {
+    const { create } = stubChrome(4);
 
-    openJsonPage();
+    await openJsonPage();
 
     expect(create).toHaveBeenCalledTimes(1);
-    expect(create).toHaveBeenCalledWith({
-      url: 'chrome-extension://timelens-test/tabs/json.html',
-      active: false,
-    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'chrome-extension://timelens-test/tabs/json.html',
+      }),
+    );
   });
 
-  it('MUST 用 chrome.tabs.create —— MUST NOT 用 window.open', () => {
-    const create = vi.fn(async () => ({ id: 1 }));
+  it('MUST 用 chrome.tabs.create —— MUST NOT 用 window.open', async () => {
+    const { create } = stubChrome(4);
     const open = vi.fn();
-    vi.stubGlobal('chrome', {
-      tabs: { create },
-      runtime: { getURL: (path: string) => `chrome-extension://timelens-test/${path}` },
-    });
     vi.stubGlobal('window', { open });
 
-    openJsonPage();
+    await openJsonPage();
 
     expect(open).not.toHaveBeenCalled();
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  it('MUST NOT 激活新标签页（active: false）—— 激活会把弹窗销毁掉', () => {
-    const create = vi.fn(async () => ({ id: 1 }));
-    vi.stubGlobal('chrome', {
-      tabs: { create },
-      runtime: { getURL: (path: string) => `chrome-extension://timelens-test/${path}` },
-    });
+  it('MUST NOT 激活新标签页（active: false）—— 激活会把弹窗销毁掉', async () => {
+    const { create } = stubChrome(4);
 
-    openJsonPage();
+    await openJsonPage();
 
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ active: false }));
   });
 
-  it('MUST NOT 触碰 chrome.sidePanel（权限画像与 v0.2.0 完全一致）', () => {
+  it('MUST 开在**当前标签页的右边**（index = 当前下标 + 1）', async () => {
+    const { create, query } = stubChrome(4);
+
+    await openJsonPage();
+
+    expect(query).toHaveBeenCalledWith({ active: true, currentWindow: true });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ index: 5 }));
+  });
+
+  it('查不到当前标签页时 MUST 回退到「窗口末尾打开」（MUST NOT 因此打不开）', async () => {
+    const { create } = stubChrome(null);
+
+    await openJsonPage();
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith(expect.not.objectContaining({ index: expect.anything() }));
+  });
+
+  it('查询失败时 MUST 回退到「窗口末尾打开」（MUST NOT 抛错）', async () => {
+    const create = vi.fn(async () => ({ id: 1 }));
+    vi.stubGlobal('chrome', {
+      tabs: {
+        create,
+        query: vi.fn(async () => {
+          throw new Error('query failed');
+        }),
+      },
+      runtime: { getURL: (path: string) => `chrome-extension://timelens-test/${path}` },
+    });
+
+    await expect(openJsonPage()).resolves.toBeUndefined();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith(expect.not.objectContaining({ index: expect.anything() }));
+  });
+
+  it('MUST NOT 触碰 chrome.sidePanel（权限画像与 v0.2.0 完全一致）', async () => {
     const create = vi.fn(async () => ({ id: 1 }));
     const sidePanel = new Proxy(
       {},
@@ -75,12 +120,12 @@ describe('JSON 提取页入口', () => {
       },
     );
     vi.stubGlobal('chrome', {
-      tabs: { create },
+      tabs: { create, query: vi.fn(async () => [{ id: 1, index: 0 }]) },
       sidePanel,
       runtime: { getURL: (path: string) => `chrome-extension://timelens-test/${path}` },
     });
 
-    expect(() => openJsonPage()).not.toThrow();
+    await expect(openJsonPage()).resolves.toBeUndefined();
     expect(create).toHaveBeenCalledTimes(1);
   });
 
@@ -126,7 +171,7 @@ describe('提取页的组件构成', () => {
     expect(code).not.toMatch(/\bconfirm\(/);
   });
 
-  it('页面标题 MUST 是 `Time Lens — JSON`', () => {
-    expect(source).toContain('Time Lens — JSON');
+  it('页面标题 MUST 是 `Time Lens — JSON Timestamp Converter`', () => {
+    expect(source).toContain('Time Lens — JSON Timestamp Converter');
   });
 });

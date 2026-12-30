@@ -326,6 +326,41 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 **Checkpoint**: 用户故事 6 可独立验收 —— 弹窗里的 JSON 入口点得开，提取页是 shadcn 组件，行为零回归
 
+> ⚠️ **Phase 8.5 追加**：US6 的入口形态在本轮之后**已变**（JSON 按钮 → 「扩展」下拉菜单）→ 见下方 Phase 8.5。
+
+---
+
+## Phase 8.5: 「扩展」下拉菜单入口 + 菜单项改名 + 新标签页开在当前标签页右边（2026-12-30 · 用户拍板）
+
+**Goal**: 弹窗头部的入口从「一个直接开页面的 JSON 按钮」改成「**一个代表扩展的下拉菜单**」（lucide `Blocks`，名称 `Extensions`）；菜单里那一项叫 `JSON Timestamp Converter`（比「JSON」更容易懂）；点它开出的新标签页 MUST 开在**当前标签页的右边**，MUST NOT 落在窗口末尾。
+
+**Independent Test**: 打开弹窗 → 头部看到一个方块图标（悬停显示 `Extensions`）→ 点开是一张菜单 → 点 `JSON Timestamp Converter` → 新标签页**紧挨着当前标签页**打开，标题是 `Time Lens — JSON Timestamp Converter`。
+
+> ⚠️ **本阶段推翻的已定裁决**（Q17 / Q18 的措辞部分）：
+> 1. 入口**不再**代表某一个功能，而是代表**扩展本身** → 图标 `Braces` → `Blocks`；
+> 2. 入口名称 `JSON` → `Extensions`；菜单项 / 页面标题 / README 清单项 → `JSON Timestamp Converter`；
+> 3. 入口点击**不再**直接开页面，而是先开**下拉菜单**（菜单项**数据驱动**，后续加功能 = 加一项）；
+> 4. 新标签页位置：窗口末尾 → **当前标签页的右边**（`index` = 当前活动标签页下标 + 1）。
+>
+> **为什么用 `Popover` 而不是 Radix `DropdownMenu`**：`DropdownMenu` 与 `Dialog` / `Select`
+> 一样**强制包 `RemoveScroll`** → 往 `body` 注入 `overflow:hidden !important` →
+> 冻结滚动、改写文档宽度（契约约束 31 / 32 记录过的真实故障）；`Popover` 默认
+> `modal={false}` → **不改 `body`**，且仓库**已有**这个依赖 → **零新依赖**（原则十一 / 原则四）。
+
+- [X] T080 [P] 创建 `src/components/ExtensionsMenu.tsx`：头部触发按钮（`Button` 的 `ghost` / `icon-sm` 变体 + lucide **`Blocks`** 图标 + shadcn `Tooltip` 文本 **`Extensions`** + `aria-label="Extensions"` + `aria-haspopup="menu"`）+ **下拉菜单**（Radix `Popover` 承载，`role="menu"` + `role="menuitem"`，方向键 `ArrowUp` / `ArrowDown` / `Home` / `End` 在菜单项间移动，打开即聚焦第一项，`Esc` 关闭）；菜单项 MUST **数据驱动**（`MENU_ITEMS` 数组，当前只有 `JSON Timestamp Converter` → `openJsonPage()`）；MUST NOT 新增依赖
+- [X] T081 修改 `src/popup.tsx` 的头部：用 `<ExtensionsMenu />` 替换原来的 JSON 图标按钮（**位置不变**：品牌名右侧、齿轮旁）；移除 `Braces` 与 `openJsonPage` 的导入（`Tooltip` / `TooltipTrigger` / `TooltipContent` 随之不再被 `popup.tsx` 直接使用 → 一并移除该导入）
+- [X] T082 修改 `src/shared/json-page.ts`：`openJsonPage()` 改为**先 `await chrome.tabs.query({ active: true, currentWindow: true })`** 取当前活动标签页下标，再用 `chrome.tabs.create({ url, active: false, index })` 把新标签页开在**当前标签页的右边**；查不到（查询失败 / 没有活动标签页）时 MUST **回退到「窗口末尾打开」**（MUST NOT 因此打不开页面）；MUST NOT 新增 `tabs` 权限（`index` 不受该权限管辖 → 权限画像不变）；函数改为**异步**（调用方 MUST `void openJsonPage()`）
+- [X] T083 修改 `src/tabs/json.tsx`：页面标题 `Time Lens — JSON` → `Time Lens — JSON Timestamp Converter`
+- [X] T084 修改 `tests/unit/json-entry-reachable.test.ts`：可达性测试改为走**完整三段**（触发器 → 菜单 → 菜单项 → 页面）；断言「点触发器只开菜单、MUST NOT 直接开页面」+ 菜单项名 `JSON Timestamp Converter` + `chrome.tabs.create` 的 URL / `active: false` / `index`（= 当前下标 + 1）+ 菜单打开即聚焦第一项 + 方向键导航
+- [X] T085 修改 `tests/unit/json-page.test.ts`：`openJsonPage()` 的用例改 `await`；补「开在当前标签页右边」断言 + 「查不到 / 查询失败 → 回退到窗口末尾」两个用例；页面标题断言同步为 `Time Lens — JSON Timestamp Converter`
+- [X] T086 修改 `README.md`：功能清单项 `Extract from JSON` → `JSON Timestamp Converter`（MUST NOT 撑破 `wc -c README.md` ≤ 7,247 B 的篇幅门禁）
+- [X] T087 同步文档口径：`contracts/json-page.md`（§0 命名表 / §1.1 形态 / §1.2 开法（J4 / J5）/ §1.3 可达性 / §1.4 菜单结构 / §2 页面构成 / §4 验收 + §6 落地记录）+ `contracts/readme-structure.md`（§2 第 9 项）+ `spec.md`（澄清表 11–14 / Q17 / Q18 追加裁决 / US6 描述与验收场景 / FR-023a / FR-051 / FR-052 / SC-026 / README 清单表）+ `plan.md`（批次 ③ 勘误注 + Project Structure）+ `research.md`（D8 勘误注）
+- [X] T088 全量回归门禁（章程工作流 §6）：`pnpm typecheck` → **0 errors**；`pnpm lint` → **0 warnings**；`pnpm test` → **全过**（49 个文件 / 698 个用例）；`pnpm build` → 成功；`manifest.json` 的 `permissions` MUST NOT 增加（仍为 `["storage"]`）
+- [X] T089 [P] 菜单的**视觉规格**调研与落地（用户反馈「下拉后的菜单样式有点不像菜单」）：拉取 shadcn 官方 registry 的 `DropdownMenu` 源码逐条比对 → 改 `src/components/ExtensionsMenu.tsx`：面板宽度改 **`w-max` + `min-w-[13rem]`**（MUST NOT 写死宽面板）、菜单项改 **`text-sm` / `rounded-sm` / `px-2 py-1.5` / 16px 图标**、投影改 **`shadow-lg`**（shadcn 默认的 `shadow-md` 太弱 → 菜单贴在画布上）、面板 `role="menu"`（覆盖 Radix `Popover` 默认的 `dialog`）；留 `specs/005-brand-refresh/preview/menu/`（浅色 + 深色对照图 + 决定清单，CSS 取自**真实构建产物**）
+- [X] T090 [P] 菜单改按 **macOS 系统菜单**的规格重做（用户 2026-12-30 拍板「仿照 macOS 的菜单做」）：查 Apple HIG / AppKit 的系统菜单度量 → 在 `src/style.css` 新增 **5 个 `--menu-*` 令牌**（浅/深两档：`--menu-surface` 半透明面 / `--menu-foreground` / `--menu-border` 发丝描边 / `--menu-highlight` 内缩胶囊高亮 / `--menu-shadow` 深投影）；`src/components/ExtensionsMenu.tsx` 的面板改 **`rounded-[10px]` + `backdrop-blur-xl` + `p-[5px]`**，菜单项改 **`text-[13px]` + `leading-[17px]` + `py-[2px]` + `rounded-[4px]` + `px-[6px]`**（≈21px 行高、13px 文字、内缩 5px 的圆角胶囊高亮）；面板最小宽 **200px**（`min-w-[12.5rem]`）；高亮底色用**中性**（浅色黑 8% / 深色白 14%，MUST NOT 用品牌蓝 —— 那是 macOS 右键菜单的样式，用户拍板选中性）；⚠️ 透明度 MUST **烘进令牌**（Tailwind 的颜色是 `hsl(var(--x))`、无 `<alpha-value>` 占位 → 组件里的 `/0.78` 修饰符不生效）
+
+**Checkpoint**: 「扩展」下拉菜单点得开、菜单项名字说得清、新标签页紧挨着当前标签页开、**观感是 macOS 的菜单**（不是面板、不是列表）
+
 ---
 
 ## Phase 9: Polish & Cross-Cutting Concerns

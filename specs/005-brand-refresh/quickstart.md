@@ -336,11 +336,14 @@ performance.getEntriesByName('overlay')[0].duration;   // MUST ≤ 100
 
 | # | 步骤 | 期望 |
 |---|------|------|
-| 1 | 打开弹窗 | **一眼看到**头部有一个 **JSON** 图标按钮（品牌名右侧、齿轮旁） |
-| 2 | 悬停 | tooltip 显示 **JSON** |
-| 3 | 点它 | **新标签页**打开；**当前标签页不被切换** |
-| 4 | 新标签页的标题 | `Time Lens — JSON` |
-| 5 | 页首说明 | 说清「粘贴 JSON → 表达式指出时间戳位置 → 按时区列表逐个转换」 |
+| 1 | 打开弹窗 | **一眼看到**头部有一个**方块图标**按钮（lucide `Blocks`，品牌名右侧、齿轮旁） |
+| 2 | 悬停 | tooltip 显示 **Extensions** |
+| 3 | 点它 | 展开一张**下拉菜单**（`role="menu"`）；MUST NOT 直接开页面 |
+| 4 | 菜单项 | 只有一项：**JSON Timestamp Converter** |
+| 5 | 点那一项 | **新标签页**打开；**当前标签页不被切换**；新标签页开在**当前标签页的右边**（紧挨着，MUST NOT 落在窗口末尾） |
+| 6 | 键盘 | 菜单打开即聚焦第一项；`ArrowUp` / `ArrowDown` 可在菜单项间移动；`Esc` 关闭 |
+| 7 | 新标签页的标题 | `Time Lens — JSON Timestamp Converter` |
+| 8 | 页首说明 | 说清「粘贴 JSON → 表达式指出时间戳位置 → 按时区列表逐个转换」 |
 
 ### 4.2 提取页（SC-028 / SC-029 / SC-030）
 
@@ -362,6 +365,7 @@ performance.getEntriesByName('overlay')[0].duration;   // MUST ≤ 100
 ```bash
 pnpm test -- json-page json-entry-reachable
 #   → MUST 有「点入口真能打开提取页」的用例（不是只测「按钮渲染出来了」）
+#   → 2026-12-30 起，这条链是 **触发器 → 菜单 → 菜单项 → 页面**（三段都要走通）
 ```
 
 ### 4.4 措辞清查（SC-027）
@@ -386,8 +390,11 @@ find src tests -iname "*batch*"
 | 组件构成 | 无裸 `<textarea>` / `<table>` | 单测守门（`json-page.test.ts`）全过 | ✅ |
 | 权限画像 | 未变 | `permissions = ["storage"]` | ✅ |
 
-> **入口的位置**：弹窗**头部**，品牌名右侧、齿轮按钮旁；图标是 lucide `Braces`，
-> tooltip 与 `aria-label` 都是 `JSON`。
+> **入口的位置**：弹窗**头部**，品牌名右侧、齿轮按钮旁。
+> ⚠️ **2026-12-30 更新（Phase 8.5）**：图标从 lucide `Braces` 改成 **`Blocks`**
+> （代表扩展本身），tooltip 与 `aria-label` 都是 **`Extensions`**；
+> 点开是**下拉菜单**，菜单项叫 **`JSON Timestamp Converter`**；
+> 新标签页开在**当前标签页的右边**。
 >
 > **执行按钮**是主色 `#0A84FF`（FR-009 / SC-003 的主色落点之一）。
 

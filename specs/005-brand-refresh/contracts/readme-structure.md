@@ -54,7 +54,7 @@
 | 6 | **Double-click any timestamp** | 页面上双击或选中文本，浮层立刻出现 |
 | 7 | **Full format** | UTC 偏移 + IANA 标识 + 可读地名 |
 | 8 | **Pin several at once** | 最多同时固定 5 个浮层，双击新时间戳不会顶掉已固定的那些 —— 方便把几个时间戳并排对照 |
-| 9 | **Extract from JSON** | 从一段 JSON 里用一条 JMESPath 表达式把时间戳挑出来，按你配置的时区列表逐个转换 |
+| 9 | **JSON Timestamp Converter** | 从一段 JSON 里用一条 JMESPath 表达式把时间戳挑出来，按你配置的时区列表逐个转换 |
 | 10 | **On by default everywhere** | 默认全站启用，可逐站点关停（关停清单跨设备同步） |
 
 ---

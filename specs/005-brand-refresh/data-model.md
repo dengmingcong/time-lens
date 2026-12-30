@@ -215,7 +215,7 @@
 
 ```text
 JsonPage
-├── Header                    h1「Time Lens — JSON」+ 说明 + 「会话只在标签页内」
+├── Header                    h1「Time Lens — JSON Timestamp Converter」+ 说明 + 「会话只在标签页内」
 ├── Card「Input」
 │   ├── Textarea               JSON 输入（shadcn）
 │   ├── InputGroup             表达式输入 + 执行按钮

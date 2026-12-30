@@ -191,7 +191,7 @@ export default function JsonPage(): React.JSX.Element {
   return (
     <div className="mx-auto flex min-h-screen max-w-5xl flex-col gap-4 bg-muted p-6 text-foreground">
       <header className="flex flex-col gap-1">
-        <h1 className="text-lg font-semibold">Time Lens — JSON</h1>
+        <h1 className="text-lg font-semibold">Time Lens — JSON Timestamp Converter</h1>
         <p className="text-sm text-muted-foreground">
           Paste JSON, point at the timestamps with one JMESPath expression, and convert each of them
           through the time-zone list you configured.

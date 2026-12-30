@@ -35,8 +35,8 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 | 8 | README | 7.2KB / 11 个章节，5 个逐功能长文小节，**零张图片** | **落地页**：图标 + 截图 + 能力 10 条 + 交互 14 条，篇幅不增 |
 | 9 | 页面内浮层 | 手写 DOM + 独立样式表，文字按钮排在行下方 | **React + shadcn/ui**，图标按钮，行内复制，右上角浮层操作 |
 | 10 | 浮层里的时间戳 | —— | **无需改动**（当前本来就没有显示 Unix 时间戳） |
-| 11 | 「批量转换」入口 | **v0.4.0 重建弹窗时掉了**（`openBatchPage()` 还在，但没人调用） | 弹窗头部加 **JSON** 图标入口 |
-| 12 | 该功能的命名 | 「批量转换 / Batch conversion」 | **JSON**（从 JSON 中提取） |
+| 11 | 「批量转换」入口 | **v0.4.0 重建弹窗时掉了**（`openBatchPage()` 还在，但没人调用） | 弹窗头部加 **「扩展」下拉菜单入口**（点开是菜单，菜单里列功能页） |
+| 12 | 该功能的命名 | 「批量转换 / Batch conversion」 | **JSON Timestamp Converter**（从 JSON 中提取时间戳并转换） |
 | 13 | 提取页的样式 | 裸 `<textarea>` + 裸 `<table>` | 补齐 shadcn `Textarea` + `Table` 整页重做 |
 
 **本规格只定义「用户可见的结果与约束」，不定义视觉稿。** 具体实现（图标文件处理、
@@ -58,8 +58,8 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 | 10 | 浮层的按钮行：改样式 + 放右上角 + 用图标 | FR-027、FR-028 |
 | 11 | 去掉浮层级复制按钮，改为每个时区行一个复制按钮 | FR-030、FR-031 |
 | 12 | 浮层样式统一 shadcn 组件 | FR-029、FR-033 ~ FR-039（经 Q11 裁决：React + shadcn 挂进现有 closed shadow root） |
-| 13 | 「JSON」入口放回弹窗 | FR-051、FR-052 |
-| 14 | 该功能改名为「从 JSON 中提取」 | FR-053、FR-054 |
+| 13 | 「扩展」下拉菜单入口放回弹窗 | FR-051、FR-052 |
+| 14 | 该功能改名为「JSON Timestamp Converter」 | FR-053、FR-054 |
 | 15 | 提取页用新组件重做 | FR-055、FR-056、FR-058 |
 
 ## 澄清记录
@@ -318,14 +318,26 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   ⚠️ **必须补上可发现性**：这个入口当初就是「找不到」的，
   做成无文字的图标按钮 MUST 同时具备
   ① **悬停 tooltip 显示完整名称**、② **无障碍名称**、
-  ③ **语义上 unmistakably 的图标**（JSON / 花括号意象）。
+  ③ **语义上 unmistakably 的图标**。
   MUST NOT 做成「只有图标、悬停也不说是什么」的按钮 —— 那等于把同一个坑再挖一遍。
+
+  > ⚠️ **2026-12-30 追加裁决**：入口不再代表某一个功能，而是代表**扩展本身**
+  > （lucide `Blocks` = 一组可插拔的模块）→ 点开是**下拉菜单**，
+  > 菜单里列的是扩展**单独打开的功能页**。后续加功能 = 往菜单里加一项。
 - **Q18 — 这个功能叫什么？** → **就叫「JSON」**（用户拍板，极简）。
   各个承载面上的具体措辞：
   - 入口图标按钮的 tooltip 与无障碍名称：`JSON`
   - 页面标题：`Time Lens — JSON`（沿用现有 `Time Lens — Batch conversion` /
     `Time Lens — Format tokens` 的命名格式）
   - README 功能清单项的小标题：`JSON`
+
+  > ⚠️ **2026-12-30 追加裁决（用户）**：「JSON」这个名字**太短、不够容易懂** →
+  > 改成 **`JSON Timestamp Converter`**；入口按钮本身改叫 **`Extensions`**
+  > （代表扩展，点开是下拉菜单）。三个承载面同步：
+  > - 入口图标按钮的 tooltip 与无障碍名称：`Extensions`
+  > - 下拉菜单项：`JSON Timestamp Converter`
+  > - 页面标题：`Time Lens — JSON Timestamp Converter`
+  > - README 功能清单项的小标题：`JSON Timestamp Converter`
   - **说明文字**承担完整语义：「粘贴 JSON，用一条 JMESPath 表达式指出时间戳所在
     的位置，按你配置的时区列表逐个转换」—— 名字极简，描述补足。
 
@@ -570,7 +582,8 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 ### 用户故事 6 — 从 JSON 里把时间戳挑出来（优先级：P2）
 
 用户手里有一段 JSON —— 一份接口响应、一段日志。他打开扩展弹窗，头部有一个
-**JSON** 按钮；点它开出一个页面，页面标题就叫 **JSON**：他粘贴 JSON，
+**「扩展」按钮**；点开是一张**下拉菜单**，菜单里选 `JSON Timestamp Converter`
+就开出一个页面，页面标题就叫 **JSON Timestamp Converter**：他粘贴 JSON，
 写一条表达式指出时间戳在哪个字段，页面把挑出来的每个时间戳，
 按他配置的时区列表**逐个转成当地时间**，排成一张表；他要哪一行，
 点那一行的复制图标就走。
@@ -579,25 +592,28 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
 重建弹窗时掉了** —— 用户根本找不到它。而它的真实用途是「从一大坨 JSON 里
 把时间戳挑出来」，叫「批量转换」会让人以为是另一种功能。
 
-**独立测试**：从弹窗头部点 JSON 入口 → 在打开的页面粘贴 JSON + 表达式 →
+**独立测试**：从弹窗头部点「扩展」→ 菜单里选 `JSON Timestamp Converter`
+→ 在打开的页面粘贴 JSON + 表达式 →
 看到结果表 → 复制其中一行。不需要改动任何设置。
 
 **验收场景**：
 
 1. **Given** 用户打开扩展弹窗，**When** 他看向头部，**Then** MUST 能看到
-   一个 **JSON** 入口；悬停 MUST 显示它的名称。
-2. **Given** 用户点了 JSON 入口，**When** 新标签页打开，**Then** 页面标题
-   MUST 是 `Time Lens — JSON`，页面上 MUST 说清「粘贴 JSON → 表达式指出
-   时间戳位置 → 按时区列表逐个转换」。
-3. **Given** 用户在提取页粘贴了一段 JSON 并写了表达式，**When** 他执行，
+   一个 **「扩展」入口**；悬停 MUST 显示它的名称（`Extensions`）。
+2. **Given** 用户点了「扩展」入口，**When** 下拉菜单展开，**Then** 菜单里
+   MUST 有 `JSON Timestamp Converter` 一项。
+3. **Given** 用户点了那一项，**When** 新标签页打开，**Then** 页面标题
+   MUST 是 `Time Lens — JSON Timestamp Converter`，页面上 MUST 说清「粘贴 JSON → 表达式指出
+   时间戳位置 → 按时区列表逐个转换」；且新标签页 MUST 开在**当前标签页的右边**。
+4. **Given** 用户在提取页粘贴了一段 JSON 并写了表达式，**When** 他执行，
    **Then** 结果 MUST 以表格呈现，每行一个时间戳 + 各时区的当地时间。
-4. **Given** 结果表里有若干行，**When** 用户点某一行末尾的复制图标，
+5. **Given** 结果表里有若干行，**When** 用户点某一行末尾的复制图标，
    **Then** 剪贴板内容 MUST 等于该行显示的文本。
-5. **Given** 用户点 JSON 入口，**When** 观察当前标签页，**Then** 当前标签页
+6. **Given** 用户点菜单里的那一项，**When** 观察当前标签页，**Then** 当前标签页
    MUST **不被切换**（新标签页后台打开，弹窗照常销毁是预期行为）。
-6. **Given** 用户写的表达式不合法，**When** 他执行，**Then** MUST 给英文内联
+7. **Given** 用户写的表达式不合法，**When** 他执行，**Then** MUST 给英文内联
    错误提示，MUST NOT 清空已粘贴的 JSON。
-7. **Given** 用户浏览扩展的任何界面，**When** 他找这个功能的名称，
+8. **Given** 用户浏览扩展的任何界面，**When** 他找这个功能的名称，
    **Then** MUST NOT 出现「批量转换 / Batch conversion」这个说法。
 
 ### 边界情况
@@ -736,7 +752,7 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   Two-way conversion · Two input modes · Up to 4 time zones ·
   Multi-dimensional search · Your own date & time formats ·
   Double-click any timestamp · Full format · Pin several at once ·
-  Extract from JSON · On by default everywhere。
+  JSON Timestamp Converter · On by default everywhere。
 - **FR-023b**: 交互细节 MUST 收录以下 14 项：
   Jump to now · Digit counter · Enter commits · Native date & time picker ·
   Continent grouping + Recent · Drag to reorder · Delete in place ·
@@ -818,11 +834,14 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   MUST NOT 自动错开。
 - **FR-050**: 浮层 MUST NOT 新增「关闭全部固定浮层」这类批量入口；
   清理 MUST 靠各自的关闭按钮。
-- **FR-051**: 弹窗**头部** MUST 提供「JSON」入口（图标按钮），点击 MUST 在
-  新标签页打开提取页；MUST 复用现有 `openBatchPage()` 的打开方式
-  （`chrome.tabs.create` + `active: false`）。
-- **FR-052**: 该入口 MUST 带 **tooltip 显示完整名称**与**无障碍名称**，
-  图标 MUST 是 JSON / 花括号意象（语义 unmistakable）；
+- **FR-051**: 弹窗**头部** MUST 提供「**扩展**」入口（图标按钮，lucide `Blocks`），
+  点击 MUST 打开一张**下拉菜单**；菜单项 MUST 是扩展**单独打开的功能页**
+  （当前只有 `JSON Timestamp Converter`），点它 MUST 在新标签页打开该页；
+  MUST 复用现有 `openBatchPage()` 的打开方式（`chrome.tabs.create` +
+  `active: false`），且新标签页 MUST 开在**当前标签页的右边**
+  （`index` = 当前活动标签页下标 + 1，MUST NOT 落在窗口末尾）。
+- **FR-052**: 该入口 MUST 带 **tooltip 显示完整名称**与**无障碍名称**
+  （`Extensions`），图标 MUST 是「一组可插拔的模块」意象（语义 unmistakable）；
   MUST NOT 做成「只有图标、悬停也不说是什么」的按钮。
 - **FR-053**: 「批量转换 / Batch conversion」这个措辞 MUST 从**全项目**消失
   —— 入口、页面标题、页面说明、README、CHANGELOG 的本轮条目 MUST 统一改用
@@ -918,7 +937,9 @@ TimeLens v0.4.0 已交付（见 `specs/001-create-timelens/`、`specs/002-v2-def
   MUST NOT 成比例增长 —— 抽查 DOM 与内存，不出现 5 份重复的观察器或样式副本。
 - **SC-025**: 多浮层共存时，点击任意一个浮层 MUST NOT 被误判为「一次新选择」
   —— 点第 2 个浮层，MUST NOT 冒出第 6 个浮层。
-- **SC-026**: 打开弹窗 MUST 能一眼看到「JSON」入口；悬停 MUST 显示名称；
+- **SC-026**: 打开弹窗 MUST 能一眼看到「扩展」入口；悬停 MUST 显示名称；
+  点开 MUST 是一张下拉菜单（`role="menu"`），菜单项 MUST 名为
+  `JSON Timestamp Converter`；
   点击 MUST 打开提取页（新标签页，不激活当前标签页）。
 - **SC-027**: 全项目（界面文案、README、CHANGELOG 本轮条目）MUST NOT 再出现
   「Batch conversion / 批量转换」；逐处检索确认。
@@ -1101,7 +1122,7 @@ build/…/gen-assets/icon*.png    ← 扩展清单里的图标
 | 6 | Double-click any timestamp | 页面上双击或选中文本，浮层立刻出现 | 原 18 |
 | 7 | Full format | UTC 偏移 + IANA 标识 + 可读地名 | 原 19 |
 | 8 | Pin several at once | 最多同时固定 5 个浮层，双击新时间戳不会顶掉已固定的那些 —— 方便把几个时间戳并排对照 | 原 21 |
-| 9 | Extract from JSON | 从一段 JSON 里用一条 JMESPath 表达式把时间戳挑出来，按你配置的时区列表逐个转换 | 原 22 |
+| 9 | JSON Timestamp Converter | 从一段 JSON 里用一条 JMESPath 表达式把时间戳挑出来，按你配置的时区列表逐个转换 | 原 22 |
 | 10 | On by default everywhere | 默认全站启用，可逐站点关停（关停清单跨设备同步） | 原 24 |
 
 ### 交互细节（16 个原始能力，14 条）

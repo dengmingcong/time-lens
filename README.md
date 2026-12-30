@@ -20,7 +20,7 @@ shows that moment in the time zones you follow — no reload, no copy-paste into
 - **Double-click any timestamp** — Double-click or select a timestamp on any page and the overlay appears right where you were reading.
 - **Full format** — Every time reads UTC offset + IANA id + a readable place name.
 - **Pin several at once** — Keep up to 5 overlays pinned at the same time; double-clicking a new timestamp never pushes out the pinned ones, so moments can be compared side by side.
-- **Extract from JSON** — Point a JMESPath expression at a JSON payload and every timestamp it finds is converted through your own time-zone list.
+- **JSON Timestamp Converter** — Point a JMESPath expression at a JSON payload and every timestamp it finds is converted through your own time-zone list.
 - **On by default everywhere** — Enabled on every site out of the box; switch it off per site and that list follows your browser's own sync.
 
 ## Interaction details

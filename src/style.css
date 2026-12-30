@@ -56,6 +56,25 @@
     --input: 0 0% 89.8%;
     --ring: 0 0% 44.1%;
 
+    /*
+     * 「扩展」下拉菜单 —— **macOS 菜单**的材质与度量（Phase 8.5 / T073）。
+     *
+     * 规格取自 macOS Big Sur 起的系统菜单（Apple HIG / AppKit）：
+     * - 菜单文字 **13px**、行高 **22px**；
+     * - 高亮是**内缩的圆角胶囊**（不是通栏色块）；
+     * - 面板是**半透明毛玻璃 + 发丝描边 + 深投影**；
+     * - 面板最小宽度 **200px**（AppKit 菜单的最小宽度）。
+     *
+     * ⚠️ 透明度**烘进令牌里**（`H S% L% / A`）—— Tailwind 的颜色是
+     *   `hsl(var(--x))` 形式（没有 `<alpha-value>` 占位）→ 组件里写
+     *   `/0.78` 这样的修饰符**不生效**，只能把 alpha 写进令牌。
+     */
+    --menu-surface: 0 0% 100% / 0.78;
+    --menu-foreground: 0 0% 3.9%;
+    --menu-border: 0 0% 0% / 0.12;
+    --menu-highlight: 0 0% 0% / 0.08;
+    --menu-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.28), 0 0 0 0.5px rgb(0 0 0 / 0.12);
+
     --radius: 0.625rem;
     --radius-xl: calc(var(--radius) + 4px);
     --radius-2xl: calc(var(--radius) + 8px);
@@ -113,6 +132,13 @@
       --border: 0 0% 24%;
       --input: 0 0% 24%;
       --ring: 0 0% 83.1%;
+
+      /* 「扩展」下拉菜单的深色档（macOS 菜单材质，Phase 8.5 / T073）。 */
+      --menu-surface: 0 0% 15.5% / 0.78;
+      --menu-foreground: 0 0% 98%;
+      --menu-border: 0 0% 100% / 0.14;
+      --menu-highlight: 0 0% 100% / 0.14;
+      --menu-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.55), 0 0 0 0.5px rgb(255 255 255 / 0.12);
     }
   }
 
