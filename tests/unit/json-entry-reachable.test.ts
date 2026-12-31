@@ -183,3 +183,87 @@ describe('弹窗头部的「扩展」入口', () => {
     expect(item).toHaveFocus();
   });
 });
+
+/**
+ * 菜单的**视觉规格**（用户 2026-12-31 拍板，推翻 T090 的 macOS 毛玻璃菜单）。
+ *
+ * 回归的理由：上一版是半透明面 + 毛玻璃 → 弹窗里「www.epochconverter…」那行字、
+ * 说明文字与开关**全从菜单底下透出来**，与弹窗里其它实心白卡片对比特别乱。
+ * 这三条断言把「实心 / 利落 / 有归属感」钉死，MUST NOT 回退到半透明。
+ */
+describe('「扩展」菜单的视觉规格', () => {
+  it('面板 MUST 是**实心纯白**（MUST NOT 半透明、MUST NOT 毛玻璃）', async () => {
+    const user = userEvent.setup();
+    renderPopup();
+
+    await openMenu(user);
+
+    const panel = screen.getByRole('menu');
+    const className = panel.getAttribute('class') ?? '';
+    expect(className).toContain('bg-white');
+    expect(className).not.toContain('backdrop-blur');
+    // 透明度要么烘进令牌、要么写成修饰符 —— 两种都不允许再出现
+    expect(className).not.toMatch(/\/0\.\d+/);
+  });
+
+  it('面板 MUST 与弹窗卡片同款：rounded-xl + 细灰描边 + 两层阴影 + p-1.5', async () => {
+    const user = userEvent.setup();
+    renderPopup();
+
+    await openMenu(user);
+
+    const className = screen.getByRole('menu').getAttribute('class') ?? '';
+    expect(className).toContain('rounded-xl');
+    expect(className).toContain('border-[#E5E7EB]');
+    expect(className).toContain('p-1.5');
+    expect(className).toContain('shadow-[0_8px_24px_-4px_rgba(15,23,42,0.12)');
+  });
+
+  it('菜单项 MUST 是 13px / medium / #18181B，悬停与键盘焦点共用 #F4F4F5', async () => {
+    const user = userEvent.setup();
+    renderPopup();
+
+    await openMenu(user);
+
+    const item = await screen.findByRole('menuitem', { name: 'JSON Timestamp Converter' });
+    const className = item.getAttribute('class') ?? '';
+    expect(className).toContain('text-[13px]');
+    expect(className).toContain('font-medium');
+    expect(className).toContain('text-[#18181B]');
+    expect(className).toContain('rounded-lg');
+    expect(className).toContain('px-2.5');
+    expect(className).toContain('py-2');
+    expect(className).toContain('hover:bg-[#F4F4F5]');
+    expect(className).toContain('focus:bg-[#F4F4F5]');
+  });
+
+  it('菜单项行尾 MUST 有一枚淡色 `↗`（提示会开新标签页），且 MUST aria-hidden', async () => {
+    const user = userEvent.setup();
+    renderPopup();
+
+    await openMenu(user);
+
+    const item = await screen.findByRole('menuitem', { name: 'JSON Timestamp Converter' });
+    const arrow = item.querySelector('svg:last-of-type');
+    expect(arrow).not.toBeNull();
+    expect(arrow).toHaveAttribute('aria-hidden', 'true');
+    expect(arrow?.getAttribute('class') ?? '').toContain('text-[#9CA3AF]');
+    // 箭头是这一行的**最后一个**元素 → 靠 `ml-auto` 贴右缘
+    expect(item.lastElementChild).toBe(arrow);
+    expect(arrow?.getAttribute('class') ?? '').toContain('ml-auto');
+  });
+
+  it('触发按钮**打开时** MUST 有激活底色（关闭时 MUST NOT 有）', async () => {
+    const user = userEvent.setup();
+    renderPopup();
+
+    const trigger = await screen.findByRole('button', { name: 'Extensions' });
+    expect(trigger.getAttribute('class') ?? '').not.toContain('bg-[#F4F4F5]');
+
+    await openMenu(user);
+
+    expect(
+      screen.getByRole('button', { name: 'Extensions' }).getAttribute('class') ?? '',
+    ).toContain('bg-[#F4F4F5]');
+  });
+});
