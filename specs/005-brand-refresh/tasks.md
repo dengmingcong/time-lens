@@ -437,6 +437,27 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 ---
 
+## Phase 13: 「扩展」菜单改回实心卡片风格 + 提取页左右默认占比（2026-12-31 · 用户拍板）
+
+**Goal**: ① 「扩展」下拉菜单与弹窗里的卡片**同款**（实心纯白 / 12px 档圆角 / 细灰描边 / 一层景深阴影），
+触发按钮**打开时有激活底色**，菜单项行尾一枚淡色 `↗` 提示「会开新标签页」；
+② JSON 提取页左右分栏的**默认**占比从 44 : 56 改为 **6 : 4**。
+
+> ⚠️ **本阶段推翻 T090**（macOS 毛玻璃菜单：半透明面 + `backdrop-blur-xl` + `rounded-[10px]` + 内缩胶囊高亮）
+> —— 用户 2026-12-31 指出三处问题：① 底色半透明 → 下面的 `www.epochconverter…`、说明文字与开关**全透出来**；
+> ② 阴影与描边不够实、圆角偏大（胶囊感重）；③ 触发按钮**没有激活态**，菜单与按钮像飘在一起的两个元素。
+> `--menu-*` 五个令牌随之**不再被引用**（仍留在 `src/style.css` → 清理待用户确认，不在本阶段顺手删）。
+>
+> ⚠️ 深色档（用户 2026-12-31 拍板「浅色照抄 + 深色给等价实心档」）：面 `#272727`（= 弹窗深色卡片）、
+> 描边 `#3D3D3D`、文字 `#FAFAFA`、悬停/焦点 `#383838`、箭头 `#A6A6A6` —— **同样实心不透明**。
+
+- [X] T121 改 `src/components/ExtensionsMenu.tsx`：面板 `bg-white`（**绝不透明**，MUST NOT 再有 `backdrop-blur` / 任何 alpha）+ `rounded-xl` + `border border-[#E5E7EB]` + `shadow-[0_8px_24px_-4px_rgba(15,23,42,0.12),0_2px_6px_rgba(15,23,42,0.06)]` + `p-1.5`；菜单项 `text-[13px] font-medium text-[#18181B]` + `rounded-lg px-2.5 py-2` + 悬停与键盘焦点共用 `#F4F4F5`；行尾 `↗`（lucide `ArrowUpRight`：`ml-auto` + `text-[#9CA3AF]` + `aria-hidden`，MUST NOT 污染无障碍名称）；触发按钮**打开时**补 `bg-[#F4F4F5] rounded-md`（用 React 的 `open` 状态给类名，MUST NOT 靠 `data-[state=open]:` —— 该按钮同时挂 Tooltip 与 Popover 两层 `data-state`，谁赢取决于 Slot 合并顺序）；`sideOffset={6}` ≡ `mt-1.5`（右对齐贴合触发按钮下方）；菜单项 `opensInNewTab` 仍是**数据驱动**（加一项 = 加一行）
+- [X] T122 补回归断言：`tests/unit/json-entry-reachable.test.ts` 新增 5 条 —— 面板 MUST `bg-white` 且 MUST NOT `backdrop-blur` / alpha；面板 `rounded-xl` + `border-[#E5E7EB]` + `p-1.5` + 那层阴影；菜单项 13px / medium / `#18181B` / `rounded-lg` / `px-2.5 py-2` / hover+focus `#F4F4F5`；行尾 `↗` 是这一行**最后一个**元素且 `aria-hidden`；触发器**打开时**有 `#F4F4F5`、**关闭时**没有
+- [X] T123 改 `src/tabs/json.tsx` 的 `DEFAULT_LEFT_PCT` **44 → 60**（左 6 右 4；双击分隔条回到 60%），并同步 `src/tabs/json.css` 的 `--left-pane-pct` 兜底值 **44% → 60%**；拖拽范围（`MIN_LEFT_PX = 280` / `MAX_LEFT_RATIO = 0.65`）与「会话只存内存」**不变**
+- [X] T124 全量回归门禁：`tsc --noEmit` → 0 errors；`eslint .` → 0 warnings；`vitest run` → **51 个文件 / 747 个用例全过**；`plasmo build` → 成功；产物 CSS 里 MUST 能查到 `.bg-white` / `.border-\[\#E5E7EB\]` / 那两层阴影 / `dark:` 等价档（证明 Tailwind 真的生成了这些任意值类，MUST NOT 只看源码里的类名）；`manifest.json` 的 `permissions` 仍为 `["storage"]`
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
