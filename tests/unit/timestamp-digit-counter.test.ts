@@ -188,6 +188,18 @@ describe('ConverterInput —— 位数计数器', () => {
     expect(input?.getAttribute('title')).toContain('13-digit');
   });
 
+  it('说明文字 MUST NOT 把行高压到 `leading-none`（否则 g 的下伸部会被裁掉）', () => {
+    const { container } = renderInput('1765900000');
+
+    const note = container.querySelector('[data-testid="timestamp-digit-note"]');
+    expect(note).not.toBeNull();
+    // 2026-12-31 用户反馈：「输入框后面的 10 digits 中的 g 有一部分被遮挡了」。
+    // `leading-none` = 行盒 10px < 字体所需 12px → 纵向溢出 1px 被 `truncate` 的
+    // `overflow: hidden` 裁掉。行高 MUST ≥ 12px。
+    expect(note?.getAttribute('class')).not.toContain('leading-none');
+    expect(note?.getAttribute('class')).toContain('leading-[1.3]');
+  });
+
   it('位置 MUST 是**固定**的（不随输入内容左右移动）', () => {
     const first = renderInput('1765900000');
     const column = first.container

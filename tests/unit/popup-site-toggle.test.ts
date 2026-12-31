@@ -121,6 +121,21 @@ describe('SiteSwitch', () => {
     expect(description?.className).not.toContain('underline');
   });
 
+  it('说明文字 MUST **只是置灰** —— MUST NOT 随 hover 变色（2026-12-31 用户反馈）', () => {
+    const { container } = renderSwitch({ origin: 'https://example.com', enabled: true });
+
+    const description = Array.from(container.querySelectorAll('span')).find((span) =>
+      span.textContent?.includes('Show the date & time above selected text'),
+    );
+    expect(description).toBeDefined();
+    // 置灰：MUST 仍是 muted
+    expect(description?.className).toContain('text-muted-foreground');
+    // MUST NOT 有任何 hover 变色 / 过渡
+    expect(description?.className).not.toContain('group-hover:text-foreground');
+    expect(description?.className).not.toContain('hover:text-foreground');
+    expect(description?.className).not.toContain('transition-colors');
+  });
+
   it('开关 MUST NOT 挂悬浮提示（说明文字已经把话说清楚了）', () => {
     const { container } = renderSwitch({ origin: 'https://example.com', enabled: true });
 

@@ -352,8 +352,20 @@ export default function ConverterInput({
               >
                 {digitCount}
               </span>
+              {/*
+               * ⚠️ 行高 MUST NOT 压到 `leading-none`（2026-12-31 用户反馈：
+               * 「输入框后面的 10 digits 中的 g 有一部分被遮挡了」）。
+               *
+               * 原因：`leading-none` 把行盒压成 **10px**（= 字号），而该字体在 10px 下
+               * 需要 **ascent 10px + descent 2px = 12px** → 内容纵向溢出 1px
+               * （实测 `clientHeight = 10` / `scrollHeight = 11`），被 `truncate` 自带的
+               * `overflow: hidden` 裁掉 → `g` 的下伸部被削平。
+               *
+               * `leading-[1.3]` = **13px**（≥ 12px，实测 `scrollHeight == clientHeight`，
+               * 不再裁剪），且说明文字仍由状态列的 `items-center` 垂直居中，位置不变。
+               */}
               <span
-                className="ml-1.5 min-w-0 truncate text-[10px] leading-none text-muted-foreground"
+                className="ml-1.5 min-w-0 truncate text-[10px] leading-[1.3] text-muted-foreground"
                 data-testid="timestamp-digit-note"
               >
                 {digitNote}

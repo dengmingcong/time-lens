@@ -423,6 +423,20 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 ---
 
+---
+
+## Phase 12: 两条用户报告缺陷的修复（2026-12-31 · 走章程「缺陷修复五步流程」）
+
+**Goal**: 修掉用户报告的两条界面缺陷。两条均已按原则十完成「复现 → 用户确认 → 定位原因 → 用户确认 → 方案确认」五步。
+
+- [X] T116 修 `src/components/SiteSwitch.tsx`：站点开关的说明文字改为**只是置灰** —— 去掉 `transition-colors group-hover:text-foreground`，MUST NOT 随 hover 变色；左侧整块 `<button>` 热区与 `onClick`（点击 = 切换开关）**保持不变**（用户拍板）
+- [X] T117 修 `src/components/ConverterInput.tsx`：位数说明文字的 `leading-none` → `leading-[1.3]`（10px 行盒 → 13px，≥ 字体所需 12px）→ `g` 的下伸部不再被 `truncate` 的 `overflow: hidden` 裁掉
+- [X] T118 补回归断言：`tests/unit/popup-site-toggle.test.ts`（说明文字 MUST NOT 带 `group-hover:text-foreground` / `hover:text-foreground` / `transition-colors`，且 MUST 仍是 `text-muted-foreground`；点击仍切换开关）+ `tests/unit/timestamp-digit-counter.test.ts`（说明文字 MUST NOT 带 `leading-none`，MUST 带 `leading-[1.3]`）
+- [X] T119 同步契约：`specs/004-plasmo-ui-rebuild/contracts/popup-ui.md` 新增 **12-g-a′**（说明文字只是置灰、MUST NOT 随 hover 变色；12-g 的热区语义不变）与 **81-a**（说明文字行高 MUST ≥ 12px，MUST NOT `leading-none`）
+- [X] T120 全量回归门禁：`pnpm typecheck` → 0 errors；`pnpm lint` → 0 warnings；`pnpm test` → 全过；headless Chrome 用**真实构建产物 CSS** 复测说明文字 `scrollHeight == clientHeight` 且 `g` 完整
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

@@ -93,8 +93,10 @@ export default function SiteSwitch({
        * 整块是一个 `<button>`：点击域名或说明都等同于切换开关（契约约束 12-g）。
        * `aria-pressed` 表达「当前是否生效」，与开关保持同一个状态源。
        *
-       * ⚠️ 说明文字 hover 时**不画下划线** —— 一条突然冒出来的下划线看着像
-       * 「这里能点链接」，和「这整块是个开关」打架。只留一点点颜色变化。
+       * ⚠️ 说明文字**只是置灰**（`text-muted-foreground`），MUST NOT 随 hover 变色
+       * （2026-12-31 用户反馈：「鼠标悬浮到 Show the date & time above selected text
+       * 时不要变色」—— 一句纯说明文字在鼠标划过时变色，看着像「这里能点链接」，
+       * 与「这整块是个开关热区」打架）。整块热区与 `onClick` 保持不变。
        */}
       <button
         type="button"
@@ -106,7 +108,7 @@ export default function SiteSwitch({
           <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="truncate">{originToHostname(origin)}</span>
         </span>
-        <span className="text-xs text-muted-foreground transition-colors group-hover:text-foreground">
+        <span className="text-xs text-muted-foreground">
           Show the date &amp; time above selected text
         </span>
       </button>
