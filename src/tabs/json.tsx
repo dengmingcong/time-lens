@@ -70,8 +70,13 @@ const ERROR_NOTICE_DELAY_MS = 700;
 const COPY_ICON_FEEDBACK_MS = 1150;
 const TOAST_FEEDBACK_MS = 1500;
 
-/** 左栏宽度的默认值（百分比）与可拖拽范围（像素 / 比例）。 */
-const DEFAULT_LEFT_PCT = 44;
+/**
+ * 左栏宽度的默认值（百分比）与可拖拽范围（像素 / 比例）。
+ *
+ * 默认 **60%** = 用户 2026-12-31 拍板的「左 6 右 4」（右栏吃掉剩下的 ~40%，
+ * 其中含 10px 分隔条 + 2px 间隙）。双击分隔条回到这个值。
+ */
+const DEFAULT_LEFT_PCT = 60;
 const MIN_LEFT_PX = 280;
 const MAX_LEFT_RATIO = 0.65;
 

@@ -467,7 +467,9 @@ body.is-resizing-row {
 
 /* Split Grid */
 .split-grid {
-  --left-pane-pct: 44%;
+  /* 默认左 6 右 4（用户 2026-12-31 拍板）—— 与 json.tsx 的 DEFAULT_LEFT_PCT 保持一致；
+     页面挂载后由内联 style 覆盖，双击分隔条回到 60%。 */
+  --left-pane-pct: 60%;
   flex: 1;
   min-height: 0;
   overflow: hidden;
