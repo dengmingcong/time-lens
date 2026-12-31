@@ -154,3 +154,21 @@
 `tasks.md` T041 把 slogan 记作「62 字符」—— **实测 55 字符**
 （`"Zoom into any moment, across the time zones you follow."`）。
 以 **FR-010 的字面串**为准，字符数只是描述性说明，不影响实现。
+
+## §8 版式重排（2026-12-31 · 参考业界主流 README 版式）
+
+保持 §1 章节顺序与 §2/§3 清单条目不变，仅调整视觉版式：
+
+| 项 | 做法 |
+|----|------|
+| 首屏 | 居中对齐（图标 / 标题 / slogan / 简介 / 徽章）—— 业界开源项目常见 hero 版式 |
+| 徽章 | 静态 shields.io 徽章：Chrome Manifest V3、React 19、TypeScript 6、Private License（不引入无 CI 支撑的测试状态徽章） |
+| 截图 | 浅色 + 深色两张并排展示（各 390px），替代上下堆叠 |
+| 安装步骤 | 命令块改为编号步骤，`Load unpacked` 的目录说明更明确 |
+| 其余章节 | Permissions 表、Development 命令块 + Tech stack 表、License 保持原内容 |
+
+验收：`wc -c README.md` = **7,023 B**（≤ 7,247 B）；`grep -c '^- \*\*' README.md` = **24**；
+`grep -n '^### ' README.md` 仅 `### Tech stack`；Prettier check 通过。
+
+**2026-12-31 用户调整**：首屏不展示图标；标题改为 `Time Lens`；仅保留浅色模式截图（去掉深色模式截图）；
+首屏顺序定为：标题 → 徽章 → Slogan → 截图 → 简介 → Features。

@@ -407,6 +407,22 @@ description: "Task list for TimeLens 品牌焕新（图标 / 主色 / Slogan / R
 
 ---
 
+---
+
+## Phase 11: README 版式重排（2026-12-31 · 参考业界主流 README 做法）
+
+**Goal**: 在不改变 §1 章节顺序、24 条功能清单与事实口径的前提下，按业界主流 README
+版式重排视觉：居中 hero（图标 / 标题 / slogan / 简介 / 静态徽章）、浅深截图并排、
+安装步骤编号化。
+
+- [X] T111 重排 `README.md` 首屏：图标、标题、slogan、简介、4 枚静态 shields.io 徽章居中；保留图标引用矢量源 `assets/icon.svg`、slogan 逐字一致、简介含触发方式
+- [X] T112 将两张真实截图改为并排展示（各 390px），安装步骤改为编号列表；其余章节与 24 条清单内容保持不变
+- [X] T113 验收：`wc -c README.md` = 7,023 B（≤ 7,247 B）；清单 24 条；Prettier check 通过；同步 `contracts/readme-structure.md` §8
+- [X] T114 按用户 2026-12-31 调整：首屏移除图标；标题改为 `Time Lens`；去掉深色模式截图，仅保留浅色模式截图
+- [X] T115 按用户确认重排首屏顺序：标题 → 徽章 → Slogan → 截图 → 简介 → Features
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

@@ -1,78 +1,93 @@
-# TimeLens
+<h1 align="center">Time Lens</h1>
 
-<img src="assets/icon.svg" alt="TimeLens icon" width="96" height="96">
+<p align="center">
+  <img alt="Chrome Manifest V3" src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white&style=flat-square">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white&style=flat-square">
+  <img alt="TypeScript 6" src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white&style=flat-square">
+  <img alt="License: Private" src="https://img.shields.io/badge/license-Private-6B7280?style=flat-square">
+</p>
 
-> Zoom into any moment, across the time zones you follow.
+<p align="center">
+  <strong>Zoom into any moment, across the time zones you follow.</strong>
+</p>
 
-TimeLens is a Chrome extension: double-click or select a timestamp on any page and a card
-shows that moment in the time zones you follow — no reload, no copy-paste into a converter.
+<p align="center">
+  <img src="docs/screenshots/popup-light.png" alt="The Time Lens popup, light mode" width="420">
+</p>
 
-<img src="docs/screenshots/popup-light.png" alt="The TimeLens popup, light mode" width="420">
-<img src="docs/screenshots/popup-dark.png" alt="The TimeLens popup, dark mode" width="420">
+<p align="center">
+  TimeLens is a Chrome extension: double-click or select a timestamp on any page and a card
+  shows that moment in the time zones you follow — no reload, no copy-paste into a converter.
+</p>
 
 ## Features
 
-- **Two-way conversion** — A Unix timestamp and a wall-clock date & time are two readings of the same instant; TimeLens converts in both directions.
-- **Two input modes** — **Unix Time** takes 10-digit seconds, 13-digit milliseconds, or a fractional value kept exactly as typed; **Date & Time** reads wall-clock time in the input time zone you pick.
-- **Up to 4 time zones** — Show up to four time zones side by side for the same instant.
-- **Multi-dimensional search** — Find a time zone among 419 by IANA id, city, country, CLDR abbreviation, or UTC offset.
-- **Your own date & time formats** — Keep your own list of format strings: 30 tokens, a cheat sheet that fills in a whole format, and a full reference page.
-- **Double-click any timestamp** — Double-click or select a timestamp on any page and the overlay appears right where you were reading.
-- **Full format** — Every time reads UTC offset + IANA id + a readable place name.
-- **Pin several at once** — Keep up to 5 overlays pinned at the same time; double-clicking a new timestamp never pushes out the pinned ones, so moments can be compared side by side.
-- **JSON Timestamp Converter** — Point a JMESPath expression at a JSON payload and every timestamp it finds is converted through your own time-zone list.
-- **On by default everywhere** — Enabled on every site out of the box; switch it off per site and that list follows your browser's own sync.
+* **Two-way conversion**: Convert Unix timestamps (10-digit seconds, 13-digit milliseconds, or fractional values) to wall-clock dates and times, and back.
+* **Side-by-side comparison**: View up to 4 time zones at once.
+* **Fast time zone search**: Search 419 time zones by IANA ID, city, country, CLDR abbreviation, or UTC offset.
+* **Custom format strings**: Build output formats with 30 tokens, backed by an inline cheat sheet and reference page.
+* **On-page overlays**: Inspect recognized timestamps in place with UTC offset, IANA ID, and place name.
+* **Pinned overlays**: Pin up to 5 overlays on the page to compare values while scrolling.
+* **JSON Timestamp Converter**: Query and convert timestamps inside JSON payloads with JMESPath, launched from the popup **Extensions** dropdown menu.
+* **Per-site controls**: Enabled on all sites by default, with per-site toggles to turn it off wherever you prefer.
 
 ## Interaction details
 
-- **Jump to now** — One click refills the input with the current moment.
-- **Digit counter** — A badge inside the input tells you how many digits the right answer has.
-- **Enter commits** — Press Enter in the input to push it straight into the list below.
-- **Native date & time picker** — Open the browser's own date & time picker instead of typing.
-- **Continent grouping + Recent** — Results are grouped by continent, with your most recent picks under **Recent**.
-- **Drag to reorder** — Drag the grip handle, or focus it and press `↑` / `↓`.
-- **Delete in place** — A small inline confirmation, never a modal dialog.
-- **Copy a row** — One click copies what that row shows.
-- **Live preview** — Every format is previewed with the current time.
-- **Remembered globally** — The format you pick applies on every site, not per site.
-- **Drag, pin, copy, dismiss** — The page overlay can be dragged, pinned, copied row by row, and dismissed on its own.
-- **The JSON never leaves the tab** — The pasted JSON lives in that tab's memory and is gone when you close it.
-- **Auto-dismiss 1–10 s** — The overlay's disappear delay is adjustable.
-- **Follows your system theme** — Light or dark follows your system setting, with zero JS.
+<details> <summary>Expand full interaction details</summary>
 
-## Permissions, and why they are needed
+### Input & conversion
 
-| Permission                                    | Why it is needed                                                                                                                                                                                      |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `storage`                                     | Stores your settings **locally** in your browser profile: time-zone list, format list, auto-dismiss duration and the per-site "off" list. It is also what the browser's built-in extension sync uses. |
-| Host access to `http://*/*` and `https://*/*` | TimeLens works by recognising timestamps **on the page you are reading**. Declaring the hosts is what makes the content script load automatically, so the extension works with zero setup.            |
+* Use **Jump to now** to reset the active input to the current time.
+* A valid-length badge indicates expected input lengths (`10 or 13 digits`).
+* Press **Enter** to commit typed values, or pick a date and time with the native picker.
+* Preview custom format strings live; your chosen format is remembered globally.
 
-**TimeLens is enabled on every website by default.** The install prompt therefore reads
-_"Read and change all your data on all websites"_ — this is the direct consequence of the
-"works everywhere, no setup" behaviour.
+### Time zone management
 
-If you only want TimeLens on some sites, switch it off per site:
+* Browse zones grouped by continent with a **Recent** picks section.
+* Drag to reorder saved time zones, or use `↑`/`↓` keyboard controls.
+* Confirm removals inline and copy any row's formatted output with one click.
 
-- open the popup on the site you want to silence;
-- turn the switch in the header off — the host name is shown next to it, so you always know
-  which site you are changing;
-- the site is added to a **disabled-site list** that is kept **only on this device** and in
-  your browser's own extension sync, so the choice follows you to your other devices.
+### On-page overlays
 
-The extension never sends any data to a server. Everything except the disabled-site list
-stays on the device.
+* Drag overlays to reposition them, pin them in place, copy their values, or dismiss them manually.
+* Configure the auto-dismiss delay between 1 and 10 seconds.
+
+### JSON converter & theming
+
+* JSON payloads stay tab-local and in memory only.
+* Follows your system light/dark theme with zero JavaScript required.
+
+</details>
+
+## Permissions & Privacy
+
+TimeLens requests only the permissions needed for recognizing timestamps on pages and remembering your preferences.
+
+| Permission | Purpose |
+| :--- | :--- |
+| `storage` | Saves your time zone list, format settings, overlay behavior, and disabled-site list. |
+| `http://*/*`, `https://*/*` | Enables on-page timestamp recognition and overlays across standard web pages. |
+
+To disable TimeLens on a specific site:
+
+* Open the TimeLens popup while viewing the site.
+* Toggle the site switch off to pause timestamp recognition on that domain.
+* Reload the tab if an overlay is already visible.
+
+No data is sent to external servers. Your settings and disabled-site list are stored locally and synced through Chrome's built-in extension storage/sync on your signed-in browser profile.
 
 ## Install from source
 
 ```bash
-pnpm install
-pnpm build
+pnpm install && pnpm build
 ```
 
-Then open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and
-select the generated `build/chrome-mv3-prod/` directory.
+1. Open `chrome://extensions` in a Chromium-based browser.
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and select `build/chrome-mv3-prod/`.
 
-To produce a zip archive for distribution:
+To create a distributable ZIP archive:
 
 ```bash
 pnpm package
@@ -80,25 +95,27 @@ pnpm package
 
 ## Development
 
-```bash
-pnpm dev        # watch build with hot reload
-pnpm build      # production build into build/chrome-mv3-prod/
-pnpm package    # production build + zip archive
-pnpm typecheck  # tsc --noEmit
-pnpm lint       # eslint
-pnpm format     # prettier --write .
-pnpm test       # vitest
-```
+Run any project script with `pnpm`:
+
+| Script | Purpose |
+| :--- | :--- |
+| `pnpm dev` | Start the development server with live reload. |
+| `pnpm build` | Build the production extension bundle. |
+| `pnpm package` | Package the extension as a ZIP archive. |
+| `pnpm typecheck` | Run TypeScript type checking. |
+| `pnpm lint` | Run ESLint checks. |
+| `pnpm format` | Format source files. |
+| `pnpm test` | Run the test suite. |
 
 ### Tech stack
 
-| Layer           | Choice                                                                    |
-| --------------- | ------------------------------------------------------------------------- |
-| Build base      | [Plasmo](https://docs.plasmo.com) 0.90.5 (pinned)                         |
-| UI              | React 19 + TypeScript                                                     |
-| Styling         | Tailwind CSS v3 + shadcn/ui (components vendored in `src/components/ui/`) |
-| Tests           | Vitest + Testing Library                                                  |
-| Package manager | pnpm                                                                      |
+| Layer | Technology |
+| :--- | :--- |
+| Extension framework | [Plasmo](https://docs.plasmo.com) `0.90.5` (pinned) |
+| UI & language | React 19 + TypeScript |
+| Styling & components | Tailwind CSS v3 + vendored shadcn/ui (`src/components/ui/`) |
+| Testing | Vitest + Testing Library |
+| Package manager | `pnpm` |
 
 ## License
 
